@@ -4,6 +4,7 @@ import { useContext, useState } from 'react'
 import { AuthContext } from '@/auth/auth-context'
 import { Button } from '@/design/ui/button'
 import { cn } from '@/lib/cn'
+import { toE164Phone } from '@/lib/phone'
 import { isEmail, isVnPhone } from '@/lib/validate'
 
 import { parseConfirmAction } from './payloads'
@@ -41,7 +42,14 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
         version: p.version,
         confirmPhrase: p.confirmPhrase ? phrase : undefined,
         ...(needBuyer
-          ? { buyer: { full_name: buyer.full_name.trim(), email: buyer.email.trim(), phone: buyer.phone.trim() } }
+          ? {
+              buyer: {
+                full_name: buyer.full_name.trim(),
+                email: buyer.email.trim(),
+                // Backend chỉ nhận số dạng quốc tế (+84...), form cho nhập số dạng 0xxxxxxxxx.
+                phone: toE164Phone(buyer.phone),
+              },
+            }
           : {}),
       })
     } else onDecide?.(p.actionId, decision)

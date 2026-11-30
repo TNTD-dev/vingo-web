@@ -276,7 +276,8 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
     expect(path).toBe('/chat/actions/act-1/confirm')
     expect(body).toMatchObject({
       version: 3,
-      buyer: { full_name: 'Minh Anh', email: 'a@b.c', phone: '0901234567' },
+      // Người dùng gõ 0901234567, backend yêu cầu dạng quốc tế.
+      buyer: { full_name: 'Minh Anh', email: 'a@b.c', phone: '+84901234567' },
     })
     expect(api.confirmAction).not.toHaveBeenCalled()
     expect(await screen.findByText('Đã đồng ý')).toBeInTheDocument()
