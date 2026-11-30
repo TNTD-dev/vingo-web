@@ -1,8 +1,10 @@
 import { Check, ShieldCheck, X } from 'lucide-react'
-import { useState } from 'react'
+import { useContext, useState } from 'react'
 
+import { AuthContext } from '@/auth/auth-context'
 import { Button } from '@/design/ui/button'
 import { cn } from '@/lib/cn'
+import { isEmail, isVnPhone } from '@/lib/validate'
 
 import { parseConfirmAction } from './payloads'
 import type { BlockProps } from './types'
@@ -14,11 +16,35 @@ import type { BlockProps } from './types'
 export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }: BlockProps) {
   const p = parseConfirmAction(block)
   const [phrase, setPhrase] = useState('')
+  // Tạo thanh toán cần thông tin người mua (agent gửi form: BUYER); điền sẵn từ hồ sơ nếu có.
+  const user = useContext(AuthContext)?.user
+  const [buyer, setBuyer] = useState({
+    full_name: user?.full_name ?? '',
+    email: user?.email ?? '',
+    phone: user?.phone ?? '',
+  })
+  const buyerError =
+    p.form !== 'BUYER'
+      ? {}
+      : {
+          full_name: buyer.full_name.trim() ? undefined : 'Nhập họ tên người nhận vé.',
+          email: isEmail(buyer.email) ? undefined : 'Email chưa đúng.',
+          phone: isVnPhone(buyer.phone) ? undefined : 'Số điện thoại chưa đúng.',
+        }
+  const buyerInvalid = Object.values(buyerError).some(Boolean)
   function decide(decision: 'confirm' | 'reject') {
     if (!p.actionId) return
-    if (p.version)
-      onDecide?.(p.actionId, decision, { version: p.version, confirmPhrase: p.confirmPhrase ? phrase : undefined })
-    else onDecide?.(p.actionId, decision)
+    if (p.version) {
+      const needBuyer = decision === 'confirm' && p.form === 'BUYER'
+      if (needBuyer && buyerInvalid) return
+      onDecide?.(p.actionId, decision, {
+        version: p.version,
+        confirmPhrase: p.confirmPhrase ? phrase : undefined,
+        ...(needBuyer
+          ? { buyer: { full_name: buyer.full_name.trim(), email: buyer.email.trim(), phone: buyer.phone.trim() } }
+          : {}),
+      })
+    } else onDecide?.(p.actionId, decision)
   }
   const state = p.actionId ? actionState?.[p.actionId] : undefined
   const resolved = state === 'confirmed' || state === 'rejected' || state === 'expired'
@@ -67,6 +93,34 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
           </p>
         ) : (
           <>
+            {p.form === 'BUYER' && (
+              <fieldset className="mb-3 space-y-2 text-sm" disabled={disabled}>
+                <legend className="mb-1 type-caption text-ink-secondary">Thông tin người nhận vé</legend>
+                {(
+                  [
+                    ['full_name', 'Họ tên', 'name', 'text'],
+                    ['email', 'Email', 'email', 'email'],
+                    ['phone', 'Số điện thoại', 'tel', 'tel'],
+                  ] as const
+                ).map(([key, label, autoComplete, type]) => (
+                  <label key={key} className="block">
+                    {label}
+                    <input
+                      type={type}
+                      autoComplete={autoComplete}
+                      className="mt-1 w-full rounded-md border border-line bg-canvas px-3 py-2"
+                      value={buyer[key]}
+                      onChange={(event) => setBuyer((cur) => ({ ...cur, [key]: event.target.value }))}
+                    />
+                    {buyer[key] !== '' && buyerError[key] && (
+                      <span role="alert" className="mt-1 block type-caption text-danger">
+                        {buyerError[key]}
+                      </span>
+                    )}
+                  </label>
+                ))}
+              </fieldset>
+            )}
             {p.confirmPhrase && (
               <label className="mb-3 block text-sm">
                 Gõ lại <strong>{p.confirmPhrase}</strong> để xác nhận
@@ -82,7 +136,7 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
             <div className="flex flex-wrap gap-2.5">
               <Button
                 type="button"
-                disabled={disabled || (!!p.confirmPhrase && phrase !== p.confirmPhrase)}
+                disabled={disabled || (!!p.confirmPhrase && phrase !== p.confirmPhrase) || buyerInvalid}
                 onClick={() => decide('confirm')}
                 className="h-auto rounded-pill bg-ink px-5 py-3 text-on-ink hover:bg-ink-raised"
               >

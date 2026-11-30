@@ -48,11 +48,21 @@ export type ChatOptions = {
   describe?: (state: ChatState) => Pick<HistoryEntry, 'tag'> & Partial<Pick<HistoryEntry, 'kinds' | 'pending'>>
   /** Sửa trên block (bảng, form, ghế) làm các ConfirmAction đang chờ hết hiệu lực. Admin Copilot bật. */
   supersedeOnEdit?: boolean
-  adminProtocol?: boolean
+  /**
+   * Giao thức chat V2.3 (mặc định khi chạy thật, cho cả Buyer và Admin): gửi tin/xác nhận trả luồng SSE nguyên bản
+   * từ agent (turn.started, text.delta, block, turn.completed). Tắt thì dùng giao thức cũ (POST 202 + chat.* trên
+   * /me/stream), chỉ còn cho `dev:mock` vì mock chưa dựng lại theo luồng mới.
+   */
+  streamProtocol?: boolean
+}
+
+type PostBody = Parameters<typeof sendMessage>[1] & {
+  /** Câu hiển thị cho thao tác trên block; giao thức luồng chỉ nhận văn bản nên gửi đúng câu này cho agent. */
+  label?: string
 }
 
 export function useChat(agent: string, options: ChatOptions = {}) {
-  const { describe, supersedeOnEdit = false, adminProtocol = false } = options
+  const { describe, supersedeOnEdit = false, streamProtocol = false } = options
   const { user } = useAuth()
   const [state, dispatch] = useReducer(chatReducer, initialChatState)
   const convRef = useRef<Promise<string> | undefined>(undefined)
@@ -101,7 +111,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
   )
 
   const ensureConversation = useCallback(() => {
-    const create = adminProtocol
+    const create = streamProtocol
       ? () => createAdminConversation().then((value) => value.conversation_id)
       : () => createConversation().then((value) => value.id ?? '')
     convRef.current ??= create().then((id) => {
@@ -112,17 +122,18 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       convRef.current = undefined
     })
     return convRef.current
-  }, [adminProtocol])
+  }, [streamProtocol])
 
   const post = useCallback(
-    async (body: Parameters<typeof sendMessage>[1], files: File[] = []) => {
-      if (adminProtocol && activeStream.current) return
-      const controller = adminProtocol ? new AbortController() : undefined
+    async (body: PostBody, files: File[] = []) => {
+      if (streamProtocol && activeStream.current) return
+      const controller = streamProtocol ? new AbortController() : undefined
       if (controller) activeStream.current = controller
       try {
         const id = await ensureConversation()
         if (!controller) {
-          await sendMessage(id, body)
+          const { label: _label, ...legacy } = body
+          await sendMessage(id, legacy)
           return
         }
         const uploadIds = []
@@ -131,7 +142,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
           uploadIds.push(await uploadAdminSvg(file))
         }
         if (controller.signal.aborted) return
-        const text = body.text ?? body.block_event?.type ?? ''
+        const text = body.text ?? body.label ?? body.block_event?.type ?? ''
         await streamAdminChat(
           `/chat/conversations/${id}/messages`,
           {
@@ -149,17 +160,17 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         if (activeStream.current === controller) activeStream.current = undefined
       }
     },
-    [adminProtocol, ensureConversation, receiveAdminFrame],
+    [streamProtocol, ensureConversation, receiveAdminFrame],
   )
 
   const send = useCallback(
     (text: string, files: File[] = []) => {
       const t = text.trim()
-      if (!t || !user || (adminProtocol && activeStream.current)) return
+      if (!t || !user || (streamProtocol && activeStream.current)) return
       dispatch({ type: 'userSent', id: `u-${++seq.current}`, text: t })
       void post({ text: t }, files)
     },
-    [adminProtocol, user, post],
+    [streamProtocol, user, post],
   )
 
   /** Gửi tin cho agent mà không hiện thành bong bóng của người dùng (vd ngữ cảnh từ trang chọn ghế). */
@@ -178,7 +189,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       if (!user) return
       if (supersedeOnEdit) dispatch({ type: 'supersede' })
       if (label) dispatch({ type: 'userSent', id: `u-${++seq.current}`, text: label })
-      void post({ block_event: { block_id: blockId, type, payload } })
+      void post({ block_event: { block_id: blockId, type, payload }, label })
     },
     [user, post, supersedeOnEdit],
   )
@@ -190,8 +201,8 @@ export function useChat(agent: string, options: ChatOptions = {}) {
   /** Chỉ gọi API khi người dùng bấm: đây là chỗ duy nhất thực thi thao tác ghi do agent đề xuất. */
   const decide = useCallback(
     async (actionId: string, decision: Decision, details?: DecisionDetails) => {
-      if (adminProtocol && (!details || activeStream.current)) return
-      const controller = adminProtocol ? new AbortController() : undefined
+      if (streamProtocol && (!details || activeStream.current)) return
+      const controller = streamProtocol ? new AbortController() : undefined
       if (controller) activeStream.current = controller
       dispatch({ type: 'actionState', actionId, state: 'confirming' })
       try {
@@ -203,6 +214,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
                 command_id: crypto.randomUUID(),
                 version: details.version,
                 confirm_phrase: details.confirmPhrase,
+                ...(details.buyer ? { buyer: details.buyer } : {}),
               },
               receiveAdminFrame,
               controller.signal,
@@ -227,7 +239,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         if (activeStream.current === controller) activeStream.current = undefined
       }
     },
-    [adminProtocol, receiveAdminFrame],
+    [streamProtocol, receiveAdminFrame],
   )
 
   const resetAdmin = useCallback(() => {
@@ -249,7 +261,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       convRef.current = current
       dispatch({ type: 'reset', conversationId: id })
       try {
-        if (adminProtocol) {
+        if (streamProtocol) {
           const { messages, pendingId } = await getAdminHistory(id)
           if (convRef.current !== current) return
           dispatch({ type: 'history', messages })
@@ -271,7 +283,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         if (convRef.current === current) dispatch({ type: 'failed', message: 'Không tải được hội thoại này.' })
       }
     },
-    [adminProtocol, resetAdmin],
+    [streamProtocol, resetAdmin],
   )
 
   // Cập nhật chỉ mục lịch sử khi hội thoại có nội dung.
