@@ -66,13 +66,15 @@ export function useChat(agent: string, options: ChatOptions = {}) {
     const emit = (eventType: string, data: object) =>
       dispatch({ type: 'event', event: { type: eventType, data: { message_id: turnId, ...data } } })
     if (type === 'text.delta') emit('chat.delta', { text: payload.text })
-    if (type === 'notice') emit('chat.delta', { text: `\n${str(payload.message) ?? str(payload.text) ?? ''}` })
+    if (type === 'text.reset') emit('chat.reset', { keep_chars: payload.keep_chars })
+    if (type === 'notice')
+      emit('chat.delta', { text: `\n${str(payload.message) ?? str(payload.text) ?? ''}`, non_model: true })
     if (type === 'turn.completed') emit('chat.done', {})
     if (type !== 'block') return
     const block = adminBlock(payload, `${turnId}-${seq}`)
     if (!block) return
     if (String(block.type) === 'ActionResult') {
-      emit('chat.delta', { text: str(block.payload?.message) ?? '' })
+      emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
       const id = str(block.payload?.action_id)
       if (id) {
         dispatch({

@@ -22,6 +22,8 @@ export type ChatItem =
       done: boolean
       /** Gợi ý trả lời nhanh, đi kèm chat.done (`data.quick_replies`) — đề xuất mở rộng contract. */
       quickReplies?: string[]
+      /** Ký tự từ notice và block Admin, nằm ngoài keep_chars của agent. */
+      nonModelChars?: number
     }
   /** Mốc đơn/vé từ stream (đã giữ ghế, đã thanh toán…), hiện thành pill trong dòng hội thoại. */
   | { kind: 'event'; id: string; type: string; data: Record<string, unknown> }
@@ -92,7 +94,27 @@ function applyEvent(state: ChatState, event: ChatStreamEvent): ChatState {
   switch (event.type) {
     case 'chat.delta': {
       const text = typeof data.text === 'string' ? data.text : ''
-      return { ...state, items: upsertAssistant(state.items, messageId, (m) => ({ ...m, text: m.text + text })) }
+      return {
+        ...state,
+        items: upsertAssistant(state.items, messageId, (m) => ({
+          ...m,
+          text: m.text + text,
+          ...(data.non_model === true && { nonModelChars: (m.nonModelChars ?? 0) + [...text].length }),
+        })),
+      }
+    }
+    case 'chat.reset': {
+      const keep = data.keep_chars
+      if (typeof data.message_id !== 'string' || typeof keep !== 'number' || !Number.isSafeInteger(keep) || keep < 0)
+        return state
+      return {
+        ...state,
+        items: state.items.map((m) => {
+          if (m.kind !== 'assistant' || m.id !== messageId || m.done) return m
+          // Python đếm Unicode code point, còn slice trên string JS đếm UTF-16 code unit.
+          return { ...m, text: [...m.text].slice(0, keep + (m.nonModelChars ?? 0)).join('') }
+        }),
+      }
     }
     case 'chat.block': {
       const block = isRecord(data.block) ? (data.block as ChatBlock) : undefined
