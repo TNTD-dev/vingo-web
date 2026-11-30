@@ -90,7 +90,11 @@ export function SeatMap({ block, onBlockEvent, readOnly }: BlockProps) {
           onClick={() =>
             onBlockEvent?.(
               'seatmap.select',
-              { seats: selected },
+              {
+                seats: selected,
+                ...(p.showtimeId && { showtime_id: p.showtimeId }),
+                ...(p.zoneId && { zone_id: p.zoneId }),
+              },
               `Mình chọn ${selected.map((s) => labelOf.get(s) ?? s).join(', ')}`,
             )
           }

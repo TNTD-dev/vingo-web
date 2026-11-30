@@ -1,4 +1,5 @@
 import type { ChatBlock } from '@/features/chat/chatApi'
+import { formatDayMonthHm } from '@/lib/time'
 
 import { isRecord, num, recList, root, str, strList } from './payloads'
 
@@ -42,8 +43,37 @@ export function formatMetric(value: number, unit?: string): string {
   return n.format(value)
 }
 
+const METRIC_LABELS: Record<string, string> = {
+  revenue: 'DOANH THU',
+  tickets_sold: 'VÉ ĐÃ BÁN',
+  tickets: 'VÉ',
+  checkins: 'LƯỢT SOÁT VÉ',
+  occupancy: 'TỶ LỆ LẤP ĐẦY',
+  orders: 'ĐƠN HÀNG',
+}
+
+/**
+ * Dạng agent thật: một số liệu `{ metric, unit, value, from, to, computed_at, series? }` thay vì mảng `cards`.
+ * Số lấy từ agent; web chỉ định dạng, không tính lại.
+ */
+function agentStatCard(p: Record<string, unknown>): StatCard[] {
+  const metric = str(p.metric)
+  const value = num(p.value)
+  if (!metric || value === undefined) return []
+  const computedAt = str(p.computed_at)
+  return [
+    {
+      label: METRIC_LABELS[metric] ?? metric.replace(/_/g, ' ').toUpperCase(),
+      display: formatMetric(value, str(p.unit)),
+      compare: computedAt ? `Cập nhật ${formatDayMonthHm(computedAt)}` : undefined,
+    },
+  ]
+}
+
 export function parseStatCards(block: ChatBlock): StatCardsPayload {
-  const cards = recList(root(block).cards).flatMap((c): StatCard[] => {
+  const own = recList(root(block).cards)
+  if (own.length === 0) return { cards: agentStatCard(root(block)) }
+  const cards = own.flatMap((c): StatCard[] => {
     const value = num(c.value)
     const display = str(c.value_label) ?? (value === undefined ? undefined : formatMetric(value, str(c.unit)))
     if (!display) return []

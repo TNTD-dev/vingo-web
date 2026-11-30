@@ -13,8 +13,22 @@ export const ChatBlockType = {
   StatCards: 'StatCards',
   Chart: 'Chart',
   EventList: 'EventList',
+  ShowtimeList: 'ShowtimeList',
+  ZoneAvailability: 'ZoneAvailability',
+  PaymentStatus: 'PaymentStatus',
+  TicketList: 'TicketList',
+  AdminTable: 'AdminTable',
+  ActionResult: 'ActionResult',
 } as const
 export type ChatBlockType = (typeof ChatBlockType)[keyof typeof ChatBlockType]
+
+/**
+ * Agent gọi khối link thanh toán là `PaymentLink`, web dùng `PaymentQR` (panel đơn, mascot, bubble đều dò loại này).
+ * Quy về một loại ngay lúc nhận để các màn không phải biết hai tên.
+ */
+export function normalizeBlock<T extends { type?: string }>(block: T): T {
+  return block.type === 'PaymentLink' ? { ...block, type: ChatBlockType.PaymentQR } : block
+}
 
 export type ChatBlock = {
   id?: string

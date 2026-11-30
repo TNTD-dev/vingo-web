@@ -14,7 +14,11 @@ const api = vi.hoisted(() => ({
   rejectAction: vi.fn(),
   listMessages: vi.fn(),
 }))
-vi.mock('@/features/chat/chatApi', () => api)
+// Chỉ thay các lời gọi mạng; giữ nguyên phần thuần (ChatBlockType, normalizeBlock).
+vi.mock('@/features/chat/chatApi', async (importActual) => ({
+  ...(await importActual<typeof import('@/features/chat/chatApi')>()),
+  ...api,
+}))
 
 // Stream giả: lưu handler để test đẩy sự kiện vào, và báo "đã mở" ngay.
 const stream = vi.hoisted(() => ({ handler: undefined as undefined | ((e: unknown) => void) }))

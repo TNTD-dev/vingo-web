@@ -1,4 +1,4 @@
-import type { ChatBlock, ChatMessage } from '@/features/chat/chatApi'
+import { normalizeBlock, type ChatBlock, type ChatMessage } from '@/features/chat/chatApi'
 import { parseConfirmAction } from '@/blocks/payloads'
 import type { ActionState } from '@/blocks/types'
 
@@ -95,7 +95,7 @@ function applyEvent(state: ChatState, event: ChatStreamEvent): ChatState {
       return { ...state, items: upsertAssistant(state.items, messageId, (m) => ({ ...m, text: m.text + text })) }
     }
     case 'chat.block': {
-      const block = isRecord(data.block) ? (data.block as ChatBlock) : undefined
+      const block = isRecord(data.block) ? normalizeBlock(data.block as ChatBlock) : undefined
       if (!block) return state
       return {
         ...state,
@@ -152,7 +152,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
           const id = m.id ?? `h-${i}`
           return m.role === 'user'
             ? { kind: 'user', id, text: m.text ?? '' }
-            : { kind: 'assistant', id, text: m.text ?? '', blocks: m.blocks ?? [], done: true }
+            : { kind: 'assistant', id, text: m.text ?? '', blocks: (m.blocks ?? []).map(normalizeBlock), done: true }
         }),
       }
     case 'actionState':

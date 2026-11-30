@@ -9,6 +9,7 @@ export function OrderSummary({ block }: BlockProps) {
   const rows: [string, string | undefined][] = [
     ['Khu', o.zone],
     ['Ghế', o.seats.join(', ') || undefined],
+    ['Số lượng', o.seats.length === 0 && o.quantity ? String(o.quantity) : undefined],
     ['Tạm tính', o.totalAmount === undefined ? undefined : formatVnd(o.totalAmount)],
   ]
   return (
