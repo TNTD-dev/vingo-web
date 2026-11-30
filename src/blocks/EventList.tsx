@@ -54,11 +54,27 @@ function Row({ row, onSelect }: { row: EventRow; onSelect?: BlockProps['onBlockE
         >
           Chọn trận này
         </button>
-      ) : row.eventId ? (
-        <Link to={`/events/${row.eventId}`} className="rounded-pill border border-line px-5 py-2 type-body-m-strong">
-          Xem
-        </Link>
-      ) : null}
+      ) : (
+        <>
+          {row.choosable && row.selectable && onSelect && (
+            <button
+              type="button"
+              onClick={choose}
+              className="rounded-pill bg-ink px-4 py-2.5 type-body-m-strong text-on-ink"
+            >
+              Chọn
+            </button>
+          )}
+          {row.eventId && (
+            <Link
+              to={`/events/${row.eventId}`}
+              className="rounded-pill border border-line px-5 py-2 type-body-m-strong"
+            >
+              Xem
+            </Link>
+          )}
+        </>
+      )}
     </li>
   )
 }
