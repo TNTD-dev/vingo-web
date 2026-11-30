@@ -8,7 +8,9 @@ import { isRecord, str } from '@/blocks/payloads'
 
 import type { ChatBlock, ChatMessage } from './chatApi'
 
-export type DecisionDetails = { version: number; confirmPhrase?: string }
+/** Thông tin người mua gửi kèm khi xác nhận tạo thanh toán (`ChatBuyer` trong contract). */
+export type BuyerInfo = { full_name: string; email: string; phone: string }
+export type DecisionDetails = { version: number; confirmPhrase?: string; buyer?: BuyerInfo }
 export type AdminFrame = { turnId: string; seq: number; type: string; payload: Record<string, unknown> }
 
 export function readFrame(raw: string): AdminFrame {

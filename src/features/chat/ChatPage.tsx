@@ -94,12 +94,14 @@ export function ChatPage({
   onInitialHandled,
 }: Props) {
   const { user } = useAuth()
-  const adminProtocol = agent === 'admin' && import.meta.env.VITE_ADMIN_CHAT_V23 === 'true'
-  const activeHistoryKey = adminProtocol ? `${historyKey}-v23` : historyKey
+  // Chạy thật: cả Buyer lẫn Admin dùng giao thức luồng V2.3. `dev:mock` vẫn dùng giao thức cũ vì mock chưa dựng lại.
+  const streamProtocol = import.meta.env.VITE_USE_MOCK !== 'true'
+  const adminStream = agent === 'admin' && streamProtocol
+  const activeHistoryKey = streamProtocol ? `${historyKey}-v23` : historyKey
   const chat = useChat(activeHistoryKey, {
     describe: describeHistory,
     supersedeOnEdit: agent === 'admin',
-    adminProtocol,
+    streamProtocol,
   })
   const [files, setFiles] = useState<File[]>([])
   const [fileError, setFileError] = useState('')
@@ -159,7 +161,7 @@ export function ChatPage({
 
   const started = state.items.length > 0 || state.awaiting
   // Không có màn chào riêng (Copilot chưa làm) thì luôn hiện ô nhập.
-  const showInput = started || !welcome || adminProtocol
+  const showInput = started || !welcome || adminStream
   const ctxItem = state.items.find((i) => i.kind === 'context')
   const handoff = !!ctxItem && !state.items.some((i) => i.kind === 'user')
   const view = mascotView(state, { typing, handoff })
@@ -290,7 +292,7 @@ export function ChatPage({
                 className="absolute right-3 bottom-full z-30 hidden -translate-y-1 sm:flex"
               />
             )}
-            {adminProtocol && canSend && (
+            {adminStream && canSend && (
               <div className="mb-2 text-sm">
                 <label className="flex flex-wrap items-center gap-2">
                   <span>Đính kèm SVG</span>

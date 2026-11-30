@@ -186,6 +186,8 @@ export type ConfirmRow = { label: string; value: string; strong: boolean }
 export type ConfirmPayload = {
   version?: number
   confirmPhrase?: string
+  /** `BUYER`: thao tác tạo thanh toán cần họ tên, email, SĐT người mua trước khi xác nhận. */
+  form?: 'BUYER'
   actionId?: string
   /** Thao tác agent đề xuất, vd CREATE_HOLD. */
   kind?: string
@@ -268,6 +270,7 @@ export function parseConfirmAction(block: ChatBlock): ConfirmPayload {
     actionId: str(p.action_id),
     version: num(p.version),
     confirmPhrase: str(p.confirm_phrase) ?? str(display.confirm_phrase),
+    form: (str(p.form) ?? str(display.form)) === 'BUYER' ? 'BUYER' : undefined,
     kind: operation,
     title:
       str(p.title) ?? str(display.title) ?? (operation ? OPERATION_TITLES[operation] : undefined) ?? 'Cần bạn xác nhận',
