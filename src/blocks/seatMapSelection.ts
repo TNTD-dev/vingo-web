@@ -30,7 +30,8 @@ export function indexSeatPicks(
       row: seat.row,
       number: seat.number,
       price: zone.tier.price,
-      pairSeatId: seat.pair_seat_id,
+      // Contract không còn khai báo pair_seat_id; chỉ đọc khi backend vẫn trả (giống trang mua vé).
+      pairSeatId: 'pair_seat_id' in seat && typeof seat.pair_seat_id === 'string' ? seat.pair_seat_id : null,
     })
   }
   return picks

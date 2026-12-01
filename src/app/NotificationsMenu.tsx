@@ -44,12 +44,17 @@ export function NotificationsMenu() {
   const now = useNow(30_000)
   const [read, setRead] = useState(loadRead)
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
-  // Kết nối realtime ở thanh điều hướng: đơn/vé tự làm mới (useMeStream invalidate) và báo bằng toast.
+  // Kết nối realtime ở thanh điều hướng: làm mới danh sách đơn/vé cho chuông và báo bằng toast.
+  // Dùng `orderInvalidation: 'list'` để không chạm query chi tiết `['/orders/{orderId}']` đang polling ở checkout / VNPay return.
   // `id` theo loại sự kiện để nhiều kết nối cùng nhận một sự kiện vẫn chỉ hiện một toast.
-  useMeStream((e) => {
-    const text = STREAM_TOAST[e.type]
-    if (text) toast(text, { id: `me-stream:${e.type}` })
-  })
+  useMeStream(
+    (e) => {
+      const text = STREAM_TOAST[e.type]
+      if (text) toast(text, { id: `me-stream:${e.type}` })
+    },
+    undefined,
+    { orderInvalidation: 'list' },
+  )
   const query = useQuery({
     queryKey: [...getListMyOrdersQueryKey({ limit: 20 }), 'notifications'],
     queryFn: ({ signal }) => listMyOrders({ limit: 20 }, { signal }),

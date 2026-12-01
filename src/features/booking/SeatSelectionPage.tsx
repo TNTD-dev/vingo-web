@@ -148,6 +148,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     const api = apiSeats.find((s) => s.row === parsed.row && s.number === parsed.number)
     const a = model.byCode[parsed.zone]
     if (!api?.seat_id || !a?.tier) return
+    const pairSeatOf = (s: SeatMapZonesItemSeatsItem): string | null =>
+      'pair_seat_id' in s && typeof s.pair_seat_id === 'string' ? s.pair_seat_id : null
     const toPicked = (s: typeof api): PickedSeat => ({
       seatId: s.seat_id!,
       svgId: seatSvgId(parsed.zone, s.row ?? '', s.number ?? 0),
@@ -157,9 +159,10 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
       row: s.row ?? '',
       number: s.number ?? 0,
       price: a.tier!.price,
-      pairSeatId: s.pair_seat_id,
+      pairSeatId: pairSeatOf(s),
     })
-    const partnerApi = api.pair_seat_id ? apiSeats.find((s) => s.seat_id === api.pair_seat_id) : undefined
+    const apiPairId = pairSeatOf(api)
+    const partnerApi = apiPairId ? apiSeats.find((s) => s.seat_id === apiPairId) : undefined
     const result = toggleSeat(picks, toPicked(api), partnerApi && toPicked(partnerApi), max)
     if (result.error) {
       toast.error(`Tối đa ${max} vé cho mỗi đơn`)
@@ -173,6 +176,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const listMode = svg.isError && Boolean(availability.data?.zones)
 
   function listSeatToPicked(zone: GetAvailability200ZonesItem, s: SeatMapZonesItemSeatsItem): PickedSeat {
+    const pairSeatId = 'pair_seat_id' in s && typeof s.pair_seat_id === 'string' ? s.pair_seat_id : null
     return {
       seatId: s.seat_id!,
       zoneId: zone.zone_id,
@@ -183,7 +187,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
       number: s.number ?? 0,
       tierName: zone.tier?.name,
       price: zone.tier?.price ?? 0,
-      pairSeatId: s.pair_seat_id,
+      pairSeatId,
     }
   }
 
@@ -206,7 +210,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     seats: SeatMapZonesItemSeatsItem[],
   ) {
     if (!seat.seat_id) return
-    const partner = seat.pair_seat_id ? seats.find((s) => s.seat_id === seat.pair_seat_id) : undefined
+    const seatPairId = 'pair_seat_id' in seat && typeof seat.pair_seat_id === 'string' ? seat.pair_seat_id : null
+    const partner = seatPairId ? seats.find((s) => s.seat_id === seatPairId) : undefined
     const result = toggleSeat(
       picks,
       listSeatToPicked(zone, seat),

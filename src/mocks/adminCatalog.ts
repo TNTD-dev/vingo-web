@@ -8,6 +8,7 @@ import type {
   VenueCreateInput,
   VenueInput,
   ZonePriceInput,
+  ZoneSalesInput,
   BlockSeatsBody,
   UnblockSeatsBody,
 } from '@/api/generated/model'
@@ -143,9 +144,42 @@ export const adminCatalogHandlers = [
     const e = events.find((e) => e.id === params.id)
     if (!e) return problem()
     const d = (await request.json()) as ZonePriceInput[]
-    e.zone_prices = d
-    zonePrices.set(String(params.id), new Map(d.map((z) => [z.zone_id, z.price_tier_id])))
-    return done()
+    const disabled = new Set(e.disabled_zone_ids ?? [])
+    const submittedIds = new Set(d.map((z) => z.zone_id))
+    const preserved = (e.zone_prices ?? []).filter((z) => disabled.has(z.zone_id) && !submittedIds.has(z.zone_id))
+    e.zone_prices = [...d, ...preserved]
+    zonePrices.set(
+      String(params.id),
+      new Map(e.zone_prices.flatMap((z) => (z.price_tier_id ? [[z.zone_id, z.price_tier_id] as const] : []))),
+    )
+    return HttpResponse.json({
+      event_id: e.id,
+      total_sku_count: e.zone_prices.length,
+      seated_sku_count: e.zone_prices.length,
+      standing_sku_count: 0,
+      zones: [],
+    })
+  }),
+  http.patch(`${root}/admin/events/:id/zones/sales`, async ({ params, request }) => {
+    const e = events.find((e) => e.id === params.id)
+    if (!e) return problem()
+    if (e.status !== 'DRAFT') return problem(409, 'EVENT_LOCKED')
+    const body = (await request.json()) as ZoneSalesInput
+    if (!body.zone_ids?.length || new Set(body.zone_ids).size !== body.zone_ids.length) {
+      return problem(400, 'VALIDATION_ERROR')
+    }
+    const layout = e.seat_layout_id ? layouts.get(e.seat_layout_id) : undefined
+    const validIds = new Set(layout?.overview.zones.map((z) => z.id) ?? [])
+    if (!layout || body.zone_ids.some((id) => !validIds.has(id))) {
+      return problem(400, 'VALIDATION_ERROR')
+    }
+    const current = new Set(e.disabled_zone_ids ?? [])
+    for (const id of body.zone_ids) {
+      if (body.sales_enabled) current.delete(id)
+      else current.add(id)
+    }
+    e.disabled_zone_ids = [...current]
+    return HttpResponse.json(e)
   }),
   http.post(`${root}/admin/events/:id/publish`, ({ params }) => {
     const e = events.find((e) => e.id === params.id)

@@ -129,6 +129,32 @@ describe('eventChecklist', () => {
     const list = eventChecklist({ event: { ...event, showtimes: [bad] }, layouts, assignments: null })
     expect(byId(list).showtimes).toMatchObject({ status: 'todo', hint: '1 suất có giờ bán chưa hợp lệ' })
   })
+  it('chặn công bố khi tất cả các khu đều bị tắt bán', () => {
+    const list = eventChecklist({
+      event: { ...event, disabled_zone_ids: ['z1', 'z2'] },
+      layouts,
+      assignments: { z1: 't1', z2: 't1' },
+    })
+    expect(byId(list).prices).toMatchObject({
+      status: 'todo',
+      title: 'Có ít nhất 1 khu bật bán',
+      blocking: true,
+    })
+    expect(readinessSummary(list).canPublish).toBe(false)
+  })
+  it('cho phép công bố khi khu bật bán đã có giá dù khu tắt bán chưa gán giá', () => {
+    const list = eventChecklist({
+      event: { ...event, disabled_zone_ids: ['z2'] },
+      layouts,
+      assignments: { z1: 't1' },
+    })
+    expect(byId(list).prices).toMatchObject({
+      status: 'ok',
+      title: 'Mọi khu bật bán đều có giá',
+      hint: '1/1 khu bật bán · 1 khu không bán · 1 hạng giá',
+    })
+    expect(readinessSummary(list).canPublish).toBe(true)
+  })
 })
 
 describe('venueState', () => {

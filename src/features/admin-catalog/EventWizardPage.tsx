@@ -23,6 +23,7 @@ import { EventLayoutStep } from './EventLayoutStep'
 import EventShowtimesStep from './EventShowtimesStep'
 import { mergeLayers } from './LayoutPreview'
 import { PricingZoneMap } from './PricingZoneMap'
+import { formatZoneTitleWithCode, resolveZoneName, type ZoneSaleStatus } from './zoneNaming'
 import { eventChecklist, readinessSummary } from './readiness'
 import { stepItems, WizardShell } from './WizardShell'
 
@@ -474,11 +475,25 @@ function ReviewSeatMap({
     const merged = mergeLayers(overview.data.svg_content, [detail.data], `review-${id}`)
     return merged.skipped ? detail.data : merged.svg || detail.data
   }, [detail.data, overview.data?.svg_content, id])
-  const rows = layout.zones.map((zone) => ({
-    ...zone,
-    name: event.zone_prices?.find((row) => row.zone_id === zone.id)?.display_name ?? (zone.label || zone.code),
-    tier: event.price_tiers?.find((tier) => tier.id === assignments[zone.id]),
-  }))
+  const disabledSet = useMemo(() => new Set(event.disabled_zone_ids ?? []), [event.disabled_zone_ids])
+  const missingFill = 'color-mix(in srgb, var(--vg-status-warning) 28%, var(--vg-bg-surface))'
+  const disabledFill = 'var(--vg-bg-muted)'
+  const rows = layout.zones.map((zone) => {
+    const customName = event.zone_prices?.find((row) => row.zone_id === zone.id)?.display_name
+    const isOff = disabledSet.has(zone.id)
+    const tier = event.price_tiers?.find((item) => item.id === assignments[zone.id])
+    const status: ZoneSaleStatus = isOff ? 'off' : tier ? 'on' : 'missing'
+    return {
+      ...zone,
+      name: resolveZoneName(zone, customName),
+      fullTitle: formatZoneTitleWithCode(zone, customName),
+      isOff,
+      status,
+      tier,
+    }
+  })
+  const openRows = rows.filter((row) => !row.isOff)
+  const offRows = rows.filter((row) => row.isOff)
   return (
     <div className="mt-3 space-y-3">
       <p className="text-sm text-ink-secondary">
@@ -487,20 +502,41 @@ function ReviewSeatMap({
       <ErrorNotice error={overview.error || detail.error} />
       {(detail.isFetching || overview.isFetching) && <p role="status">Đang tải sơ đồ…</p>}
       {svg && (
-        <div className="pricing-zone-map h-[clamp(420px,70vh,900px)] overflow-hidden rounded-xl bg-canvas">
+        <div className="pricing-zone-map h-[clamp(360px,65vh,840px)] overflow-hidden rounded-xl bg-canvas">
           <PricingZoneMap
             svg={svg}
             zones={rows.map((row) => ({
               code: row.code,
-              fill: row.tier ? (row.tier.color ?? 'var(--vg-tier-1)') : 'var(--vg-map-sold)',
-              title: `${row.name} · ${row.tier ? formatVnd(row.tier.price) : 'Chưa có giá'}`,
+              label: row.name,
+              status: row.status,
+              fill: row.isOff ? disabledFill : row.tier ? (row.tier.color ?? 'var(--vg-tier-1)') : missingFill,
+              title: `${row.fullTitle} · ${
+                row.isOff ? 'Không bán' : row.tier ? `${row.tier.name} · ${formatVnd(row.tier.price)}` : 'Chưa có giá'
+              }`,
             }))}
+            tooltip={(code) => {
+              const row = rows.find((item) => item.code === code)
+              if (!row) return null
+              return (
+                <div className="space-y-0.5">
+                  <p className="font-semibold break-words">{row.name}</p>
+                  <p className="type-mono-small text-ink-secondary">Mã khu: {row.code}</p>
+                  <p className="text-ink-secondary">
+                    {row.isOff
+                      ? 'Không bán'
+                      : row.tier
+                        ? `${row.tier.name} · ${formatVnd(row.tier.price)}`
+                        : 'Chưa có giá'}
+                  </p>
+                </div>
+              )
+            }}
             selectedZones={new Set(selectedZone ? [selectedZone] : [])}
             onZoneClick={setSelectedZone}
           />
         </div>
       )}
-      <ul aria-label="Chú giải giá vé" className="flex flex-wrap gap-x-8 gap-y-3 py-3 text-base">
+      <ul aria-label="Chú giải giá vé" className="flex flex-wrap gap-x-6 gap-y-2.5 py-2 text-sm sm:text-base">
         {event.price_tiers?.map((tier) => (
           <li key={tier.id} className="flex min-w-0 items-center gap-2">
             <span className="size-4 shrink-0" style={{ background: tier.color ?? 'var(--vg-tier-1)' }} aria-hidden />
@@ -508,13 +544,44 @@ function ReviewSeatMap({
             <span className="font-medium whitespace-nowrap">{formatVnd(tier.price).replace(/\s*₫/, 'đ')}</span>
           </li>
         ))}
-        {rows.some((row) => !row.tier) && (
+        {openRows.some((row) => !row.tier) && (
           <li className="flex items-center gap-2">
-            <span className="size-4 shrink-0" style={{ background: 'var(--vg-map-sold)' }} aria-hidden />
+            <span className="size-4 shrink-0" style={{ background: missingFill }} aria-hidden />
             <span>Chưa có giá</span>
           </li>
         )}
+        {offRows.length > 0 && (
+          <li className="flex items-center gap-2">
+            <span
+              className="size-4 shrink-0 border border-dashed border-ink-tertiary"
+              style={{ background: disabledFill }}
+              aria-hidden
+            />
+            <span>Không bán</span>
+          </li>
+        )}
       </ul>
+      <dl className="grid gap-2 rounded-lg border border-line bg-surface p-3 text-sm">
+        <div className="grid grid-cols-1 gap-1 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <dt className="font-semibold text-ink-secondary">Khu mở bán ({openRows.length})</dt>
+          <dd className="min-w-0 break-words text-ink">
+            {openRows.length
+              ? openRows
+                  .map(
+                    (row) =>
+                      `${row.fullTitle} — ${row.tier ? `${row.tier.name} (${formatVnd(row.tier.price)})` : 'Chưa có giá'}`,
+                  )
+                  .join('; ')
+              : 'Chưa có khu nào bật bán'}
+          </dd>
+        </div>
+        <div className="grid grid-cols-1 gap-1 border-t border-line pt-2 sm:grid-cols-[140px_minmax(0,1fr)]">
+          <dt className="font-semibold text-ink-secondary">Khu không bán ({offRows.length})</dt>
+          <dd className="min-w-0 break-words text-ink-secondary">
+            {offRows.length ? offRows.map((row) => row.fullTitle).join('; ') : 'Không có'}
+          </dd>
+        </div>
+      </dl>
     </div>
   )
 }

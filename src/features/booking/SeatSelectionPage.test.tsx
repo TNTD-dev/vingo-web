@@ -31,7 +31,15 @@ const event: EventDetail = {
   showtimes: [{ id: 'showtime', starts_at: '2026-11-21T10:00:00Z', status: 'ON_SALE' }],
 }
 const availability: GetAvailability200 = {
-  zones: [{ zone_id: 'zone', name: 'Khu A', seats_left: 10, tier: { id: 'tier', name: 'Hạng A', price: 100000 } }],
+  zones: [
+    {
+      zone_id: 'zone',
+      name: 'Khu A',
+      kind: 'SEATED',
+      seats_left: 10,
+      tier: { id: 'tier', name: 'Hạng A', price: 100000 },
+    },
+  ],
 }
 const seatmap: SeatMap = {
   zones: [

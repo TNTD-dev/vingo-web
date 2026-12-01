@@ -7,7 +7,6 @@ import { getListAttendeesQueryKey } from '@/api/generated/endpoints/attendees/at
 import { deferred } from '@/test/deferred'
 import CheckoutPage from './CheckoutPage'
 
-vi.mock('@/realtime/useMeStream', () => ({ useMeStream: () => {} }))
 vi.mock('@/auth/auth-context', () => ({ useAuth: () => ({ user: null }) }))
 const original = { full_name: 'Tên trên đơn', email: 'order@example.test', phone: '+84912345678' }
 const people = [

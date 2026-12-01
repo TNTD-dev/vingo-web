@@ -231,6 +231,7 @@ const OPERATION_TITLES: Record<string, string> = {
   CANCEL_SHOWTIME: 'Hủy suất diễn',
   SEAT_LAYOUT: 'Hoàn tất sơ đồ ghế',
   UPDATE_EVENT_VISIBILITY: 'Đổi hiển thị sự kiện',
+  UPDATE_ZONE_SALES: 'Bật/tắt bán theo khu',
 }
 
 const isoLike = (v: string) => /^\d{4}-\d{2}-\d{2}T/.test(v)

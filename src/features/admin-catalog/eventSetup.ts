@@ -35,7 +35,14 @@ export function useZoneAssignments(event: EventDetail) {
   return useQuery({
     queryKey: ['admin-zone-assignments', event.id, event.status, event.zone_prices, shows.map((s) => s.id)],
     queryFn: async (): Promise<Record<string, string> | null> => {
-      if (event.zone_prices) return Object.fromEntries(event.zone_prices.map((row) => [row.zone_id, row.price_tier_id]))
+      if (event.zone_prices) {
+        return Object.fromEntries(
+          event.zone_prices.flatMap((row) => {
+            const tierId = row.price_tier_id ?? row.ticket_type_id
+            return tierId ? [[row.zone_id, tierId] as const] : []
+          }),
+        )
+      }
       if (!published || !shows.length) return loadZoneAssignments(event.id!)
       const maps = await Promise.all(shows.map((s) => getSeatmap(s.id!)))
       return Object.fromEntries(
