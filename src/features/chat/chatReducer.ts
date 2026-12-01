@@ -48,6 +48,7 @@ export type ChatState = {
   /** Tên tool agent đang gọi (frame `progress.tool`), để hiện đúng việc đang làm; agent cũ không gửi thì để trống. */
   progressTool?: string
   error?: string
+  historyFailed?: boolean
   actions: Record<string, ActionState>
   actionHoldExpires?: Record<string, string>
   orderEvents: OrderEvent[]
@@ -64,7 +65,7 @@ export type ChatAction =
   | { type: 'event'; event: ChatStreamEvent }
   | { type: 'history'; messages: ChatMessage[] }
   | { type: 'actionState'; actionId: string; state: ActionState; holdExpiresAt?: string }
-  | { type: 'failed'; message: string }
+  | { type: 'failed'; message: string; history?: boolean }
   /** Admin Copilot: admin vừa sửa bảng/form/ghế → mọi ConfirmAction đang chờ hết hiệu lực, chờ Vingo gửi bản mới. */
   | { type: 'supersede' }
 
@@ -173,7 +174,7 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
     case 'reset':
       return { ...initialChatState, conversationId: action.conversationId }
     case 'conversation':
-      return { ...state, conversationId: action.conversationId }
+      return { ...state, conversationId: action.conversationId, historyFailed: undefined }
     case 'userSent':
       return {
         ...state,
@@ -214,7 +215,14 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         }),
       }
     case 'failed':
-      return { ...state, awaiting: false, progress: undefined, progressTool: undefined, error: action.message }
+      return {
+        ...state,
+        ...(action.history && { conversationId: undefined, historyFailed: true }),
+        awaiting: false,
+        progress: undefined,
+        progressTool: undefined,
+        error: action.message,
+      }
     case 'supersede': {
       const next = { ...state.actions }
       for (const it of state.items) {
