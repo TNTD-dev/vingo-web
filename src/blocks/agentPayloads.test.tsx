@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
@@ -25,40 +26,91 @@ describe('EventList (payload agent thật)', () => {
         first_starts_at: '2026-11-21T10:00:00Z',
         price_from: 250000,
         on_sale: true,
+        showtime_id: 's1',
+        image_url: '/poster.png',
+        category: 'Bóng đá',
       },
-      { event_id: 'e2', title: 'Đã đóng bán', on_sale: false },
+      { event_id: 'e2', title: 'Sắp mở bán', on_sale: false, sale_opens_at: '2099-12-20T18:00:00Z' },
     ],
   }
 
   it('đọc items, hiện giờ/sân/giá và badge mở bán', () => {
     const { events } = parseEventList(block('EventList', payload))
     expect(events).toHaveLength(2)
-    expect(events[0]).toMatchObject({ eventId: 'e1', title: 'HAGL vs Hà Nội FC', choosable: true, selectable: true })
-    expect(events[0].subtitle).toContain('SVĐ Pleiku')
-    expect(events[0].priceLine).toMatch(/Từ 250\.000/)
-    expect(events[0].badge?.label).toBe('ĐANG MỞ BÁN')
-    expect(events[1].selectable).toBe(false)
+    expect(events[0]).toMatchObject({
+      eventId: 'e1',
+      title: 'HAGL vs Hà Nội FC',
+      onSale: true,
+      venue: 'SVĐ Pleiku · Gia Lai',
+      startsAt: '2026-11-21T10:00:00Z',
+      priceFrom: 250000,
+      imageUrl: '/poster.png',
+      category: 'Bóng đá',
+      saleOpensAt: undefined,
+    })
+    expect(events[1]).toMatchObject({
+      onSale: false,
+      imageUrl: undefined,
+      category: undefined,
+      saleOpensAt: '2099-12-20T18:00:00Z',
+    })
   })
 
-  it('có nút Chọn cho sự kiện mở bán và gửi block_event; sự kiện đóng bán chỉ có Xem', async () => {
+  it('mỗi sự kiện chỉ có nút Xem chi tiết và gửi đúng thông tin, kể cả khi chưa mở bán', async () => {
     const onBlockEvent = vi.fn()
     wrap(<BlockView block={block('EventList', payload)} onBlockEvent={onBlockEvent} />)
-    const choose = screen.getAllByRole('button', { name: 'Chọn' })
-    expect(choose).toHaveLength(1)
-    await userEvent.click(choose[0])
+    expect(screen.getByText('T7 · 21/11/2026 · 17:00')).toBeInTheDocument()
+    expect(screen.getByText('ĐANG MỞ BÁN')).toBeInTheDocument()
+    expect(screen.getByText('MỞ BÁN 21/12')).toBeInTheDocument()
+    const buttons = screen.getAllByRole('button', { name: 'Xem chi tiết' })
+    expect(screen.getAllByRole('button')).toHaveLength(2)
+    expect(screen.queryByRole('link')).not.toBeInTheDocument()
+    await userEvent.click(buttons[0])
     expect(onBlockEvent).toHaveBeenCalledWith(
       'eventlist.select',
-      expect.objectContaining({ event_id: 'e1' }),
-      expect.any(String),
+      { event_id: 'e1', showtime_id: 's1' },
+      'Xem chi tiết HAGL vs Hà Nội FC',
     )
-    expect(screen.getAllByRole('link', { name: 'Xem' })).toHaveLength(2)
+    await userEvent.click(buttons[1])
+    expect(onBlockEvent).toHaveBeenLastCalledWith(
+      'eventlist.select',
+      { event_id: 'e2', showtime_id: undefined },
+      'Xem chi tiết Sắp mở bán',
+    )
+  })
+
+  it('hiện ba thẻ đầu và cho xem thêm trong chế độ chỉ đọc', async () => {
+    const items = Array.from({ length: 5 }, (_, index) => ({ event_id: `e-${index}`, title: `Sự kiện ${index}` }))
+    wrap(<BlockView block={block('EventList', { items })} readOnly onBlockEvent={vi.fn()} />)
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Xem thêm 2 sự kiện' }))
+    expect(screen.getAllByRole('listitem')).toHaveLength(5)
+    for (const button of screen.getAllByRole('button', { name: 'Xem chi tiết' })) {
+      expect(button).toBeDisabled()
+    }
+  })
+
+  it('dịch FOOTBALL trên poster và giữ các mã thể loại khác', () => {
+    const items = ['FOOTBALL', 'CONCERT', 'MUSICAL'].map((category) => ({ event_id: category, category }))
+    wrap(<BlockView block={block('EventList', { items })} />)
+    for (const label of ['BÓNG ĐÁ', 'CONCERT', 'MUSICAL']) expect(screen.getByText(label)).toBeInTheDocument()
+    expect(screen.queryByText('FOOTBALL')).not.toBeInTheDocument()
   })
 
   it('dạng cũ (events) vẫn đọc được', () => {
     const { events } = parseEventList(block('EventList', { events: [{ title: 'A', recommended: true }] }))
-    expect(events[0]).toMatchObject({ title: 'A', recommended: true, choosable: false })
+    expect(events[0]).toMatchObject({ title: 'A', recommended: true, onSale: true })
   })
 })
+
+vi.mock('@/seatmap/svgSource', () => ({
+  loadSeatLayoutSvg: vi.fn().mockRejectedValue(new Error('Không có sơ đồ trong fixture')),
+}))
+vi.mock('@/api/generated/endpoints/search/search', () => ({
+  useGetEvent: () => ({}),
+  useGetAvailability: () => ({}),
+  useGetSeatmap: () => ({}),
+}))
 
 describe('SeatMap (payload agent thật)', () => {
   const seats = [
@@ -103,17 +155,20 @@ describe('SeatMap (payload agent thật)', () => {
 
   it('đổi ghế gửi kèm showtime_id và zone_id', async () => {
     const onBlockEvent = vi.fn()
+    const client = new QueryClient()
     wrap(
-      <BlockView
-        block={block('SeatMap', { showtime_id: 'st', zone_id: 'z', available_count: 3, seats })}
-        onBlockEvent={onBlockEvent}
-      />,
+      <QueryClientProvider client={client}>
+        <BlockView
+          block={block('SeatMap', { showtime_id: 'st', zone_id: 'z', available_count: 3, seats })}
+          onBlockEvent={onBlockEvent}
+        />
+      </QueryClientProvider>,
     )
-    await userEvent.click(screen.getByRole('button', { name: 'Ghế A-2' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ghế A-2' }))
     await userEvent.click(screen.getByRole('button', { name: 'Dùng ghế này' }))
     expect(onBlockEvent).toHaveBeenCalledWith(
       'seatmap.select',
-      { seats: ['s-a2'], showtime_id: 'st', zone_id: 'z' },
+      { seats: ['s-a2'], showtime_id: 'st', zone_id: 'z', agent_seats: true },
       expect.any(String),
     )
   })

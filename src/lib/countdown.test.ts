@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatCountdown, remainingSeconds, secondsLeft } from './countdown'
+import { formatCountdown, paymentTimePercent, remainingSeconds, secondsLeft } from '@/lib/countdown'
 
 describe('remainingSeconds', () => {
   const end = '2026-11-21T10:10:00Z'
@@ -40,4 +40,16 @@ describe('secondsLeft', () => {
     expect(secondsLeft(undefined, now)).toBeUndefined()
     expect(secondsLeft('không phải ngày', now)).toBeUndefined()
   })
+})
+
+describe('paymentTimePercent', () => {
+  it.each([
+    [900, 100],
+    [600, 100],
+    [300, 50],
+    [0, 0],
+    [-1, 0],
+  ])('%s giây còn lại tương ứng %s phần trăm thanh thanh toán', (seconds, percent) =>
+    expect(paymentTimePercent(seconds)).toBe(percent),
+  )
 })

@@ -104,3 +104,15 @@ export function formatDayMonthHm(iso: string): string {
   const p = vnParts(iso)
   return `${p.day}/${p.month} ${p.hour}:${p.minute}`
 }
+
+/** "CN · 20/12/2026 · 19:15" — ngày giờ trên thẻ sự kiện trong chat. */
+export function formatChatEventDateTime(iso: string): string {
+  const { day, month, year, hour, minute } = vnParts(iso)
+  return `${WEEKDAY[vnDate(new Date(iso)).weekday]} · ${day}/${month}/${year} · ${hour}:${minute}`
+}
+
+/** "20/12" — ngày hiển thị theo giờ Việt Nam. */
+export function formatDayMonth(iso: string): string {
+  const { day, month } = vnParts(iso)
+  return `${day}/${month}`
+}

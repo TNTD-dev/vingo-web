@@ -13,6 +13,7 @@ import { HistoryPanel } from './HistoryPanel'
 import { MascotDock } from './MascotDock'
 import { MessageList } from './MessageList'
 import { useChat, type ChatOptions } from './useChat'
+import { ChatSidePanelProvider, useChatSidePanel } from '@/features/chat/sidePanel'
 
 export type WelcomeApi = {
   send: (text: string) => void
@@ -78,7 +79,17 @@ type Props = {
  * Dùng bởi features/agent (buyer) và sau này features/copilot (admin), khác nhau ở `welcome`, `side`, `placeholder`.
  * Xem được khi chưa đăng nhập; gửi tin, giữ ghế thì phải đăng nhập.
  */
-export function ChatPage({
+export function ChatPage(props: Props) {
+  return props.agent === 'buyer' ? (
+    <ChatSidePanelProvider>
+      <ChatPageContent {...props} />
+    </ChatSidePanelProvider>
+  ) : (
+    <ChatPageContent {...props} />
+  )
+}
+
+function ChatPageContent({
   agent,
   historyKey = agent,
   placeholder = 'Nhắn Vingo…',
@@ -96,6 +107,8 @@ export function ChatPage({
   onInitialHandled,
 }: Props) {
   const { user } = useAuth()
+  const mapPanel = useChatSidePanel()
+  const mapOpen = !!mapPanel?.activeKey
   // Chạy thật: cả Buyer lẫn Admin dùng giao thức luồng V2.3. `dev:mock` vẫn dùng giao thức cũ vì mock chưa dựng lại.
   const streamProtocol = import.meta.env.VITE_USE_MOCK !== 'true'
   const adminStream = agent === 'admin' && streamProtocol
@@ -177,17 +190,24 @@ export function ChatPage({
     () => entries.find((e) => e.tag === 'PENDING' && e.id !== state.conversationId),
     [entries, state.conversationId],
   )
-  const panelVisible = started && !!sideSlot && panelOpen
+  const panelVisible = started && !!sideSlot && panelOpen && !mapOpen
   const bare = bareWelcome && !started && !!welcome
   const headerHidden = bare || (hideWelcomeHeader && !started && !!welcome)
 
+  const closeMap = () => {
+    mapPanel?.dispatchSelection({ type: 'reset' })
+    if (mapPanel?.activeKey) mapPanel.close(mapPanel.activeKey)
+  }
+
   const startNew = () => {
+    closeMap()
     setFiles([])
     setFileError('')
     newChat()
   }
 
   const open = (id: string) => {
+    closeMap()
     setFiles([])
     setFileError('')
     void openConversation(id)
@@ -254,6 +274,8 @@ export function ChatPage({
       className={cn(
         'relative mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl sm:mx-8 sm:mb-6',
         !bare && 'bg-surface',
+        mapOpen && 'lg:m-0',
+        mapOpen && mapPanel.expanded && 'lg:hidden',
       )}
       data-agent={agent}
     >
@@ -337,7 +359,7 @@ export function ChatPage({
       </div>
 
       {/* Ô trạng thái nằm đúng chỗ panel mở ra (dưới Lịch sử/Mới) để bấm mở/thu không nhảy vị trí. */}
-      {started && !panelOpen && sideSlot?.pill && (
+      {started && !panelOpen && !mapOpen && sideSlot?.pill && (
         <div className="absolute top-[64px] right-3 z-20 flex max-w-[calc(100%-1.5rem)] justify-end sm:right-4">
           {sideSlot.pill}
         </div>

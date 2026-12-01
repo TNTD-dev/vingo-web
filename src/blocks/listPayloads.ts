@@ -1,6 +1,6 @@
 import type { ChatBlock } from '@/features/chat/chatApi'
 
-import { num, recList, root, str } from './payloads'
+import { isoDate, num, recList, root, str } from '@/blocks/payloads'
 
 /**
  * Payload thật của agent cho 5 block danh sách (nguồn: vingo-agent `schemas/blocks.py`).
@@ -14,17 +14,30 @@ export type ShowtimeRow = {
   venueName?: string
   status: string
   soldOut: boolean
+  saleOpensAt?: string
 }
 
-export function parseShowtimeList(block: ChatBlock): { items: ShowtimeRow[] } {
-  const items = recList(root(block).items).map((e): ShowtimeRow => ({
+export function parseShowtimeList(block: ChatBlock): {
+  items: ShowtimeRow[]
+  eventTitle?: string
+  imageUrl?: string
+  venueName?: string
+} {
+  const payload = root(block)
+  const items = recList(payload.items).map((e): ShowtimeRow => ({
     showtimeId: str(e.showtime_id),
-    startsAt: str(e.starts_at),
+    startsAt: isoDate(e.starts_at),
     venueName: str(e.venue_name),
     status: str(e.status) ?? '',
     soldOut: e.sold_out === true,
+    saleOpensAt: isoDate(e.sale_opens_at),
   }))
-  return { items }
+  return {
+    items,
+    eventTitle: str(payload.event_title),
+    imageUrl: str(payload.image_url),
+    venueName: str(payload.venue_name) ?? items.find((item) => item.venueName)?.venueName,
+  }
 }
 
 // ---------------------------------------------------------------- ZoneAvailability

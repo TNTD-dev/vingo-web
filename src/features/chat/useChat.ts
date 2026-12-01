@@ -11,8 +11,9 @@ import {
   type DecisionDetails,
 } from './adminChatTransport'
 import { confirmAction, createConversation, listMessages, rejectAction, sendMessage } from './chatApi'
+import { selectionFor } from '@/features/chat/selection'
 import { getOrder } from '@/api/generated/endpoints/booking/booking'
-import { parseConfirmAction, parsePaymentQr, str } from '@/blocks/payloads'
+import { isoDate, isRecord, parseConfirmAction, parsePaymentQr, str } from '@/blocks/payloads'
 import { isApiError } from '@/api/problem'
 import { useAuth } from '@/auth/auth-context'
 import { useMeStream } from '@/realtime/useMeStream'
@@ -77,6 +78,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
 
   // Admin: gom thông tin của lượt đang chạy để gợi ý bước kế tiếp theo luồng vận hành khi lượt kết thúc.
   const turnInfo = useRef<AdminTurnInfo>({})
+  const holdInTurn = useRef<{ turnId: string; actionId: string } | undefined>(undefined)
 
   const receiveAdminFrame = useCallback(
     (frame: AdminFrame) => {
@@ -92,6 +94,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         const steps = adminSuggestions ? adminNextSteps(turnInfo.current) : []
         emit('chat.done', steps.length ? { quick_replies: steps } : {})
         turnInfo.current = {}
+        holdInTurn.current = undefined
       }
       if (type !== 'block') return
       const block = adminBlock(payload, `${turnId}-${seq}`)
@@ -101,10 +104,22 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         if (block.payload?.status === 'SUCCEEDED') turnInfo.current.successOperation = str(block.payload?.operation)
         const id = str(block.payload?.action_id)
         if (id) {
+          const resultPayload = block.payload
+          const hold = resultPayload?.operation === 'HOLD_SEATS'
+          const confirmed = resultPayload?.status === 'SUCCEEDED'
+          if (hold && confirmed) holdInTurn.current = { turnId, actionId: id }
+          const result = isRecord(resultPayload?.result) ? resultPayload.result : {}
           dispatch({
             type: 'actionState',
             actionId: id,
-            state: block.payload?.status === 'SUCCEEDED' ? 'confirmed' : 'failed',
+            state: confirmed
+              ? 'confirmed'
+              : hold && resultPayload?.status === 'REJECTED'
+                ? 'rejected'
+                : hold && resultPayload?.status === 'EXPIRED'
+                  ? 'expired'
+                  : 'failed',
+            holdExpiresAt: hold ? isoDate(resultPayload?.expires_at ?? result.expires_at) : undefined,
           })
           if (visibleAction.current?.action_id === id) visibleAction.current = undefined
         }
@@ -112,7 +127,18 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         turnInfo.current.lastBlockType = String(block.type)
         if (String(block.type) === 'AdminTable') turnInfo.current.tableKind = str(block.payload?.kind)
         if (block.type === 'ConfirmAction') {
-          const { actionId, version } = parseConfirmAction(block)
+          const { actionId, version, kind } = parseConfirmAction(block)
+          if (kind === 'CREATE_PAYMENT' && holdInTurn.current?.turnId === turnId) {
+            const display = block.payload?.display
+            const holdExpiresAt = isRecord(display) ? isoDate(display.expires_at) : undefined
+            if (holdExpiresAt)
+              dispatch({
+                type: 'actionState',
+                actionId: holdInTurn.current.actionId,
+                state: 'confirmed',
+                holdExpiresAt,
+              })
+          }
           if (actionId && version) {
             dispatch({ type: 'supersede' })
             visibleAction.current = { action_id: actionId, version }
@@ -208,12 +234,18 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         }
         if (controller.signal.aborted) return
         const text = body.text ?? body.label ?? body.block_event?.type ?? ''
+        // Chỉ Buyer: Admin chưa có Ref cho các lựa chọn này, gửi kèm sẽ chỉ sinh cảnh báo.
+        const selection =
+          !adminSuggestions &&
+          body.block_event?.type &&
+          selectionFor(body.block_event.type, body.block_event.payload ?? {})
         await streamAdminChat(
           `/chat/conversations/${id}/messages`,
           {
             command_id: crypto.randomUUID(),
             text,
             visible_action: visibleAction.current,
+            ...(selection && { selection }),
             ...(uploadIds.length ? { upload_ids: uploadIds } : {}),
           },
           receiveAdminFrame,
@@ -225,7 +257,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         if (activeStream.current === controller) activeStream.current = undefined
       }
     },
-    [streamProtocol, ensureConversation, receiveAdminFrame],
+    [streamProtocol, ensureConversation, receiveAdminFrame, adminSuggestions],
   )
 
   const send = useCallback(

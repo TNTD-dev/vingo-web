@@ -195,6 +195,7 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
     transport.rejectAdminAction.mockResolvedValue(undefined)
   })
 
+  const eventId = '3e90779d-a42c-4fc1-b3b2-9320e0d92cc2'
   const eventsFrames = () => [
     frame('text.delta', { text: 'Có 1 trận phù hợp.' }),
     frame(
@@ -202,7 +203,13 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
       {
         type: 'EventList',
         items: [
-          { event_id: 'e1', title: 'HAGL vs Hà Nội FC', venue_name: 'SVĐ Pleiku', on_sale: true, price_from: 250000 },
+          {
+            event_id: eventId,
+            title: 'HAGL vs Hà Nội FC',
+            venue_name: 'SVĐ Pleiku',
+            on_sale: true,
+            price_from: 250000,
+          },
         ],
       },
       2,
@@ -223,14 +230,17 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
     expect(await screen.findByText('HAGL vs Hà Nội FC')).toBeInTheDocument()
   })
 
-  it('thao tác trên block gửi đúng câu hiển thị cho agent (luồng mới chỉ nhận văn bản)', async () => {
+  it('thao tác trên block gửi cả câu hiển thị lẫn selection cho agent', async () => {
     playFrames(...eventsFrames())
     renderAt('/vingo?q=tìm%20HAGL')
-    await userEvent.click(await screen.findByRole('button', { name: 'Chọn' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Xem chi tiết' }))
     await waitFor(() => expect(transport.streamAdminChat).toHaveBeenCalledTimes(2))
     const [path, body] = transport.streamAdminChat.mock.calls[1] as [string, Record<string, unknown>]
     expect(path).toBe('/chat/conversations/c1/messages')
-    expect(body.text).toBe('Chọn HAGL vs Hà Nội FC')
+    expect(body).toMatchObject({
+      text: 'Xem chi tiết HAGL vs Hà Nội FC',
+      selection: { type: 'EVENT', ids: [eventId] },
+    })
   })
 
   const paymentConfirm = {
@@ -253,6 +263,7 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
     expect(transport.streamAdminChat).toHaveBeenCalledTimes(1)
 
     await userEvent.type(screen.getByLabelText('Số điện thoại'), '0901234567')
+    expect(screen.getByLabelText('Số điện thoại')).toHaveValue('0901234567')
     expect(confirm).toBeEnabled()
     playFrames(
       frame('block', {
@@ -284,7 +295,7 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
       buyer: { full_name: 'Minh Anh', email: 'a@b.c', phone: '+84901234567' },
     })
     expect(api.confirmAction).not.toHaveBeenCalled()
-    expect(await screen.findByText('Đã đồng ý')).toBeInTheDocument()
+    expect(await screen.findByText('Đã đồng ý · Tạo thanh toán')).toBeInTheDocument()
     expect(await screen.findByRole('link', { name: /VNPay/ })).toHaveAttribute(
       'href',
       'https://sandbox.vnpayment.vn/pay',
@@ -296,6 +307,6 @@ describe('AgentPage (giao thức luồng V2.3)', () => {
     renderAt('/vingo?q=thanh%20toán')
     await userEvent.click(await screen.findByRole('button', { name: 'Từ chối' }))
     await waitFor(() => expect(transport.rejectAdminAction).toHaveBeenCalledWith('act-1', 3))
-    expect(await screen.findByText('Đã từ chối')).toBeInTheDocument()
+    expect(await screen.findByText('Đã từ chối · Tạo thanh toán')).toBeInTheDocument()
   })
 })

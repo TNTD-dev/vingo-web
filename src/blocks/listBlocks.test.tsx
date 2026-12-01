@@ -49,16 +49,45 @@ describe('ShowtimeList', () => {
     ],
   }
 
-  it('chỉ suất đang mở bán và còn chỗ mới có nút chọn, bấm thì gửi block_event', async () => {
+  it('khoá suất hết chỗ hoặc chưa mở bán và đánh dấu ô vừa chọn', async () => {
     const onBlockEvent = vi.fn()
     wrap(<BlockView block={block('ShowtimeList', payload)} onBlockEvent={onBlockEvent} />)
-    expect(screen.getByText('ĐANG MỞ BÁN')).toBeInTheDocument()
-    expect(screen.getByText('HẾT CHỖ')).toBeInTheDocument()
-    expect(screen.getByText('CHƯA MỞ BÁN')).toBeInTheDocument()
-    const buttons = screen.getAllByRole('button', { name: 'Chọn suất' })
-    expect(buttons).toHaveLength(1)
+    const select = screen.getByRole('button', { name: /ĐANG MỞ BÁN/ })
+    expect(screen.getByRole('button', { name: /HẾT CHỖ/ })).toBeDisabled()
+    expect(screen.getByRole('button', { name: /CHƯA MỞ BÁN/ })).toBeDisabled()
+    await userEvent.click(select)
+    expect(onBlockEvent).toHaveBeenCalledWith('showtimelist.select', { showtime_id: 's1' }, 'Chọn suất 17:00 21/11')
+    expect(screen.getByRole('button', { name: /ĐÃ CHỌN/, pressed: true })).toBe(select)
+  })
+
+  it('nhóm suất theo tháng ở Việt Nam và giữ thứ tự thời gian giữa các trạng thái', async () => {
+    const upcoming = {
+      showtime_id: 's4',
+      starts_at: '2026-11-30T18:00:00Z',
+      sale_opens_at: '2026-11-27T18:00:00Z',
+      status: 'SCHEDULED',
+    }
+    const data = {
+      event_title: 'Đêm nhạc',
+      image_url: '/poster.png',
+      items: [upcoming, ...[...payload.items].reverse(), { ...upcoming, showtime_id: 's5', status: 'ON_SALE' }],
+    }
+    const parsed = parseShowtimeList(block('ShowtimeList', data))
+    expect(parsed).toMatchObject({ eventTitle: 'Đêm nhạc', imageUrl: '/poster.png' })
+    expect(parsed.items[0].saleOpensAt).toBe(upcoming.sale_opens_at)
+    expect(parsed.items[1].saleOpensAt).toBeUndefined()
+    wrap(<BlockView block={block('ShowtimeList', data)} onBlockEvent={vi.fn()} />)
+    expect(screen.getByText('SVĐ Thống Nhất · 5 suất')).toBeInTheDocument()
+    expect(screen.getAllByRole('heading').map((heading) => heading.textContent)).toEqual([
+      'THÁNG 11 / 2026',
+      'THÁNG 12 / 2026',
+    ])
+    const buttons = screen.getAllByRole('button')
+    expect(buttons[0]).toHaveTextContent('21/11')
+    expect(buttons[1]).toHaveTextContent('HẾT CHỖ')
+    expect(buttons[3]).toHaveTextContent('MỞ BÁN 28/11')
     await userEvent.click(buttons[0])
-    expect(onBlockEvent).toHaveBeenCalledWith('showtimelist.select', { showtime_id: 's1' }, expect.any(String))
+    expect(buttons[4]).toBeDisabled()
   })
 })
 

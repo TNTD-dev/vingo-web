@@ -23,15 +23,14 @@ import {
   type Box,
 } from './geometry'
 import { SeatMapMinimap } from './SeatMapMinimap'
-import { parseSeatId, parseZoneId, zoneCodeOfPart } from './svg'
+import { prepareSeatMapForDisplay, type PreparedSeatMap } from './svg'
 
 /**
  * Vẽ sơ đồ ghế từ SVG layout admin đã nhập (quy ước SVG v1, xem ./svg.ts).
  * Dùng chung cho: chọn ghế (booking), block SeatMap trong chat, khoá ghế (admin-catalog), xem sơ đồ.
  * Không vẽ sẵn sân bóng: lớp trung tâm (PITCH, STAGE…) chỉ là nền. Xem Figma page 09.
  *
- * SVG phải là chuỗi đã qua `sanitizeSvg`. Component chèn SVG một lần rồi chỉ đổi thuộc tính/lớp trên các
- * phần tử cần đổi (6–7 nghìn ghế, không dựng lại bằng React).
+ * Chèn phần toàn cảnh trước và chỉ gắn các ghế thuộc khu đang xem (không dựng ghế bằng React).
  */
 
 export type SeatState = 'AVAILABLE' | 'HELD' | 'SOLD' | 'BLOCKED'
@@ -96,7 +95,8 @@ export function SeatMapView({
   const settleRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const lastMinimapUpdate = useRef(-Infinity)
   const zonePartsRef = useRef(new Map<string, SVGElement[]>())
-  const seatGroupsRef = useRef(new Map<string, { layers: SVGGElement[]; seats: SVGElement[] }>())
+  const seatGroupsRef = useRef(new Map<string, { anchor: SVGGElement; template: SVGGElement }[]>())
+  const activeSeats = useRef<SVGElement[]>([])
   const previousFocus = useRef<string | undefined>(undefined)
   const targetRef = useRef<Box | null>(null)
   const inputFrame = useRef(0)
@@ -124,78 +124,71 @@ export function SeatMapView({
   useLayoutEffect(() => {
     const host = hostRef.current
     if (!host) return
-    const camera = host.ownerDocument.createElement('div')
-    camera.className = 'seatmap-camera'
-    camera.innerHTML = svg
-    const root = camera.querySelector('svg')
-    const box = parseViewBox(root?.getAttribute('viewBox'))
-    if (!root || !box) return
-    root.removeAttribute('width')
-    root.removeAttribute('height')
-    root.setAttribute('preserveAspectRatio', 'xMidYMid meet')
-    root.setAttribute('role', 'img')
-    root.setAttribute('aria-label', 'Sơ đồ chỗ ngồi')
-    host.replaceChildren(camera)
-    cameraRef.current = camera
-    baseRef.current = null
-    viewRef.current = null
-    lastMinimapUpdate.current = -Infinity
-    const zoneParts = new Map<string, SVGElement[]>()
-    const seatGroups = new Map<string, { layers: SVGGElement[]; seats: SVGElement[] }>()
-    for (const el of root.querySelectorAll<SVGElement>('[id]')) {
-      const code = zoneCodeOfPart(el.id)
-      if (code) {
-        const zone = parseZoneId(el.id)
-        el.setAttribute('data-zone', code)
-        if (zone) el.setAttribute('data-kind', zone.kind)
+    let disposed = false
+    const mount = (prepared: PreparedSeatMap | undefined) => {
+      if (disposed || !prepared) return
+      const camera = host.ownerDocument.createElement('div')
+      camera.className = 'seatmap-camera'
+      const root = host.ownerDocument.importNode(prepared.overview, true)
+      const box = parseViewBox(root.getAttribute('viewBox'))
+      if (!box) return
+      root.removeAttribute('width')
+      root.removeAttribute('height')
+      root.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+      root.setAttribute('role', 'img')
+      root.setAttribute('aria-label', 'Sơ đồ chỗ ngồi')
+      camera.appendChild(root)
+      host.replaceChildren(camera)
+      cameraRef.current = camera
+      baseRef.current = null
+      viewRef.current = null
+      lastMinimapUpdate.current = -Infinity
+
+      const zoneParts = new Map<string, SVGElement[]>()
+      for (const el of root.querySelectorAll<SVGElement>('[data-zone]')) {
+        const code = el.getAttribute('data-zone')!
         const parts = zoneParts.get(code)
         if (parts) parts.push(el)
         else zoneParts.set(code, [el])
       }
-    }
-    // Group adjacent seats in place so the camera can paint only the focused zone.
-    for (const seat of root.querySelectorAll<SVGElement>('[id^="SEAT__"]')) {
-      const code = parseSeatId(seat.id)?.zone ?? seat.closest('[data-zone]')?.getAttribute('data-zone')
-      const parent = seat.parentNode
-      if (!code || !parent) continue
-      let group = seatGroups.get(code)
-      if (!group) {
-        group = { layers: [], seats: [] }
-        seatGroups.set(code, group)
+      const seatGroups = new Map<string, { anchor: SVGGElement; template: SVGGElement }[]>()
+      for (const anchor of root.querySelectorAll<SVGGElement>('[data-seat-layer]')) {
+        const code = anchor.getAttribute('data-seat-zone')!
+        const template = prepared.seatLayers[Number(anchor.getAttribute('data-seat-layer'))]
+        const layers = seatGroups.get(code)
+        if (layers) layers.push({ anchor, template })
+        else seatGroups.set(code, [{ anchor, template }])
       }
-      const previous = seat.previousElementSibling
-      const layer =
-        previous?.getAttribute('data-seat-zone') === code
-          ? (previous as SVGGElement)
-          : root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g')
-      if (layer !== previous) {
-        layer.setAttribute('data-seat-zone', code)
-        layer.setAttribute('data-seats-hidden', '')
-        parent.insertBefore(layer, seat)
-        group.layers.push(layer)
+      zonePartsRef.current = zoneParts
+      seatGroupsRef.current = seatGroups
+      activeSeats.current = []
+      previousFocus.current = undefined
+
+      let bounds = prepared.bounds ?? box
+      if (!prepared.bounds) {
+        const background = root.querySelector<SVGGraphicsElement>('[id="BACKGROUND"]')
+        const display = background?.style.display
+        if (background) background.style.display = 'none'
+        try {
+          const fitted = root.getBBox()
+          if (fitted.width > 0 && fitted.height > 0) {
+            bounds = { x: fitted.x, y: fitted.y, w: fitted.width, h: fitted.height }
+            prepared.bounds = bounds
+          }
+        } catch {
+          // Dùng viewBox gốc khi trình duyệt không tính được bounds.
+        }
+        if (background) background.style.display = display ?? ''
       }
-      layer.appendChild(seat)
-      group.seats.push(seat)
+      setFull(bounds)
+      setReady(true)
     }
-    zonePartsRef.current = zoneParts
-    seatGroupsRef.current = seatGroups
-    previousFocus.current = undefined
-    const background = root.querySelector<SVGGraphicsElement>('[id="BACKGROUND"]')
-    const display = background?.style.display
-    if (background) background.style.display = 'none'
-    let bounds = box
-    try {
-      const fitted = root.getBBox()
-      if (fitted.width > 0 && fitted.height > 0) {
-        bounds = { x: fitted.x, y: fitted.y, w: fitted.width, h: fitted.height }
-      }
-    } catch {
-      // The original viewBox is the fallback when SVG geometry isn't available.
-    }
-    if (background) background.style.display = display ?? ''
-    setFull(bounds)
-    setReady(true)
+
+    const prepared = prepareSeatMapForDisplay(svg)
+    if (prepared instanceof Promise) void prepared.then(mount)
+    else mount(prepared)
     return () => {
+      disposed = true
       stopMotion()
       clearTimeout(settleRef.current)
       cameraRef.current = null
@@ -418,16 +411,25 @@ export function SeatMapView({
   useLayoutEffect(() => {
     if (!ready) return
     const previous = previousFocus.current
-    if (previous && previous !== focus) {
-      const group = seatGroupsRef.current.get(previous)
-      group?.layers.forEach((layer) => layer.setAttribute('data-seats-hidden', ''))
-      group?.seats.forEach((seat) => seat.removeAttribute('data-status'))
+    if (previous !== focus) {
+      if (previous) {
+        for (const { anchor } of seatGroupsRef.current.get(previous) ?? []) {
+          anchor.replaceChildren()
+          anchor.setAttribute('data-seats-hidden', '')
+        }
+      }
+      activeSeats.current = []
+      if (focus) {
+        for (const { anchor, template } of seatGroupsRef.current.get(focus) ?? []) {
+          const layer = anchor.ownerDocument.importNode(template, true)
+          for (const seat of layer.children) activeSeats.current.push(seat as SVGElement)
+          anchor.replaceChildren(layer)
+          anchor.removeAttribute('data-seats-hidden')
+        }
+      }
+      previousFocus.current = focus
     }
-    previousFocus.current = focus
-    if (!focus) return
-    const group = seatGroupsRef.current.get(focus)
-    group?.layers.forEach((layer) => layer.removeAttribute('data-seats-hidden'))
-    for (const seat of group?.seats ?? []) {
+    for (const seat of activeSeats.current) {
       const state = selected.has(seat.id) ? 'SELECTED' : (seats?.[seat.id] ?? 'BLOCKED')
       if (seat.getAttribute('data-status') !== state) seat.setAttribute('data-status', state)
     }
