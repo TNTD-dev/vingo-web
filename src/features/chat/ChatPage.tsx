@@ -199,15 +199,20 @@ export function ChatPage({
       )}
       data-agent={agent}
     >
+      {/* Màn chào nền ảnh (bare): chỉ giữ nút Lịch sử nổi ở góc phải để mở lại hội thoại cũ. */}
       <header
-        className={cn('flex items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-6', headerHidden && 'hidden')}
+        className={cn(
+          'flex items-center justify-between gap-3',
+          // Bare: sát mép phải khung để thẳng hàng dọc với cụm chuông/avatar phía trên.
+          bare ? 'absolute top-2 right-0 z-10' : 'px-4 pt-4 pb-2 sm:px-6',
+          headerHidden && !bare && 'hidden',
+        )}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className={cn('flex min-w-0 items-center gap-3', bare && 'hidden')}>
           <MascotAvatar state={view.state} className="size-10" />
           {started && <h1 className="truncate text-[15px] font-medium">{title}</h1>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {started && !panelOpen && sideSlot?.pill}
           {user && (
             <button
               type="button"
@@ -218,7 +223,7 @@ export function ChatPage({
               }}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-2 type-body-m',
-                historyOpen ? 'bg-ink text-on-ink' : 'bg-canvas',
+                historyOpen ? 'bg-ink text-on-ink' : bare ? 'bg-surface shadow-float' : 'bg-canvas',
               )}
             >
               <History className="size-3.5" aria-hidden />
@@ -228,7 +233,10 @@ export function ChatPage({
           <button
             type="button"
             onClick={startNew}
-            className="inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m"
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m',
+              bare && 'hidden',
+            )}
           >
             <Plus className="size-3.5" aria-hidden />
             <span className="hidden sm:inline">Mới</span>
@@ -236,7 +244,7 @@ export function ChatPage({
         </div>
       </header>
 
-      <div className={cn('min-h-0 flex-1 overflow-y-auto', panelVisible && 'xl:pr-[360px]')}>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {started ? (
           <MessageList
             state={state}
@@ -252,6 +260,12 @@ export function ChatPage({
         )}
       </div>
 
+      {/* Ô trạng thái nằm đúng chỗ panel mở ra (dưới Lịch sử/Mới) để bấm mở/thu không nhảy vị trí. */}
+      {started && !panelOpen && sideSlot?.pill && (
+        <div className="absolute top-[64px] right-3 z-20 flex max-w-[calc(100%-1.5rem)] justify-end sm:right-4">
+          {sideSlot.pill}
+        </div>
+      )}
       {panelVisible && sideSlot.panel}
       {historyOpen &&
         (historyPanel ? (
@@ -282,16 +296,17 @@ export function ChatPage({
           />
         ))}
 
+      {/* Mascot ở góc dưới phải khung chat, chỉ hiện khi đủ rộng để không che hội thoại và ô nhập. */}
+      {showInput && mascotDock && (
+        <MascotDock
+          state={view.state}
+          bubble={view.bubble}
+          className="absolute right-4 bottom-2 z-10 hidden xl:flex [&_img]:h-[72px]"
+        />
+      )}
       {showInput && (
         <div className="relative flex flex-col items-center px-4 pt-2 pb-4">
           <div className="relative w-full max-w-[760px]">
-            {mascotDock && (
-              <MascotDock
-                state={view.state}
-                bubble={view.bubble}
-                className="absolute right-3 bottom-full z-30 hidden -translate-y-1 sm:flex"
-              />
-            )}
             {adminStream && canSend && (
               <div className="mb-2 text-sm">
                 <label className="flex flex-wrap items-center gap-2">

@@ -47,7 +47,7 @@ export function HistoryPanel({ entries, activeId, onOpen, onNew, onClear, onClos
         tabIndex={-1}
         aria-label="Đóng lịch sử"
         onClick={onClose}
-        className="absolute inset-0 z-40 cursor-default bg-ink/10"
+        className="absolute inset-0 z-40 cursor-default bg-transparent"
       />
       <aside
         aria-label="Lịch sử với Vingo"

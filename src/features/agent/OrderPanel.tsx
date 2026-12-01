@@ -30,7 +30,8 @@ export function OrderPanel({ view, onCollapse }: { view: OrderPanelView; onColla
       className="absolute inset-x-3 top-[64px] z-20 max-h-[calc(100%-210px)] overflow-y-auto rounded-lg border border-line bg-surface shadow-float sm:inset-x-auto sm:right-4 sm:w-[340px]"
     >
       <div className="p-5 pb-4">
-        <div className="flex items-center justify-between gap-2">
+        {/* Lệch âm để badge + nút mũi tên trùng đúng vị trí với ô OrderPill khi thu gọn. */}
+        <div className="-mt-3.5 -mr-3.5 flex items-center justify-between gap-2">
           <h2 className="type-mono-small text-ink-secondary">Đơn đang làm</h2>
           <div className="flex items-center gap-2">
             <StatusPill label={status} tone={TONE[status]} />
