@@ -90,8 +90,11 @@ export function eventChecklist({ event, layouts, assignments }: EventReadinessIn
   const known = layoutIds.filter((id) => layouts[id])
   const zones = known.flatMap((id) => layouts[id].zones ?? [])
   const zoneIds = [...new Set(zones.map((z) => z.id))]
+  const disabledSet = new Set(event.disabled_zone_ids ?? [])
+  const enabledZoneIds = zoneIds.filter((id) => !disabledSet.has(id))
+  const disabledCount = zoneIds.length - enabledZoneIds.length
   const tierIds = new Set(event.price_tiers?.map((t) => t.id))
-  const priced = assignments ? zoneIds.filter((id) => tierIds.has(assignments[id])).length : null
+  const priced = assignments ? enabledZoneIds.filter((id) => tierIds.has(assignments[id])).length : null
   const seats = known.reduce((sum, id) => sum + (layouts[id].seat_count ?? 0), 0)
   const first = layouts[layoutIds[0]]
 
@@ -130,21 +133,30 @@ export function eventChecklist({ event, layouts, assignments }: EventReadinessIn
   const prices: Check = {
     id: 'prices',
     status:
-      !zoneIds.length || !event.price_tiers?.length
+      !zoneIds.length || !enabledZoneIds.length || !event.price_tiers?.length
         ? 'todo'
         : priced === null
           ? 'warn'
-          : priced === zoneIds.length
+          : priced === enabledZoneIds.length
             ? 'ok'
             : 'todo',
-    title: 'Mọi khu đều có giá',
-    hint: !event.price_tiers?.length
-      ? 'Chưa có hạng giá'
-      : !zoneIds.length
-        ? 'Cần suất diễn có sơ đồ để gán giá'
-        : priced === null
-          ? 'Chưa xác nhận trên máy này. Mở bước 3 và lưu lại để chắc chắn'
-          : `${priced}/${zoneIds.length} khu · ${event.price_tiers.length} hạng giá`,
+    title:
+      zoneIds.length > 0 && !enabledZoneIds.length
+        ? 'Có ít nhất 1 khu bật bán'
+        : disabledCount > 0
+          ? 'Mọi khu bật bán đều có giá'
+          : 'Mọi khu đều có giá',
+    hint: !zoneIds.length
+      ? 'Cần suất diễn có sơ đồ để gán giá'
+      : !enabledZoneIds.length
+        ? 'Tất cả các khu đang tắt bán. Hãy bật bán ít nhất 1 khu'
+        : !event.price_tiers?.length
+          ? 'Chưa có hạng giá'
+          : priced === null
+            ? 'Chưa xác nhận trên máy này. Mở bước 3 và lưu lại để chắc chắn'
+            : disabledCount > 0
+              ? `${priced}/${enabledZoneIds.length} khu bật bán · ${disabledCount} khu không bán · ${event.price_tiers.length} hạng giá`
+              : `${priced}/${enabledZoneIds.length} khu · ${event.price_tiers.length} hạng giá`,
     step: 3,
     blocking: true,
   }

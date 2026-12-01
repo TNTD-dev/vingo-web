@@ -110,7 +110,7 @@ const messages: Record<string, string> = {
   EVENT_LOCKED: 'Sự kiện đã mở bán, đã có đơn hoặc đã kết thúc. Cấu hình này không còn cho phép thay đổi.',
   SHOWTIME_LOCKED: 'Suất diễn đã khóa hoặc kết thúc, không thể thay đổi.',
   EVENT_INCOMPLETE:
-    'Sự kiện chưa đủ cấu hình để công bố. Cần ít nhất một suất, sơ đồ đã công bố và hạng giá cho mọi khu.',
+    'Sự kiện chưa đủ cấu hình để công bố. Cần ít nhất một suất, sơ đồ đã công bố, ít nhất một khu bật bán và hạng giá cho mọi khu bật bán.',
   HALL_NAME_TAKEN: 'Sân này đã có phòng trùng tên. Hãy đặt tên khác.',
   SEAT_LAYOUT_LOCKED: 'Sơ đồ đã công bố nên không đổi tên được. Hãy nhập một bản nháp mới nếu cần sửa.',
   INVALID_SEAT_LAYOUT: 'Sơ đồ không hợp lệ. Kiểm tra file SVG theo quy ước sơ đồ Vingo (khu ZONE__, ghế SEAT__).',

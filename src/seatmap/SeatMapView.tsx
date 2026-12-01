@@ -41,6 +41,8 @@ export type MapZone = {
   tier?: number
   color?: string
   soldOut: boolean
+  /** Tên khu hiển thị trực tiếp trên sơ đồ (ưu tiên display_name → tên khu → mã khu). */
+  label?: string
 }
 
 type Props = {
@@ -223,6 +225,11 @@ export function SeatMapView({
       if (!camera || !base || !size.w || !size.h) return
       camera.style.willChange = interacting ? 'transform' : 'auto'
       transformMapCamera(camera, base, next, size.w, size.h)
+      const root = camera.querySelector('svg')
+      if (root) {
+        const zoomedNear = Boolean(focus) || (next.w > 0 && base.w / next.w >= 1.85)
+        toggle(root, 'data-zoomed-near', zoomedNear)
+      }
       clearTimeout(settleRef.current)
       const now = performance.now()
       if (minimap && (!interacting || now - lastMinimapUpdate.current >= 80)) {
@@ -236,7 +243,7 @@ export function SeatMapView({
         }, 120)
       }
     },
-    [minimap, size],
+    [focus, minimap, size],
   )
 
   const scheduleView = useCallback(
@@ -341,19 +348,30 @@ export function SeatMapView({
     glideTo(target)
   }, [full, ready, fitTarget, glideTo, stopMotion])
 
-  // ---- tô màu khu, lọc hạng, ghế ----
+  // ---- tô màu khu, lọc hạng, nhãn khu, ghế ----
   useLayoutEffect(() => {
     const host = hostRef.current
-    if (!host || !ready) return
+    const root = cameraRef.current?.querySelector('svg')
+    if (!host || !root || !ready) return
+    let labelGroup = root.querySelector<SVGGElement>('g[data-dynamic-zone-labels]')
+    if (!labelGroup) {
+      labelGroup = root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g')
+      labelGroup.setAttribute('data-dynamic-zone-labels', '')
+      root.appendChild(labelGroup)
+    }
+    const mapSpan = full?.w ?? 800
     for (const [code, els] of zonePartsRef.current) {
       const zone = zones[code]
       const standing = els.some((el) => el.getAttribute('data-kind') === 'STANDING')
       const soldOut = !zone || zone.soldOut
       const matchesFilter = tierFilter === null || zone?.tier === tierFilter
       const dim = focus ? code !== focus : !matchesFilter
+      const staticLabel = els.find((el) => el.id.startsWith('LABEL__'))
+      const customLabel = zone?.label?.trim()
       for (const el of els) {
         const isContent = el.id.startsWith('CONTENT__')
         const isZone = el.id.startsWith('ZONE__')
+        const isLabel = el.id.startsWith('LABEL__')
         ;(el as SVGElement).style.setProperty(
           '--zone-fill',
           soldOut
@@ -365,10 +383,37 @@ export function SeatMapView({
         toggle(el, 'data-dim', dim)
         toggle(el, 'data-active', isZone && code === focus)
         // Đang xem gần: chỉ khu được xem còn ghế; khu khác ẩn bớt chấm ghế để nhẹ.
-        toggle(el, 'data-hidden', isContent && Boolean(focus) && code !== focus)
+        toggle(el, 'data-hidden', (isContent && Boolean(focus) && code !== focus) || (isLabel && Boolean(customLabel)))
+      }
+
+      const useDynamic = Boolean(customLabel) || !staticLabel
+      let dyn = labelGroup.querySelector<SVGTextElement>(`text[data-zone-label="${code}"]`)
+      if (useDynamic) {
+        const b = zoneBox(code) ?? fallbackRectBox(els)
+        if (b && b.w > 0 && b.h > 0) {
+          if (!dyn) {
+            dyn = root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'text')
+            dyn.setAttribute('data-zone-label', code)
+            dyn.setAttribute('text-anchor', 'middle')
+            dyn.setAttribute('dominant-baseline', 'central')
+            labelGroup.appendChild(dyn)
+          }
+          const text = customLabel || code
+          dyn.setAttribute('x', String(b.x + b.w / 2))
+          dyn.setAttribute('y', String(b.y + b.h / 2))
+          const fs = Math.max(
+            7,
+            Math.min(b.h * 0.28, (b.w * 0.88) / Math.max(2.5, text.length * 0.56), mapSpan * 0.025),
+          )
+          dyn.setAttribute('font-size', String(Math.round(fs * 10) / 10))
+          if (dyn.textContent !== text) dyn.textContent = text
+          toggle(dyn, 'data-dim', dim)
+        }
+      } else {
+        dyn?.remove()
       }
     }
-  }, [ready, svg, zones, focus, tierFilter, selectedZones])
+  }, [ready, svg, zones, focus, tierFilter, selectedZones, full, zoneBox])
 
   useLayoutEffect(() => {
     if (!ready) return
@@ -626,6 +671,20 @@ export function SeatMapView({
       )}
     </div>
   )
+}
+
+function fallbackRectBox(els: SVGElement[]): Box | null {
+  for (const el of els) {
+    if (!el.id.startsWith('ZONE__')) continue
+    if (el.tagName.toLowerCase() === 'rect') {
+      const x = Number(el.getAttribute('x') ?? 0)
+      const y = Number(el.getAttribute('y') ?? 0)
+      const w = Number(el.getAttribute('width') ?? 0)
+      const h = Number(el.getAttribute('height') ?? 0)
+      if (w > 0 && h > 0) return { x, y, w, h }
+    }
+  }
+  return null
 }
 
 function toggle(el: Element, attr: string, on: boolean) {
