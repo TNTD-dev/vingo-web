@@ -125,6 +125,8 @@ describe('AgentPage (giao thức cũ, dev:mock)', () => {
     renderAt('/vingo?q=giữ%20ghế')
     await waitFor(() => expect(api.sendMessage).toHaveBeenCalled())
     emit('chat.block', { message_id: 'm1', block: confirmBlock })
+    // Buyer: kết quả chỉ hiện khi lượt xong (chat.done).
+    emit('chat.done', { message_id: 'm1' })
     await userEvent.click(await screen.findByRole('button', { name: 'Từ chối' }))
     await waitFor(() => expect(api.rejectAction).toHaveBeenCalledWith('act-1'))
     expect(api.confirmAction).not.toHaveBeenCalled()
@@ -137,6 +139,8 @@ describe('AgentPage (giao thức cũ, dev:mock)', () => {
     renderAt('/vingo?q=giữ%20ghế')
     await waitFor(() => expect(api.sendMessage).toHaveBeenCalled())
     emit('chat.block', { message_id: 'm1', block: confirmBlock })
+    // Buyer: kết quả chỉ hiện khi lượt xong (chat.done).
+    emit('chat.done', { message_id: 'm1' })
     await userEvent.click(await screen.findByRole('button', { name: 'Đồng ý giữ ghế' }))
     expect(await screen.findByText(/đã hết hạn hoặc đã được xử lý/i)).toBeInTheDocument()
   })

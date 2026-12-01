@@ -242,6 +242,13 @@ function displayRows(display: Record<string, unknown>): ConfirmRow[] {
   const seats = Array.isArray(display.seats) ? strList(display.seats).join(', ') : undefined
   const total = moneyOf(display.total ?? display.total_amount)
   const candidates: [string, string | undefined, boolean?][] = [
+    // Thao tác của Admin Copilot (tạo/sửa sân, sự kiện…): agent gửi thẳng các trường trong `display`.
+    ['Tên', text(display.name)],
+    ['Địa chỉ', text(display.address)],
+    ['Thành phố', text(display.city)],
+    ['Quận/huyện', text(display.district)],
+    ['Tên sự kiện', text(display.title)],
+    ['Thể loại', text(display.category)],
     ['Sự kiện', text(display.event)],
     ['Suất', text(display.showtime)],
     ['Khu', text(display.zone)],

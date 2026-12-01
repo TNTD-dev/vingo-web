@@ -11,11 +11,13 @@ import {
   type DecisionDetails,
 } from './adminChatTransport'
 import { confirmAction, createConversation, listMessages, rejectAction, sendMessage } from './chatApi'
-import { parseConfirmAction, str } from '@/blocks/payloads'
+import { getOrder } from '@/api/generated/endpoints/booking/booking'
+import { parseConfirmAction, parsePaymentQr, str } from '@/blocks/payloads'
 import { isApiError } from '@/api/problem'
 import { useAuth } from '@/auth/auth-context'
 import { useMeStream } from '@/realtime/useMeStream'
 
+import { adminNextSteps, type AdminTurnInfo } from './adminNextSteps'
 import { chatReducer, initialChatState, type ChatState, type ContextInfo } from './chatReducer'
 import { upsertHistory, type HistoryEntry, type HistoryTag } from './history'
 
@@ -54,6 +56,8 @@ export type ChatOptions = {
    * /me/stream), chỉ còn cho `dev:mock` vì mock chưa dựng lại theo luồng mới.
    */
   streamProtocol?: boolean
+  /** Admin Copilot: gợi ý bước kế tiếp theo luồng vận hành khi lượt kết thúc (gent của hook là khoá lịch sử, không phải vai trò). */
+  adminSuggestions?: boolean
 }
 
 type PostBody = Parameters<typeof sendMessage>[1] & {
@@ -62,7 +66,7 @@ type PostBody = Parameters<typeof sendMessage>[1] & {
 }
 
 export function useChat(agent: string, options: ChatOptions = {}) {
-  const { describe, supersedeOnEdit = false, streamProtocol = false } = options
+  const { describe, supersedeOnEdit = false, streamProtocol = false, adminSuggestions = false } = options
   const { user } = useAuth()
   const [state, dispatch] = useReducer(chatReducer, initialChatState)
   const convRef = useRef<Promise<string> | undefined>(undefined)
@@ -71,46 +75,105 @@ export function useChat(agent: string, options: ChatOptions = {}) {
   const visibleAction = useRef<{ action_id: string; version: number } | undefined>(undefined)
   useEffect(() => () => activeStream.current?.abort(), [user?.id])
 
-  const receiveAdminFrame = useCallback((frame: AdminFrame) => {
-    const { turnId, seq, type, payload } = frame
-    const emit = (eventType: string, data: object) =>
-      dispatch({ type: 'event', event: { type: eventType, data: { message_id: turnId, ...data } } })
-    if (type === 'text.delta') emit('chat.delta', { text: payload.text })
-    if (type === 'text.reset') emit('chat.reset', { keep_chars: payload.keep_chars })
-    if (type === 'notice')
-      emit('chat.delta', { text: `\n${str(payload.message) ?? str(payload.text) ?? ''}`, non_model: true })
-    if (type === 'turn.completed') emit('chat.done', {})
-    if (type !== 'block') return
-    const block = adminBlock(payload, `${turnId}-${seq}`)
-    if (!block) return
-    if (String(block.type) === 'ActionResult') {
-      emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
-      const id = str(block.payload?.action_id)
-      if (id) {
-        dispatch({
-          type: 'actionState',
-          actionId: id,
-          state: block.payload?.status === 'SUCCEEDED' ? 'confirmed' : 'failed',
-        })
-        if (visibleAction.current?.action_id === id) visibleAction.current = undefined
+  // Admin: gom thông tin của lượt đang chạy để gợi ý bước kế tiếp theo luồng vận hành khi lượt kết thúc.
+  const turnInfo = useRef<AdminTurnInfo>({})
+
+  const receiveAdminFrame = useCallback(
+    (frame: AdminFrame) => {
+      const { turnId, seq, type, payload } = frame
+      const emit = (eventType: string, data: object) =>
+        dispatch({ type: 'event', event: { type: eventType, data: { message_id: turnId, ...data } } })
+      if (type === 'progress') emit('chat.progress', { step: payload.step, tool: payload.tool })
+      if (type === 'text.delta') emit('chat.delta', { text: payload.text })
+      if (type === 'text.reset') emit('chat.reset', { keep_chars: payload.keep_chars })
+      if (type === 'notice')
+        emit('chat.delta', { text: `\n${str(payload.message) ?? str(payload.text) ?? ''}`, non_model: true })
+      if (type === 'turn.completed') {
+        const steps = adminSuggestions ? adminNextSteps(turnInfo.current) : []
+        emit('chat.done', steps.length ? { quick_replies: steps } : {})
+        turnInfo.current = {}
       }
-    } else {
-      if (block.type === 'ConfirmAction') {
-        const { actionId, version } = parseConfirmAction(block)
-        if (actionId && version) {
-          dispatch({ type: 'supersede' })
-          visibleAction.current = { action_id: actionId, version }
+      if (type !== 'block') return
+      const block = adminBlock(payload, `${turnId}-${seq}`)
+      if (!block) return
+      if (String(block.type) === 'ActionResult') {
+        emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
+        if (block.payload?.status === 'SUCCEEDED') turnInfo.current.successOperation = str(block.payload?.operation)
+        const id = str(block.payload?.action_id)
+        if (id) {
+          dispatch({
+            type: 'actionState',
+            actionId: id,
+            state: block.payload?.status === 'SUCCEEDED' ? 'confirmed' : 'failed',
+          })
+          if (visibleAction.current?.action_id === id) visibleAction.current = undefined
         }
+      } else {
+        turnInfo.current.lastBlockType = String(block.type)
+        if (String(block.type) === 'AdminTable') turnInfo.current.tableKind = str(block.payload?.kind)
+        if (block.type === 'ConfirmAction') {
+          const { actionId, version } = parseConfirmAction(block)
+          if (actionId && version) {
+            dispatch({ type: 'supersede' })
+            visibleAction.current = { action_id: actionId, version }
+          }
+        }
+        emit('chat.block', { block })
       }
-      emit('chat.block', { block })
-    }
-  }, [])
+    },
+    [adminSuggestions],
+  )
 
   const [streamReady, setStreamReady] = useState(false)
   useMeStream(
     (e) => dispatch({ type: 'event', event: e }),
     () => setStreamReady(true),
   )
+
+  // Sự kiện order.paid trên /me/stream có thể lỡ (tab nối lại, tải lại trang, mở nhiều tab) và không được phát lại,
+  // nên khi có link thanh toán chưa chốt thì hỏi lại trạng thái đơn qua REST cho tới khi PAID/hết hạn.
+  const payOrderId = (() => {
+    if (state.orderEvents.some((e) => e.type === 'order.paid' || e.type === 'ticket.issued')) return undefined
+    for (let i = state.items.length - 1; i >= 0; i--) {
+      const item = state.items[i]!
+      if (item.kind !== 'assistant') continue
+      const qr = item.blocks.findLast((b) => b.type === 'PaymentQR')
+      if (!qr) continue
+      const id = parsePaymentQr(qr).orderId
+      // Đơn đã hết hạn thì thôi, không hỏi lại (tránh lặp pill "ĐƠN HẾT HẠN").
+      return state.orderEvents.some((e) => e.type === 'order.expired' && e.data.order_id === id) ? undefined : id
+    }
+    return undefined
+  })()
+  useEffect(() => {
+    if (!user || !payOrderId) return
+    let stopped = false
+    const check = () => {
+      getOrder(payOrderId)
+        .then((order) => {
+          if (stopped) return
+          const type =
+            order.status === 'PAID'
+              ? 'order.paid'
+              : order.status === 'EXPIRED' || order.status === 'CANCELLED'
+                ? 'order.expired'
+                : undefined
+          if (!type) return
+          stopped = true
+          window.clearInterval(timer)
+          dispatch({ type: 'event', event: { type, data: { order_id: payOrderId } } })
+        })
+        .catch(() => {
+          /* lần sau thử lại */
+        })
+    }
+    check()
+    const timer = window.setInterval(check, 5000)
+    return () => {
+      stopped = true
+      window.clearInterval(timer)
+    }
+  }, [user, payOrderId])
 
   const ensureConversation = useCallback(() => {
     const create = streamProtocol
@@ -169,7 +232,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
     (text: string, files: File[] = []) => {
       const t = text.trim()
       if (!t || !user || (streamProtocol && activeStream.current)) return
-      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text: t })
+      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text: t, files: files.map((file) => file.name) })
       void post({ text: t }, files)
     },
     [streamProtocol, user, post],

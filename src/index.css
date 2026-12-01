@@ -353,3 +353,93 @@ html::-webkit-scrollbar-track,
 .vg-scroll::-webkit-scrollbar-track {
   background: transparent;
 }
+
+/* Ô nhập chat: khi focus, viền xanh chạy vòng quanh (conic-gradient xoay) + quầng sáng ngoài nhịp thở. */
+@property --vg-glow-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+@keyframes vg-glow-spin {
+  to {
+    --vg-glow-angle: 360deg;
+  }
+}
+@keyframes vg-glow-breathe {
+  0%,
+  100% {
+    box-shadow: 0 0 10px rgb(199 242 79 / 25%);
+  }
+  50% {
+    box-shadow: 0 0 28px rgb(199 242 79 / 60%);
+  }
+}
+.vg-glow-ring::before {
+  content: '';
+  position: absolute;
+  inset: -2px;
+  padding: 2px;
+  border-radius: inherit;
+  background: conic-gradient(
+    from var(--vg-glow-angle),
+    transparent 0 40%,
+    rgb(199 242 79 / 40%) 62%,
+    rgb(199 242 79) 82%,
+    transparent 100%
+  );
+  /* chỉ giữ dải 2px quanh mép */
+  mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  -webkit-mask-composite: xor;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s;
+  animation: vg-glow-spin 3.2s linear infinite;
+}
+.vg-glow-ring:focus-within::before {
+  opacity: 1;
+}
+.vg-glow-ring:focus-within {
+  animation: vg-glow-breathe 2.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vg-glow-ring::before,
+  .vg-glow-ring:focus-within {
+    animation: none;
+  }
+  .vg-glow-ring:focus-within {
+    box-shadow: 0 0 18px rgb(199 242 79 / 45%);
+  }
+}
+
+/* Chữ trạng thái của Vingo: vệt sáng chạy ngang qua chữ xám (như đang "suy nghĩ"). */
+@keyframes vg-shimmer-move {
+  from {
+    background-position: 200% 0;
+  }
+  to {
+    background-position: -200% 0;
+  }
+}
+.vg-shimmer {
+  color: transparent;
+  background: linear-gradient(
+      100deg,
+      var(--color-ink-tertiary) 35%,
+      var(--color-ink) 50%,
+      var(--color-ink-tertiary) 65%
+    )
+    0 0 / 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  animation: vg-shimmer-move 2.2s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vg-shimmer {
+    animation: none;
+    color: var(--color-ink-tertiary);
+    background: none;
+  }
+}
