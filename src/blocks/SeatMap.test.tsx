@@ -312,6 +312,10 @@ it('block mới thay panel đang mở và ghi tên khu dù chưa chọn ghế', 
   const { rerender } = render(chat([old]))
   const panel = within(screen.getByRole('complementary'))
   expect(await panel.findByText('Đang xem VIP-L')).toBeVisible()
+  // Chip hạng giá dùng tên hạng từ availability, khớp trang chọn ghế, không đánh số "Hạng N".
+  expect(panel.getByRole('button', { name: /^VIP · / })).toBeVisible()
+  expect(panel.getByRole('button', { name: /^Sàn · / })).toBeVisible()
+  expect(panel.queryByRole('button', { name: /^Hạng 3/ })).not.toBeInTheDocument()
   rerender(chat([old, next]))
   expect(await panel.findByRole('button', { name: 'R01-2' })).toBeVisible()
   expect(panel.queryByText('Đang xem VIP-L')).not.toBeInTheDocument()
