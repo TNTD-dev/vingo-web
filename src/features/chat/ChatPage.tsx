@@ -1,5 +1,6 @@
 import { History, Paperclip, Plus, X } from 'lucide-react'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useLocation, useSearchParams } from 'react-router'
 
 import { useAuth } from '@/auth/auth-context'
 import { MascotAvatar } from '@/design/MascotAvatar'
@@ -70,8 +71,6 @@ type Props = {
   initialQuestion?: string
   /** Ngữ cảnh từ trang khác (chọn ghế → Vingo). */
   context?: { title: string; label: string; message: string; info?: ContextInfo }
-  /** Báo đã dùng xong câu mở đầu / ngữ cảnh để trang xoá khỏi URL. */
-  onInitialHandled?: () => void
 }
 
 /**
@@ -104,7 +103,6 @@ function ChatPageContent({
   side,
   initialQuestion,
   context,
-  onInitialHandled,
 }: Props) {
   const { user } = useAuth()
   const mapPanel = useChatSidePanel()
@@ -140,21 +138,104 @@ function ChatPageContent({
     () => typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1280px)').matches,
   )
 
+  const location = useLocation()
+  const [params, setParams] = useSearchParams()
+  const urlId = params.get('c') || null
+  const handoffPending = !!(context || initialQuestion)
+  const previousUrlId = useRef<string | null>(null)
+  const writeConversationId = useCallback(
+    (id?: string) => {
+      if ((params.get('c') ?? undefined) === id) return
+      const next = new URLSearchParams(params)
+      if (id) next.set('c', id)
+      else next.delete('c')
+      setParams(next, { replace: true, state: location.state })
+    },
+    [params, setParams, location.state],
+  )
+
+  const clearChatUi = useCallback(() => {
+    mapPanel?.dispatchSelection({ type: 'reset' })
+    if (mapPanel?.activeKey) mapPanel.close(mapPanel.activeKey)
+    setFiles([])
+    setFileError('')
+  }, [mapPanel])
+
+  const open = useCallback(
+    (id: string) => {
+      clearChatUi()
+      void openConversation(id)
+      setHistoryOpen(false)
+    },
+    [clearChatUi, openConversation],
+  )
+
+  useEffect(() => {
+    if (handoffPending) {
+      previousUrlId.current = urlId
+      return
+    }
+    if (!user) return
+    // Chỉ đọc lại khi id trên URL đổi. Khi id do chat ghi ra, nó đã khớp với state.
+    if (previousUrlId.current !== urlId) {
+      previousUrlId.current = urlId
+      if (urlId && urlId !== state.conversationId) {
+        open(urlId)
+        return
+      }
+      if (!urlId && state.conversationId) {
+        clearChatUi()
+        newChat()
+        return
+      }
+    }
+    if (state.historyFailed) writeConversationId()
+    else if (state.conversationId) writeConversationId(state.conversationId)
+  }, [
+    handoffPending,
+    urlId,
+    user,
+    state.conversationId,
+    state.historyFailed,
+    open,
+    clearChatUi,
+    newChat,
+    writeConversationId,
+  ])
+
   // Gửi câu mở đầu / ngữ cảnh đúng một lần, sau khi stream đã mở.
   const handled = useRef(false)
   useEffect(() => {
+    if (!context && !initialQuestion) {
+      handled.current = false
+      return
+    }
     if (handled.current || !canSend || !streamReady) return
+    handled.current = true
+    clearChatUi()
+    newChat()
     if (context) {
-      handled.current = true
       showContext(context.label, context.info)
       sendHidden(context.message)
-      onInitialHandled?.()
     } else if (initialQuestion) {
-      handled.current = true
       send(initialQuestion)
-      onInitialHandled?.()
     }
-  }, [canSend, streamReady, context, initialQuestion, send, sendHidden, showContext, onInitialHandled])
+    const next = new URLSearchParams(params)
+    next.delete('q')
+    setParams(next, { replace: true, state: null })
+  }, [
+    canSend,
+    streamReady,
+    context,
+    initialQuestion,
+    clearChatUi,
+    newChat,
+    send,
+    sendHidden,
+    showContext,
+    params,
+    setParams,
+  ])
 
   // Chỉ mục lịch sử đọc từ localStorage; `rev` tăng khi cần đọc lại (mở panel, xoá lịch sử).
   const userId = user?.id
@@ -194,24 +275,10 @@ function ChatPageContent({
   const bare = bareWelcome && !started && !!welcome
   const headerHidden = bare || (hideWelcomeHeader && !started && !!welcome)
 
-  const closeMap = () => {
-    mapPanel?.dispatchSelection({ type: 'reset' })
-    if (mapPanel?.activeKey) mapPanel.close(mapPanel.activeKey)
-  }
-
   const startNew = () => {
-    closeMap()
-    setFiles([])
-    setFileError('')
+    clearChatUi()
     newChat()
-  }
-
-  const open = (id: string) => {
-    closeMap()
-    setFiles([])
-    setFileError('')
-    void openConversation(id)
-    setHistoryOpen(false)
+    writeConversationId()
   }
 
   // Dòng đính kèm SVG của Admin: ở màn chào nằm ngay trên ô nhập của màn chào (qua WelcomeApi.attach), sau khi bắt đầu thì nằm trên ô chat.
