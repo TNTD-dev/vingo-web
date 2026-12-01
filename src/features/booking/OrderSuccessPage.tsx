@@ -1,7 +1,6 @@
 import { Download, Mail } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
-import { useGetOrder } from '@/api/generated/endpoints/booking/booking'
 import { useListMyTickets } from '@/api/generated/endpoints/tickets/tickets'
 import { ArrowButton } from '@/design/ArrowButton'
 import { icons } from '@/design/icons'
@@ -12,12 +11,12 @@ import { buildIcs, downloadIcs } from '@/lib/ics'
 import { maskEmail } from '@/lib/mask'
 import { formatHm } from '@/lib/time'
 
+import { useOrderPolling } from './useOrderPolling'
+
 // B5 · Thanh toán thành công (Figma 03 · Buyer). Chỉ hiển thị kết quả đơn đã PAID và các vé đã phát hành.
 export default function OrderSuccessPage() {
   const { orderId = '' } = useParams()
-  const order = useGetOrder(orderId, {
-    query: { refetchInterval: (q) => (q.state.data?.status === 'PENDING' ? 4000 : false) },
-  })
+  const order = useOrderPolling(orderId)
   const code = order.data?.code
   // Vé phát hành bất đồng bộ sau IPN: chưa có thì hỏi lại đến khi đủ.
   const tickets = useListMyTickets(undefined, {

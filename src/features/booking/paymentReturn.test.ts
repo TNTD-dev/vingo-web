@@ -38,6 +38,18 @@ describe('trang trả về theo txn_ref', () => {
   it('đơn cần duyệt → review', () => {
     expect(returnView({ status: 'NEEDS_REVIEW' }, undefined)).toBe('review')
   })
+  it('khi có expectedTxnRef: đợi đọc được payment rồi mới kết luận và trả superseded nếu lệch txn_ref', () => {
+    expect(returnView({ status: 'PAID' }, undefined, null, 'VG260101-AB12-1')).toBe('confirming')
+    expect(
+      returnView({ status: 'PENDING' }, { status: 'OPEN', txn_ref: 'VG260101-AB12-2' }, null, 'VG260101-AB12-1'),
+    ).toBe('superseded')
+    expect(
+      returnView({ status: 'PAID' }, { status: 'SUCCEEDED', txn_ref: 'VG260101-AB12-2' }, null, 'VG260101-AB12-1'),
+    ).toBe('superseded')
+    expect(
+      returnView({ status: 'PAID' }, { status: 'SUCCEEDED', txn_ref: 'VG260101-AB12-1' }, null, 'VG260101-AB12-1'),
+    ).toBe('paid')
+  })
 })
 
 import { isConfirmSlow } from './paymentReturn'
