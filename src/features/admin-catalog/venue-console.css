@@ -194,7 +194,8 @@
 .venue-source-map [data-map-seat] {
   cursor: pointer;
 }
-.venue-source-map [data-map-hidden] {
+.venue-source-map [data-map-hidden],
+.venue-source-map [data-map-static-label-hidden] {
   display: none !important;
   pointer-events: none !important;
 }
@@ -207,8 +208,34 @@
 .venue-source-map [data-map-colored] > polygon:first-child {
   fill: var(--zone-custom-fill) !important;
 }
-/* Keep the seat label readable in overview, then fade it out of the way in seat detail. */
-.venue-source-map [id^='LABEL__'][data-map-detail] {
+.venue-source-map [data-map-status='off'] {
+  opacity: 0.58;
+}
+.venue-source-map path[data-map-status='off'],
+.venue-source-map rect[data-map-status='off'],
+.venue-source-map polygon[data-map-status='off'],
+.venue-source-map [data-map-status='off'] > path:first-child,
+.venue-source-map [data-map-status='off'] > rect:first-child,
+.venue-source-map [data-map-status='off'] > polygon:first-child {
+  stroke: var(--vg-text-tertiary) !important;
+  stroke-dasharray: 4 3;
+}
+.venue-source-map [data-map-zone-label] {
+  fill: var(--vg-text-primary);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--vg-bg-surface);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition:
+    opacity 140ms ease,
+    filter 140ms ease;
+}
+/* Keep the seat label readable in overview, then fade it out of the way in seat detail or close zoom. */
+.venue-source-map [id^='LABEL__'][data-map-detail],
+.venue-source-map [data-map-zone-label][data-map-detail] {
   opacity: 0.12;
   filter: blur(1.25px);
   transition:

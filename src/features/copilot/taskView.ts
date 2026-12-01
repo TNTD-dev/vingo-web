@@ -4,7 +4,7 @@ import type { ChatBlock } from '@/features/chat/chatApi'
 import type { ChatState } from '@/features/chat/chatReducer'
 
 /** Việc Copilot đang làm, suy ra từ block trong hội thoại (contract chưa có sự kiện bước tool). */
-export type TaskKind = 'REPORT' | 'RESOLVE_REVIEW' | 'CREATE_SHOWTIME' | 'BLOCK_SEATS' | 'OTHER'
+export type TaskKind = 'REPORT' | 'RESOLVE_REVIEW' | 'CREATE_SHOWTIME' | 'BLOCK_SEATS' | 'UPDATE_ZONE_SALES' | 'OTHER'
 export type TaskStatus = 'DRAFT' | 'AWAITING' | 'DONE' | 'REJECTED' | 'EXPIRED'
 export type TaskStep = { key: string; title: string; code: string; status: 'done' | 'active' | 'todo' }
 export type TaskView = {
@@ -61,6 +61,14 @@ const TEMPLATE: Record<TaskKind, { steps: { title: string; code: string }[]; gat
     ],
     gate: 2,
   },
+  UPDATE_ZONE_SALES: {
+    steps: [
+      { title: 'Đọc sự kiện & sơ đồ khu', code: 'GET_ADMIN_EVENT' },
+      { title: 'Chờ bạn duyệt', code: 'UPDATE_ZONE_SALES' },
+      { title: 'Cập nhật khu bán vé', code: 'PATCH_ZONES_SALES' },
+    ],
+    gate: 1,
+  },
   OTHER: { steps: [{ title: 'Chờ bạn duyệt', code: 'CONFIRM_ACTION' }], gate: 0 },
 }
 
@@ -69,11 +77,17 @@ const OPEN: Record<TaskKind, { label: string; to: string }> = {
   RESOLVE_REVIEW: { label: 'Đơn hàng · NEEDS REVIEW', to: '/admin/orders' },
   CREATE_SHOWTIME: { label: 'Sự kiện & suất diễn', to: '/admin/events' },
   BLOCK_SEATS: { label: 'Sơ đồ ghế của suất', to: '/admin/events' },
+  UPDATE_ZONE_SALES: { label: 'Cấu hình bán theo khu', to: '/admin/events' },
   OTHER: { label: 'Màn quản trị', to: '/admin' },
 }
 
 export function kindOf(kind: string | undefined): TaskKind {
-  return kind === 'RESOLVE_REVIEW' || kind === 'CREATE_SHOWTIME' || kind === 'BLOCK_SEATS' ? kind : 'OTHER'
+  return kind === 'RESOLVE_REVIEW' ||
+    kind === 'CREATE_SHOWTIME' ||
+    kind === 'BLOCK_SEATS' ||
+    kind === 'UPDATE_ZONE_SALES'
+    ? kind
+    : 'OTHER'
 }
 
 function assistantBlocks(state: ChatState): ChatBlock[] {

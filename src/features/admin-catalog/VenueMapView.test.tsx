@@ -338,4 +338,42 @@ describe('bộ xem SVG cấu hình sân', () => {
     expect(seatA1).toHaveAttribute('data-map-selected')
     expect(seatB1.closest('[data-map-hidden]')).toBeNull()
   })
+  it('hiện đúng một nhãn mỗi khu kể cả SVG chỉ có hình, ưu tiên zoneLabels và làm mờ khi zoom gần', () => {
+    const shapeOnlySvg = `<svg viewBox="0 0 600 400">
+      <rect id="ZONE__A1__SEATED" x="40" y="40" width="120" height="80" fill="#aabbcc"/>
+      <rect id="ZONE__GA__STANDING" x="200" y="40" width="140" height="80" fill="#ddeeff"/>
+      <g id="LABEL__A1"><text x="80" y="80">A1 gốc</text></g>
+    </svg>`
+    const { container } = render(
+      <VenueMapView
+        svg={shapeOnlySvg}
+        zonesOnly
+        zoneLabels={{ A1: 'Khán đài VIP A1' }}
+        tooltip={(code) => <span>Tooltip {code}</span>}
+        onZoneClick={() => {}}
+      />,
+    )
+    const dynA1 = container.querySelector('[data-map-zone-label="A1"]')!
+    const dynGA = container.querySelector('[data-map-zone-label="GA"]')!
+    const staticA1 = container.querySelector('#LABEL__A1')!
+    expect(dynA1.textContent).toBe('Khán đài VIP A1')
+    expect(dynA1).not.toHaveAttribute('data-map-hidden')
+    expect(staticA1).toHaveAttribute('data-map-static-label-hidden')
+    expect(dynGA.textContent).toBe('GA')
+    expect(dynGA).not.toHaveAttribute('data-map-hidden')
+    expect(dynA1).not.toHaveAttribute('data-map-detail')
+
+    // Phóng to qua ngưỡng zoom gần (1.5 * 1.5 = 2.25 >= 1.85) → làm mờ nhãn khu kể cả ở chế độ zonesOnly
+    const zoomIn = screen.getByRole('button', { name: 'Phóng to' })
+    fireEvent.click(zoomIn)
+    fireEvent.click(zoomIn)
+    act(() => vi.advanceTimersByTime(150))
+    expect(dynA1).toHaveAttribute('data-map-detail')
+    expect(dynGA).toHaveAttribute('data-map-detail')
+
+    // Rê chuột vào khu hiện tooltip đầy đủ
+    const zoneGa = container.querySelector('#ZONE__GA__STANDING')!
+    fireEvent.pointerMove(zoneGa, { clientX: 220, clientY: 60, pointerId: 1 })
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Tooltip GA')
+  })
 })

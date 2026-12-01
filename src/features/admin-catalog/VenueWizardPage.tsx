@@ -371,7 +371,6 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                     step: venueId ? 'OVERVIEW' : 'DETAILS',
                     draft_data: prepareDraft({ ...blank, ...s.draft_data, layout_type: requestedType }),
                   })
-                  accept(initial)
                   client.setQueryData(['venue-import', initial.id], initial)
                   setParams({ session: s.id! }, { replace: true })
                 })

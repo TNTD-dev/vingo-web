@@ -92,7 +92,13 @@ export const seatmapHandlers = [
       showtime_id: String(params.showtimeId),
       status: 'ON_SALE',
       sold_out: false,
-      zones: zones.map((z) => ({ zone_id: z.id, name: z.name, tier: z.tier, seats_left: seatsLeft(z) })),
+      zones: zones.map((z) => ({
+        zone_id: z.id,
+        name: z.name,
+        kind: z.standing ? 'STANDING' : 'SEATED',
+        tier: z.tier,
+        seats_left: seatsLeft(z),
+      })),
     }),
   ),
 

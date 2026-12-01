@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { Maximize2, Minus, Plus } from 'lucide-react'
 import {
   boxToViewBox,
@@ -42,6 +42,9 @@ type Props = {
   selectedZones?: ReadonlySet<string>
   zoneColors?: Record<string, { fill: string; stroke?: string }>
   zoneTitles?: Record<string, string>
+  zoneLabels?: Record<string, string>
+  zoneStatuses?: Record<string, 'on' | 'missing' | 'off'>
+  tooltip?: (code: string) => ReactNode
   onZoneClick: (code: string) => void
   onSeatClick?: (id: string) => void
   onGateClick?: (gate: VenueGate) => void
@@ -53,8 +56,50 @@ type ZoneGeometry = {
   seatLayers: SVGGElement[]
   seatSize: number
   visible: boolean
+  labelFaded: boolean
   surface: SVGGraphicsElement
   label?: SVGGraphicsElement
+  dynamicLabel?: SVGTextElement
+}
+
+function fallbackSvgElementBox(el: Element): Box | null {
+  const tag = el.tagName.toLowerCase()
+  if (tag === 'rect') {
+    const x = Number(el.getAttribute('x') ?? 0)
+    const y = Number(el.getAttribute('y') ?? 0)
+    const w = Number(el.getAttribute('width') ?? 0)
+    const h = Number(el.getAttribute('height') ?? 0)
+    return w > 0 && h > 0 ? { x, y, w, h } : null
+  }
+  if (tag === 'circle') {
+    const cx = Number(el.getAttribute('cx') ?? 0)
+    const cy = Number(el.getAttribute('cy') ?? 0)
+    const r = Number(el.getAttribute('r') ?? 0)
+    return r > 0 ? { x: cx - r, y: cy - r, w: r * 2, h: r * 2 } : null
+  }
+  if (tag === 'polygon' || tag === 'polyline') {
+    const nums = (el.getAttribute('points') ?? '')
+      .trim()
+      .split(/[\s,]+/)
+      .map(Number)
+      .filter(Number.isFinite)
+    if (nums.length >= 4) {
+      const xs: number[] = []
+      const ys: number[] = []
+      for (let i = 0; i + 1 < nums.length; i += 2) {
+        xs.push(nums[i])
+        ys.push(nums[i + 1])
+      }
+      const w = Math.max(...xs) - Math.min(...xs)
+      const h = Math.max(...ys) - Math.min(...ys)
+      return w > 0 && h > 0 ? { x: Math.min(...xs), y: Math.min(...ys), w, h } : null
+    }
+  }
+  for (const child of Array.from(el.children)) {
+    const childBox = fallbackSvgElementBox(child)
+    if (childBox) return childBox
+  }
+  return null
 }
 
 /** Bộ xem cấu hình: giữ màu, nhãn và cổng từ SVG. Không có thao tác đặt/khóa ghế. */
@@ -67,6 +112,9 @@ export function VenueMapView({
   selectedZones,
   zoneColors,
   zoneTitles,
+  zoneLabels,
+  zoneStatuses,
+  tooltip,
   onZoneClick,
   onSeatClick,
   onGateClick,
@@ -89,6 +137,7 @@ export function VenueMapView({
   const [zoom, setZoom] = useState(100)
   const [detailMode, setDetailMode] = useState(false)
   const [minimapView, setMinimapView] = useState<{ bounds: Box; view: Box } | null>(null)
+  const [hover, setHover] = useState<{ code: string; x: number; y: number } | null>(null)
   const drag = useRef<{ x: number; y: number; view: Box } | null>(null)
   const suppressClick = useRef(false)
   const frame = useRef(0)
@@ -120,21 +169,27 @@ export function VenueMapView({
       viewport = sizeRef.current
     if (!root || !view || !overview || viewport.width <= 0 || viewport.height <= 0) return
     const pixelsPerUnit = Math.min(viewport.width / view.w, viewport.height / view.h)
+    const zoomRatio = view.w > 0 ? overview.w / view.w : 1
     let any = false
     const overscan = { x: view.x - view.w * 0.5, y: view.y - view.h * 0.5, w: view.w * 2, h: view.h * 2 }
     for (const [code, zone] of zonesRef.current) {
       const show =
         visibleBox(overscan, zone.box) &&
         (focusedRef.current === code || showVenueSeats(zone.visible, zone.seatSize * pixelsPerUnit))
+      const fadeLabel = show || focusedRef.current === code || zoomRatio >= 1.85
       if (show !== zone.visible) {
         zone.seatLayers.forEach((layer) => layer.toggleAttribute('data-map-hidden', !show))
         zone.surface.toggleAttribute('data-map-detail', show)
-        zone.label?.toggleAttribute('data-map-detail', show)
         zone.visible = show
+      }
+      if (fadeLabel !== zone.labelFaded) {
+        zone.label?.toggleAttribute('data-map-detail', fadeLabel)
+        zone.dynamicLabel?.toggleAttribute('data-map-detail', fadeLabel)
+        zone.labelFaded = fadeLabel
       }
       any ||= show && zone.seats.length > 0
     }
-    setZoom(Math.round((overview.w / view.w) * 100))
+    setZoom(Math.round(zoomRatio * 100))
     setDetailMode(any)
     if (minimap) setMinimapView({ bounds: boundsRef.current ?? overview, view: { ...view } })
   }, [minimap])
@@ -321,14 +376,15 @@ export function VenueMapView({
       if (code) {
         el.setAttribute('data-map-zone', code)
         if (el.id.startsWith('ZONE__')) {
-          const b = boxOf(el) ?? bounds
-          if (b)
+          const b = boxOf(el) ?? fallbackSvgElementBox(el) ?? bounds
+          if (b && !zonesRef.current.has(code))
             zonesRef.current.set(code, {
               box: b,
               seats: [],
               seatLayers: [],
               seatSize: 0,
               visible: false,
+              labelFaded: false,
               surface: el,
               label: labels.get(code),
             })
@@ -339,6 +395,20 @@ export function VenueMapView({
         }
       }
     }
+    // Tạo nhóm nhãn động để đảm bảo đúng 1 nhãn/khu kể cả với SVG chỉ có hình học hoặc có display_name tùy chỉnh.
+    const dynamicGroup = root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'g')
+    dynamicGroup.setAttribute('data-map-zone-labels', '')
+    for (const [code, zone] of zonesRef.current) {
+      const textEl = root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'text')
+      textEl.setAttribute('data-map-zone-label', code)
+      textEl.setAttribute('x', String(zone.box.x + zone.box.w / 2))
+      textEl.setAttribute('y', String(zone.box.y + zone.box.h / 2))
+      textEl.setAttribute('text-anchor', 'middle')
+      textEl.setAttribute('dominant-baseline', 'central')
+      dynamicGroup.appendChild(textEl)
+      zone.dynamicLabel = textEl
+    }
+    root.appendChild(dynamicGroup)
     for (const el of Array.from(root.querySelectorAll<SVGGraphicsElement>('[id^="SEAT__"]'))) {
       el.setAttribute('data-map-seat', '')
       const seat = parseSeatId(el.id),
@@ -443,6 +513,7 @@ export function VenueMapView({
   useLayoutEffect(() => {
     const root = rootRef.current
     if (!root) return
+    const mapSpan = boundsRef.current?.w ?? 800
     for (const [code, z] of zonesRef.current) {
       const color = zoneColors?.[code]
       if (color) {
@@ -452,8 +523,34 @@ export function VenueMapView({
         z.surface.style.removeProperty('--zone-custom-fill')
         z.surface.removeAttribute('data-map-colored')
       }
+      const status = zoneStatuses?.[code]
+      if (status) z.surface.setAttribute('data-map-status', status)
+      else z.surface.removeAttribute('data-map-status')
       z.surface.toggleAttribute('data-map-active', code === focus)
       z.surface.toggleAttribute('data-map-picked', !!selectedZones?.has(code))
+
+      // Hiển thị đúng một nhãn cho mỗi khu: ưu tiên zoneLabels (display_name → tên gốc → mã khu),
+      // hoặc fallback sang mã khu khi SVG gốc chỉ có hình mà không có phần tử LABEL__.
+      const customLabel = zoneLabels?.[code]?.trim()
+      const useDynamic = Boolean(customLabel) || !z.label
+      const resolvedLabel = customLabel || code
+      if (z.label) {
+        z.label.toggleAttribute('data-map-static-label-hidden', Boolean(customLabel))
+      }
+      if (z.dynamicLabel) {
+        z.dynamicLabel.toggleAttribute('data-map-hidden', !useDynamic)
+        if (useDynamic) {
+          if (z.dynamicLabel.textContent !== resolvedLabel) {
+            z.dynamicLabel.textContent = resolvedLabel
+          }
+          const fontSize = Math.max(
+            7,
+            Math.min(z.box.h * 0.28, (z.box.w * 0.88) / Math.max(2.5, resolvedLabel.length * 0.56), mapSpan * 0.025),
+          )
+          z.dynamicLabel.setAttribute('font-size', String(Math.round(fontSize * 10) / 10))
+        }
+      }
+
       if (!zonesOnly) continue
       const title = zoneTitles?.[code]
       for (const part of [z.surface, z.label]) {
@@ -477,7 +574,7 @@ export function VenueMapView({
           : selectedSeat.replace(/["\\]/g, '\\$&')
       root.querySelector(`[id="${esc}"]`)?.setAttribute('data-map-selected', '')
     }
-  }, [focus, selectedSeat, selectedZones, zoneColors, zoneTitles, zonesOnly, revision])
+  }, [focus, selectedSeat, selectedZones, zoneColors, zoneTitles, zoneLabels, zoneStatuses, zonesOnly, revision])
 
   const changeZoom = useCallback(
     (factor: number, point?: { x: number; y: number }, smooth = true) => {
@@ -604,6 +701,17 @@ export function VenueMapView({
         }}
         onPointerMove={(e) => {
           if (pointers.current.has(e.pointerId)) pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+          if (tooltip && !drag.current && !pinch.current) {
+            const hoveredCode = (e.target as Element | null)
+              ?.closest?.('[data-map-zone]')
+              ?.getAttribute('data-map-zone')
+            const rect = frameRef.current?.getBoundingClientRect()
+            if (hoveredCode && rect) {
+              setHover({ code: hoveredCode, x: e.clientX - rect.left, y: e.clientY - rect.top })
+            } else {
+              setHover(null)
+            }
+          }
           const gesture = pinch.current,
             overviewBox = overviewRef.current
           if (gesture && pointers.current.size === 2 && overviewBox) {
@@ -672,6 +780,7 @@ export function VenueMapView({
         }}
         onPointerLeave={() => {
           if (!suppressClick.current) drag.current = null
+          setHover(null)
         }}
         onDragStart={(e) => e.preventDefault()}
         onClick={(e) => {
@@ -712,6 +821,18 @@ export function VenueMapView({
         }}
       />
       {/* oxlint-enable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
+      {tooltip && hover && (
+        <div
+          role="tooltip"
+          className="pointer-events-none absolute z-10 max-w-[240px] rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs text-ink shadow-float"
+          style={{
+            left: Math.max(8, Math.min(hover.x + 12, Math.max(8, size.width - 248))),
+            top: Math.max(8, Math.min(hover.y + 12, Math.max(8, size.height - 72))),
+          }}
+        >
+          {tooltip(hover.code)}
+        </div>
+      )}
       {minimap && minimapView && (
         <SeatMapMinimap
           svg={svg}

@@ -77,9 +77,9 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
       {p.rows.length > 0 && (
         <dl className="mt-4 space-y-2 rounded-md bg-canvas p-4 text-sm">
           {p.rows.map((r) => (
-            <div key={r.label} className="flex items-baseline justify-between gap-4">
-              <dt className="shrink-0 type-caption whitespace-nowrap text-ink-secondary">{r.label}</dt>
-              <dd className={cn('text-right', r.strong ? 'type-h4' : 'type-body-m text-ink')}>{r.value}</dd>
+            <div key={r.label} className="grid grid-cols-[minmax(0,1fr)_auto] items-baseline gap-3">
+              <dt className="min-w-0 type-caption break-words text-ink-secondary">{r.label}</dt>
+              <dd className={cn('shrink-0 text-right', r.strong ? 'type-h4' : 'type-body-m text-ink')}>{r.value}</dd>
             </div>
           ))}
         </dl>

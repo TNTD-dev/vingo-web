@@ -24,9 +24,9 @@ describe('buildMapModel', () => {
     { code: 'C-T2', kind: 'STANDING' },
   ]
   const avail: GetAvailability200ZonesItem[] = [
-    { zone_id: 'z1', name: 'A1', tier: { name: 'VIP-1', price: 1_200_000 }, seats_left: 148 },
-    { zone_id: 'z2', name: 'B1', tier: { name: 'VIP-2', price: 600_000 }, seats_left: 0 },
-    { zone_id: 'z3', name: 'C-T2', tier: { name: 'GA', price: 120_000 }, seats_left: 500 },
+    { zone_id: 'z1', name: 'A1', kind: 'SEATED', tier: { name: 'VIP-1', price: 1_200_000 }, seats_left: 148 },
+    { zone_id: 'z2', name: 'B1', kind: 'SEATED', tier: { name: 'VIP-2', price: 600_000 }, seats_left: 0 },
+    { zone_id: 'z3', name: 'C-T2', kind: 'STANDING', tier: { name: 'GA', price: 120_000 }, seats_left: 500 },
   ]
   const m = buildMapModel(zones, avail)
 
@@ -71,7 +71,16 @@ describe('buildMapModel', () => {
   it('hiển thị hai hạng khu đứng riêng theo cấu hình', () => {
     const map = buildMapModel(
       [...zones, { code: 'D-T2', kind: 'STANDING' }],
-      [avail[2], { zone_id: 'z4', name: 'D-T2', tier: { id: 'fan', name: 'Fan Zone', price: 240_000 }, seats_left: 7 }],
+      [
+        avail[2],
+        {
+          zone_id: 'z4',
+          name: 'D-T2',
+          kind: 'STANDING',
+          tier: { id: 'fan', name: 'Fan Zone', price: 240_000 },
+          seats_left: 7,
+        },
+      ],
     )
     expect(map.tiers.map(({ label }) => label)).toEqual(['Fan Zone', 'GA'])
     expect(map.zones['D-T2'].tier).toBe(1)
