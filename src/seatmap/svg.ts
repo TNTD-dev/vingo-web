@@ -1,3 +1,5 @@
+import type { Box } from './geometry'
+
 /*
  * Xử lý SVG sơ đồ ghế theo quy ước v1 (Figma page 09 · Sơ đồ ghế):
  *   ZONE__<mã>-T<tầng>__SEATED | ZONE__<mã>-T<tầng>__STANDING__<sức chứa>   khu
@@ -146,52 +148,181 @@ const ALLOWED_ATTRS = new Set([
 function safeValue(value: string): boolean {
   const v = value.toLowerCase()
   if (v.includes('javascript:') || v.includes('expression(') || v.includes('@import')) return false
+  if (!v.includes('url(')) return true
   for (const m of v.matchAll(/url\(\s*['"]?([^'")]*)/g)) if (!m[1].startsWith('#')) return false
   return true
 }
 
-function clean(el: Element) {
-  for (const child of Array.from(el.children)) {
-    if (!ALLOWED_TAGS.has(child.tagName)) {
+function clean(el: Element): boolean {
+  let changed = false
+  for (let child = el.firstElementChild; child;) {
+    const next = child.nextElementSibling
+    if (ALLOWED_TAGS.has(child.tagName)) {
+      if (clean(child)) changed = true
+    } else {
       child.remove()
-      continue
+      changed = true
     }
-    clean(child)
+    child = next
   }
-  for (const attr of Array.from(el.attributes)) {
+  for (const name of el.getAttributeNames()) {
+    const value = el.getAttribute(name)!
     if (
-      !ALLOWED_ATTRS.has(attr.name) ||
-      !safeValue(attr.value) ||
-      ((attr.name === 'href' || attr.name === 'xlink:href') && !/^#[A-Za-z0-9_.:-]+$/.test(attr.value))
-    )
-      el.removeAttribute(attr.name)
+      !ALLOWED_ATTRS.has(name) ||
+      !safeValue(value) ||
+      ((name === 'href' || name === 'xlink:href') && !/^#[A-Za-z0-9_.:-]+$/.test(value))
+    ) {
+      el.removeAttribute(name)
+      changed = true
+    }
   }
+  return changed
+}
+
+function parseSvgRoot(source: string) {
+  const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
+  const root = doc.documentElement
+  if (!root || root.tagName !== 'svg') return null
+  // DOMParser có thể giữ một phần cây khi lỗi XML xảy ra sau thẻ mở.
+  if (doc.querySelector('parsererror')) return null
+  return root
 }
 
 /** Trả SVG đã làm sạch (chuỗi) hoặc null nếu không phải SVG hợp lệ. */
 export function sanitizeSvg(source: string): string | null {
-  const doc = new DOMParser().parseFromString(source, 'image/svg+xml')
-  const root = doc.documentElement
-  if (!root || root.tagName !== 'svg' || doc.querySelector('parsererror')) return null
+  const root = parseSvgRoot(source)
+  if (!root) return null
   clean(root)
   return new XMLSerializer().serializeToString(root)
 }
 
-/** Danh mục khu và cổng của một SVG đã làm sạch. */
-export function indexSvg(svg: string): SvgIndex {
-  const doc = new DOMParser().parseFromString(svg, 'image/svg+xml')
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+export type PreparedSeatMap = {
+  source: string
+  svg: string
+  overview: SVGSVGElement
+  index: SvgIndex
+  seatLayers: SVGGElement[]
+  bounds?: Box
+}
+
+const preparedMaps: PreparedSeatMap[] = []
+const MAX_PREPARED_MAPS = 2
+
+const LARGE_MAP_SIZE = 500_000
+const pendingMaps = new Map<string, Promise<PreparedSeatMap | undefined>>()
+
+function cachedMap(source: string) {
+  const index = preparedMaps.findIndex((map) => map.source === source || map.svg === source)
+  if (index < 0) return undefined
+  const [cached] = preparedMaps.splice(index, 1)
+  preparedMaps.push(cached)
+  return cached
+}
+
+export function prepareSeatMap(source: string): PreparedSeatMap | undefined {
+  const cached = cachedMap(source)
+  if (cached) return cached
+  const steps = prepareMap(source)
+  let step = steps.next()
+  while (!step.done) step = steps.next()
+  return step.value
+}
+
+/** Bản đồ lớn nhường luồng cho trình duyệt giữa các bước chuẩn bị. */
+export function prepareSeatMapForDisplay(
+  source: string,
+): PreparedSeatMap | undefined | Promise<PreparedSeatMap | undefined> {
+  const cached = cachedMap(source)
+  if (cached || source.length < LARGE_MAP_SIZE) return cached ?? prepareSeatMap(source)
+  const pending = pendingMaps.get(source)
+  if (pending) return pending
+  const promise = runPreparation(source).finally(() => pendingMaps.delete(source))
+  pendingMaps.set(source, promise)
+  return promise
+}
+
+async function runPreparation(source: string) {
+  const scheduler = globalThis.scheduler
+  const steps = prepareMap(source)
+  let step = steps.next()
+  while (!step.done) {
+    if (scheduler?.yield) await scheduler.yield()
+    else await new Promise<void>((resolve) => setTimeout(resolve, 0))
+    step = steps.next()
+  }
+  return step.value
+}
+
+/** Tách ghế ra khỏi bản đồ tổng quan, giữ chỗ từng lớp để không đổi thứ tự vẽ hay transform. */
+function* prepareMap(source: string): Generator<void, PreparedSeatMap | undefined> {
+  const root = parseSvgRoot(source)
+  if (!root) return undefined
+  yield
+  const changed = clean(root) || root.ownerDocument.childNodes.length !== 1
+  const svg = changed ? new XMLSerializer().serializeToString(root) : source
+  yield
+  let overview = root as unknown as SVGSVGElement
+  if (overview.namespaceURI !== SVG_NS) {
+    // Một số bản đồ cũ thiếu xmlns. Dùng cách đọc SVG trong HTML như trước.
+    const template = document.createElement('template')
+    template.innerHTML = svg
+    const root = template.content.querySelector('svg')
+    if (!root) return undefined
+    overview = root
+  }
   const zones: ZoneRef[] = []
   const gates: Record<string, string[]> = {}
-  for (const el of Array.from(doc.querySelectorAll('[id]'))) {
+  for (const el of overview.querySelectorAll('[id^="ZONE__"], [id^="CONTENT__"], [id^="LABEL__"], [id^="GATE__"]')) {
+    const code = zoneCodeOfPart(el.id)
+    if (code) el.setAttribute('data-zone', code)
     const zone = parseZoneId(el.id)
-    if (zone) zones.push(zone)
+    if (zone) {
+      el.setAttribute('data-kind', zone.kind)
+      zones.push(zone)
+    }
     const gate = GATE_ID.exec(el.id)
-    const owner = el.closest('[id^="CONTENT__"]')
-    if (gate && owner) {
-      const code = zoneCodeOfPart(owner.id)
-      if (code) (gates[code] ??= []).push(String(Number(gate[2])))
+    if (gate) {
+      const owner = el.closest('[id^="CONTENT__"]')
+      const zoneCode = owner && zoneCodeOfPart(owner.id)
+      if (zoneCode) (gates[zoneCode] ??= []).push(String(Number(gate[2])))
     }
   }
-  const rootId = doc.documentElement.querySelector(':scope > g[id]')?.id
-  return { zones, gates, rootId }
+
+  const seatLayers: SVGGElement[] = []
+  for (const seat of overview.querySelectorAll('[id^="SEAT__"]')) {
+    const code = parseSeatId(seat.id)?.zone ?? seat.closest('[data-zone]')?.getAttribute('data-zone')
+    const parent = seat.parentNode
+    if (!parent) continue
+    if (!code) {
+      seat.remove()
+      continue
+    }
+    const previous = seat.previousElementSibling
+    if (previous?.getAttribute('data-seat-zone') === code) {
+      const index = Number(previous.getAttribute('data-seat-layer'))
+      seatLayers[index].appendChild(seat)
+      continue
+    }
+    const anchor = overview.ownerDocument.createElementNS(SVG_NS, 'g')
+    anchor.setAttribute('data-seat-zone', code)
+    anchor.setAttribute('data-seat-layer', String(seatLayers.length))
+    anchor.setAttribute('data-seats-hidden', '')
+    parent.replaceChild(anchor, seat)
+    const layer = overview.ownerDocument.createElementNS(SVG_NS, 'g')
+    layer.appendChild(seat)
+    seatLayers.push(layer)
+  }
+
+  const rootId = overview.querySelector(':scope > g[id]')?.id
+  const map = { source, svg, overview, seatLayers, index: { zones, gates, rootId } }
+  preparedMaps.push(map)
+  if (preparedMaps.length > MAX_PREPARED_MAPS) preparedMaps.shift()
+  return map
+}
+
+/** Danh mục khu và cổng của một SVG đã làm sạch. */
+export function indexSvg(svg: string): SvgIndex {
+  return prepareSeatMap(svg)?.index ?? { zones: [], gates: {}, rootId: undefined }
 }

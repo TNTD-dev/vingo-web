@@ -49,6 +49,7 @@ export type ChatState = {
   progressTool?: string
   error?: string
   actions: Record<string, ActionState>
+  actionHoldExpires?: Record<string, string>
   orderEvents: OrderEvent[]
 }
 
@@ -62,7 +63,7 @@ export type ChatAction =
   | { type: 'context'; id: string; label: string; info?: ContextInfo }
   | { type: 'event'; event: ChatStreamEvent }
   | { type: 'history'; messages: ChatMessage[] }
-  | { type: 'actionState'; actionId: string; state: ActionState }
+  | { type: 'actionState'; actionId: string; state: ActionState; holdExpiresAt?: string }
   | { type: 'failed'; message: string }
   /** Admin Copilot: admin vừa sửa bảng/form/ghế → mọi ConfirmAction đang chờ hết hiệu lực, chờ Vingo gửi bản mới. */
   | { type: 'supersede' }
@@ -205,7 +206,13 @@ export function chatReducer(state: ChatState, action: ChatAction): ChatState {
         }),
       }
     case 'actionState':
-      return { ...state, actions: { ...state.actions, [action.actionId]: action.state } }
+      return {
+        ...state,
+        actions: { ...state.actions, [action.actionId]: action.state },
+        ...(action.holdExpiresAt && {
+          actionHoldExpires: { ...state.actionHoldExpires, [action.actionId]: action.holdExpiresAt },
+        }),
+      }
     case 'failed':
       return { ...state, awaiting: false, progress: undefined, progressTool: undefined, error: action.message }
     case 'supersede': {

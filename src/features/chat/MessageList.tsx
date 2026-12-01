@@ -13,6 +13,7 @@ import { usePrefersReducedMotion } from '@/lib/hooks'
 import type { ChatItem, ChatState } from './chatReducer'
 import { dedupePills, eventPill, friendlyStep, nextStepSuggestions, pendingConfirmId, stepLines } from './chatView'
 import { RichText } from './RichText'
+import { SeatSelectionBridge } from '@/features/chat/SeatSelectionBridge'
 import { useTypewriter } from './useTypewriter'
 
 type Props = {
@@ -54,6 +55,7 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
 
   return (
     <div className="mx-auto flex min-h-full w-full max-w-[750px] flex-col justify-end gap-4 px-4 pt-6 pb-4">
+      {friendlySteps && <SeatSelectionBridge state={state} />}
       {dedupePills(state.items).map((item) => (
         <Fragment key={item.id}>
           {item.id === current?.id && status}
@@ -142,8 +144,12 @@ function Row({ item, state, isLast, readOnly, onBlockEvent, onDecide, onQuickRep
   // Buyer: chữ trả lời stream ra trước, kết quả (block) chỉ hiện khi lượt xong; chưa có chữ thì chưa hiện gì ở dòng này.
   const hold = friendlySteps && state.awaiting && !item.done
   if (hold && item.text === '') return null
+  const autoSeatMap =
+    friendlySteps && isLast && item.live ? item.blocks.findLast((entry) => entry.type === 'SeatMap') : undefined
   const blockProps = (b: ChatBlock) => ({
     block: b,
+    autoOpenSeatMap: b === autoSeatMap,
+    adminSeatMap: !friendlySteps,
     readOnly,
     orderPaid,
     actionState: state.actions,

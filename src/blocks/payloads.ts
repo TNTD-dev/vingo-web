@@ -16,8 +16,10 @@ export const strList = (v: unknown): string[] =>
   Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []
 export const recList = (v: unknown): Record<string, unknown>[] => (Array.isArray(v) ? v.filter(isRecord) : [])
 
-export type Tone = 'success' | 'warning' | 'info' | 'neutral'
-const tone = (v: unknown): Tone => (v === 'success' || v === 'warning' || v === 'info' ? v : 'neutral')
+export function isoDate(value: unknown): string | undefined {
+  const iso = str(value)
+  return iso && Number.isFinite(Date.parse(iso)) ? iso : undefined
+}
 
 export function root(block: ChatBlock): Record<string, unknown> {
   return isRecord(block.payload) ? block.payload : {}
@@ -30,66 +32,53 @@ export type EventRow = {
   title: string
   subtitle?: string
   imageUrl?: string
-  badge?: { label: string; tone: Tone }
+  startsAt?: string
+  venue?: string
+  category?: string
+  saleOpensAt?: string
+  onSale?: boolean
+  priceFrom?: number
   priceLine?: string
-  /** Dòng được Vingo gợi ý: viền đậm, nút "Chọn trận này". */
   recommended: boolean
-  /** Dòng không chọn được (đã đóng bán): chỉ có nút "Xem". */
-  selectable: boolean
-  /** Dòng do agent thật gửi (không có cờ `recommended`): hiện nút "Chọn" cho mọi dòng chọn được. */
-  choosable: boolean
 }
 export type EventListPayload = { events: EventRow[] }
 
-/** Dạng agent thật: `{ items: [{ event_id, title, city_name?, venue_name?, first_starts_at?, price_from?, on_sale? }] }`. */
 function agentEventRow(e: Record<string, unknown>): EventRow {
-  const startsAt = str(e.first_starts_at)
-  const price = num(e.price_from)
-  const onSale = typeof e.on_sale === 'boolean' ? e.on_sale : undefined
   return {
     eventId: str(e.event_id),
+    showtimeId: str(e.showtime_id),
     title: str(e.title) ?? 'Sự kiện',
-    subtitle:
-      [startsAt && formatEventDateTime(startsAt), str(e.venue_name), str(e.city_name)].filter(Boolean).join(' · ') ||
-      undefined,
-    badge:
-      onSale === true
-        ? { label: 'ĐANG MỞ BÁN', tone: 'success' }
-        : onSale === false
-          ? { label: 'KHÔNG MỞ BÁN', tone: 'neutral' }
-          : undefined,
-    priceLine: price === undefined ? undefined : `Từ ${formatVnd(price)}`,
-    recommended: false,
-    selectable: onSale !== false,
-    choosable: true,
+    startsAt: isoDate(e.first_starts_at),
+    venue: [str(e.venue_name), str(e.city_name)].filter(Boolean).join(' · ') || undefined,
+    imageUrl: str(e.image_url),
+    category: str(e.category),
+    saleOpensAt: isoDate(e.sale_opens_at),
+    onSale: typeof e.on_sale === 'boolean' ? e.on_sale : undefined,
+    priceFrom: num(e.price_from),
+    recommended: e.recommended === true,
   }
 }
 
 export function parseEventList(block: ChatBlock): EventListPayload {
-  const items = recList(root(block).items)
+  const payload = root(block)
+  const items = recList(payload.items)
   if (items.length > 0) return { events: items.map(agentEventRow) }
-  const events = recList(root(block).events).map((e): EventRow => {
-    const badge =
-      isRecord(e.badge) && str(e.badge.label) ? { label: str(e.badge.label)!, tone: tone(e.badge.tone) } : undefined
-    return {
-      eventId: str(e.event_id),
-      showtimeId: str(e.showtime_id),
-      title: str(e.title) ?? 'Sự kiện',
-      subtitle: str(e.subtitle),
-      imageUrl: str(e.image_url),
-      badge,
-      priceLine: str(e.price_line),
-      recommended: e.recommended === true,
-      selectable: e.selectable !== false,
-      choosable: false,
-    }
-  })
-  return { events }
+  return {
+    events: recList(payload.events).map((e): EventRow => {
+      const row = agentEventRow(e)
+      return {
+        ...row,
+        subtitle: str(e.subtitle),
+        priceLine: str(e.price_line),
+        onSale: row.onSale ?? e.selectable !== false,
+      }
+    }),
+  }
 }
 
 // ---------------------------------------------------------------- SeatMap
 export type SeatState = 'available' | 'held' | 'sold'
-export type SeatCell = { id: string; label: string; state: SeatState; suggested: boolean }
+export type SeatCell = { id: string; label: string; state: SeatState; suggested: boolean; price?: number }
 export type SeatMapPayload = {
   zoneLabel: string
   rowLabel?: string
@@ -104,6 +93,10 @@ export type SeatMapPayload = {
   /** Gửi kèm khi người dùng đổi ghế, để agent biết suất/khu nào. */
   showtimeId?: string
   zoneId?: string
+  quantity?: number
+  eventId?: string
+  startsAt?: string
+  agentSeatIds?: ReadonlySet<string>
 }
 
 const naturalCompare = (a: string, b: string) => a.localeCompare(b, 'vi', { numeric: true })
@@ -127,7 +120,7 @@ function parseAgentSeatMap(p: Record<string, unknown>): SeatMapPayload {
     const id = str(s.seat_id)
     if (!id) continue
     const row = str(s.row) ?? ''
-    const number = str(s.number) ?? ''
+    const number = str(s.number) ?? num(s.number)?.toString() ?? ''
     anyStatus ||= str(s.status) !== undefined
     const price = num(s.price)
     if (price !== undefined) prices.add(price)
@@ -136,6 +129,7 @@ function parseAgentSeatMap(p: Record<string, unknown>): SeatMapPayload {
       label: row && number ? `${row}-${number}` : number || row || id,
       state: seatState(str(s.status)),
       suggested: false,
+      price,
     }
     byRow.set(row, [...(byRow.get(row) ?? []), cell])
   }
@@ -147,13 +141,17 @@ function parseAgentSeatMap(p: Record<string, unknown>): SeatMapPayload {
   const suggestion = !anyStatus && count !== undefined && total > 0 && total < count
   if (suggestion) rows.forEach((r) => r.forEach((c) => (c.suggested = true)))
   return {
-    zoneLabel: 'Khu ghế',
+    zoneLabel: str(p.zone_label) ?? str(p.zone) ?? 'Khu ghế',
     priceLabel: prices.size === 1 ? formatVnd([...prices][0]) : undefined,
     remainingLabel: count === undefined ? undefined : `Còn ${count} ghế`,
     rows,
     selected: suggestion ? rows.flat().map((c) => c.id) : [],
+    agentSeatIds: new Set(rows.flat().map((cell) => cell.id)),
     showtimeId: str(p.showtime_id),
     zoneId: str(p.zone_id),
+    quantity: num(p.quantity),
+    eventId: str(p.event_id),
+    startsAt: isoDate(p.starts_at),
   }
 }
 
@@ -178,6 +176,11 @@ export function parseSeatMap(block: ChatBlock): SeatMapPayload {
     rows,
     selected: strList(p.selected).length ? strList(p.selected) : [...suggestedIds],
     hint: str(p.hint),
+    showtimeId: str(p.showtime_id),
+    zoneId: str(p.zone_id),
+    quantity: num(p.quantity),
+    eventId: str(p.event_id),
+    startsAt: isoDate(p.starts_at),
   }
 }
 

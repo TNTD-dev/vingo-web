@@ -1,6 +1,7 @@
 import { useMemo, useRef } from 'react'
 import { boxToViewBox, fitView, type Box } from './geometry'
 import './seatmap-minimap.css'
+import { prepareSeatMap } from './svg'
 
 type Props = {
   svg: string
@@ -17,9 +18,9 @@ export function SeatMapMinimap({ svg, bounds, view, onNavigate, onFit }: Props) 
   const pointer = useRef<number | null>(null)
   const { image, canvas } = useMemo(() => {
     const canvas = fitView(bounds, 1.4, 0.04)
-    const document = new DOMParser().parseFromString(svg, 'image/svg+xml')
-    const root = document.documentElement
-    root.querySelectorAll('[id^="SEAT__"]').forEach((seat) => seat.remove())
+    const overview = prepareSeatMap(svg)?.overview
+    if (!overview) return { canvas, image: undefined }
+    const root = overview.cloneNode(true) as SVGSVGElement
     root.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
     root.setAttribute('viewBox', boxToViewBox(canvas))
     root.setAttribute('width', '280')
