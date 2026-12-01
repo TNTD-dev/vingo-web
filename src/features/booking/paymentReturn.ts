@@ -58,22 +58,38 @@ export function recallPayingOrder(code: string | undefined): string | undefined 
   }
 }
 
-export type ReturnView = 'confirming' | 'failed' | 'paid' | 'review'
+/** Kiểm tra `txn_ref` trên URL có lệch với lần thanh toán mới nhất mà API trả về hay không. */
+export function isPaymentTxnRefMismatch(
+  expectedTxnRef: string | null | undefined,
+  payment: { txn_ref?: string } | undefined,
+): boolean {
+  if (!expectedTxnRef || !payment) return false
+  return !payment.txn_ref || payment.txn_ref !== expectedTxnRef
+}
+
+export type ReturnView = 'confirming' | 'failed' | 'paid' | 'review' | 'superseded'
 
 /**
  * Trang trả về chỉ hiển thị, quyết định theo trạng thái đơn và lần thanh toán đọc từ API.
- * - PAID → thành công; NEEDS_REVIEW → xem đơn; EXPIRED/CANCELLED hoặc lần thanh toán FAILED/EXPIRED → chưa thành công;
+ * - Nếu có `expectedTxnRef` trên URL: đợi đọc được `payment` để đối chiếu `payment.txn_ref`; lệch mã → `'superseded'`
+ *   để không hiển thị nhầm kết quả của lần thanh toán khác khi khách mở lại link cũ.
+ * - PAID → thành công; NEEDS_REVIEW → xem đơn; EXPIRED/CANCELLED/REJECTED hoặc lần thanh toán FAILED/EXPIRED → chưa thành công;
  * - còn lại (đơn PENDING, lần thanh toán OPEN/SUCCEEDED) → đang chờ IPN/đối soát chốt đơn.
- * `vnp_ResponseCode` (nếu có trên URL) chỉ dùng khi chưa đọc được gì từ API.
+ * `vnp_ResponseCode` (nếu có trên URL) chỉ dùng khi chưa đọc được gì từ API và không cần đối chiếu `txn_ref`.
  */
 export function returnView(
   order: { status?: string } | undefined,
-  payment: { status?: string } | undefined,
+  payment: { status?: string; txn_ref?: string } | undefined,
   urlCode?: string | null,
+  expectedTxnRef?: string | null,
 ): ReturnView {
+  if (expectedTxnRef) {
+    if (!payment) return 'confirming'
+    if (isPaymentTxnRefMismatch(expectedTxnRef, payment)) return 'superseded'
+  }
   if (order?.status === 'PAID') return 'paid'
   if (order?.status === 'NEEDS_REVIEW') return 'review'
-  if (order?.status === 'EXPIRED' || order?.status === 'CANCELLED') return 'failed'
+  if (order?.status === 'EXPIRED' || order?.status === 'CANCELLED' || order?.status === 'REJECTED') return 'failed'
   if (payment?.status === 'FAILED' || payment?.status === 'EXPIRED') return 'failed'
   if (!order && !payment && urlCode) return returnKind(urlCode)
   return 'confirming'

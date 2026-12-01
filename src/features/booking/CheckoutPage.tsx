@@ -5,7 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
 import { useListAttendees } from '@/api/generated/endpoints/attendees/attendees'
-import { cancelOrder, getGetOrderQueryKey, holdSeats, useGetOrder } from '@/api/generated/endpoints/booking/booking'
+import { cancelOrder, getGetOrderQueryKey, holdSeats } from '@/api/generated/endpoints/booking/booking'
 import { createPayment } from '@/api/generated/endpoints/payment/payment'
 import type { Buyer, Order } from '@/api/generated/model'
 import { newIdempotencyKey } from '@/api/idempotency'
@@ -24,7 +24,6 @@ import { formatCountdown, remainingSeconds } from '@/lib/countdown'
 import { formatVnd } from '@/lib/money'
 import { formatEventDateTime, formatTimeRange } from '@/lib/time'
 import { useNow } from '@/lib/useNow'
-import { useMeStream } from '@/realtime/useMeStream'
 
 import {
   hasErrors,
@@ -36,27 +35,25 @@ import {
 } from './checkoutForm'
 import { rememberPayingOrder } from './paymentReturn'
 import { Steps } from './Steps'
+import { useOrderPolling } from './useOrderPolling'
 
 // B4 · Thanh toán và B4b · Chờ thanh toán VNPay (Figma 03 · Buyer). Trang chỉ tạo thanh toán rồi chờ;
-// trạng thái đơn đổi qua IPN, web nhận qua /me/stream hoặc đọc lại đơn (CLAUDE.md mục 5).
+// trạng thái đơn đổi qua IPN, web theo dõi qua polling có jitter (chu kỳ 20 giây).
 export default function CheckoutPage() {
   const { orderId = '' } = useParams()
   const navigate = useNavigate()
-  useMeStream()
 
-  const order = useGetOrder(orderId, {
-    query: { refetchInterval: (q) => (q.state.data?.status === 'PENDING' ? 4000 : false) },
-  })
+  const order = useOrderPolling(orderId)
   const status = order.data?.status
 
-  // Đơn đã thanh toán (hoặc cần duyệt) → sang chi tiết đơn.
+  // Đơn đã thanh toán (hoặc cần duyệt) → sang màn thành công / chi tiết đơn.
   useEffect(() => {
     if (status === 'PAID') navigate(`/orders/${orderId}/success`, { replace: true })
     else if (status === 'NEEDS_REVIEW') navigate(`/orders/${orderId}`, { replace: true })
   }, [status, orderId, navigate])
 
   if (order.isPending) return <CheckoutSkeleton />
-  if (order.isError) {
+  if (!order.data) {
     const missing = isApiError(order.error, 'NOT_FOUND') || isApiError(order.error, 'FORBIDDEN')
     return (
       <Message
@@ -556,15 +553,18 @@ function HoldExpiredDialog({ open, order, seatNames }: { open: boolean; order: O
 
 function ExpiredMessage({ order }: { order: Order }) {
   const cancelled = order.status === 'CANCELLED'
+  const rejected = order.status === 'REJECTED'
   const to =
     order.event?.id && order.showtime?.id ? `/events/${order.event.id}/showtimes/${order.showtime.id}/seats` : '/events'
   return (
     <Message
-      title={cancelled ? 'Đơn đã được huỷ' : 'Hết thời gian giữ ghế'}
+      title={cancelled ? 'Đơn đã được huỷ' : rejected ? 'Đơn không thể hoàn tất' : 'Hết thời gian giữ ghế'}
       hint={
         cancelled
           ? 'Ghế đã được nhả. Bạn có thể chọn lại ghế bất cứ lúc nào.'
-          : 'Ghế đã được trả lại. Chọn lại ghế để tiếp tục đặt vé.'
+          : rejected
+            ? 'Đơn hàng không đủ điều kiện phát hành vé. Bạn có thể chọn lại ghế để đặt vé mới.'
+            : 'Ghế đã được trả lại. Chọn lại ghế để tiếp tục đặt vé.'
       }
       link={{ to, label: 'Chọn lại ghế' }}
     />
