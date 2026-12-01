@@ -410,7 +410,7 @@ function LiveMap({
                   style={{ backgroundColor: tier.color }}
                   aria-hidden
                 />
-                Hạng {tier.key} · {formatVnd(tier.price)}
+                {tier.label} · {formatVnd(tier.price)}
               </button>
             ))}
           </div>

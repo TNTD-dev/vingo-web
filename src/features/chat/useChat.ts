@@ -205,14 +205,16 @@ export function useChat(agent: string, options: ChatOptions = {}) {
     const create = streamProtocol
       ? () => createAdminConversation().then((value) => value.conversation_id)
       : () => createConversation().then((value) => value.id ?? '')
-    convRef.current ??= create().then((id) => {
-      dispatch({ type: 'conversation', conversationId: id })
+    if (convRef.current) return convRef.current
+    const current = create().then((id) => {
+      if (convRef.current === current) dispatch({ type: 'conversation', conversationId: id })
       return id
     })
-    convRef.current.catch(() => {
-      convRef.current = undefined
+    convRef.current = current
+    current.catch(() => {
+      if (convRef.current === current) convRef.current = undefined
     })
-    return convRef.current
+    return current
   }, [streamProtocol])
 
   const post = useCallback(
@@ -373,11 +375,14 @@ export function useChat(agent: string, options: ChatOptions = {}) {
           return
         }
         const page = await listMessages(id)
+        if (convRef.current !== current) return
         // Contract không nói thứ tự trang: sắp theo created_at tăng dần để chắc chắn.
         const sorted = [...(page.data ?? [])].sort((a, b) => (a.created_at ?? '').localeCompare(b.created_at ?? ''))
         dispatch({ type: 'history', messages: sorted })
       } catch {
-        if (convRef.current === current) dispatch({ type: 'failed', message: 'Không tải được hội thoại này.' })
+        if (convRef.current !== current) return
+        convRef.current = undefined
+        dispatch({ type: 'failed', history: true, message: 'Không tải được hội thoại này.' })
       }
     },
     [streamProtocol, resetAdmin],

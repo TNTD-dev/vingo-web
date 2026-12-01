@@ -1,5 +1,5 @@
-import { useCallback, useMemo } from 'react'
-import { useLocation, useSearchParams } from 'react-router'
+import { useMemo } from 'react'
+import { useLocation } from 'react-router'
 
 import { ChatPage } from '@/features/chat/ChatPage'
 
@@ -9,7 +9,6 @@ import { contextLabel, contextMessage, readContext, readInitialQuestion } from '
 // Agent mode của buyer (Figma page 04, M1–M6): hội thoại + panel "Đơn đang làm" + lịch sử.
 export default function AgentPage() {
   const loc = useLocation()
-  const [params, setParams] = useSearchParams()
   const initialQuestion = useMemo(() => readInitialQuestion(loc.search), [loc.search])
   const ctx = useMemo(() => readContext(loc.state), [loc.state])
   const context = useMemo(
@@ -25,13 +24,6 @@ export default function AgentPage() {
     [ctx],
   )
 
-  // Dùng xong thì bỏ `?q=` và state khỏi URL để refresh không gửi lại.
-  const handled = useCallback(() => {
-    const next = new URLSearchParams(params)
-    next.delete('q')
-    setParams(next, { replace: true, state: null })
-  }, [params, setParams])
-
   return (
     <ChatPage
       agent="buyer"
@@ -39,7 +31,6 @@ export default function AgentPage() {
       placeholder="Hỏi Vingo…"
       initialQuestion={initialQuestion}
       context={context}
-      onInitialHandled={handled}
       bareWelcome
       welcome={(api) => <AgentWelcome {...api} />}
       mascotDock={false}
