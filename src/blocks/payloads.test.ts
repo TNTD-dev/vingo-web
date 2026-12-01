@@ -35,3 +35,9 @@ describe('parse payload block', () => {
     expect(p.rows[0]?.[1]?.state).toBe('sold')
   })
 })
+
+it.each([{}, { seats: [] }])('đọc quantity và zone_id từ block chỉ định khu %j', (data) => {
+  const map = parseSeatMap({ payload: { ...data, zone_id: 'vip', quantity: 3 } })
+  expect(map).toMatchObject({ zoneId: 'vip', quantity: 3, rows: [], selected: [] })
+  expect(parseSeatMap({ payload: { ...data, quantity: '3' } }).quantity).toBeUndefined()
+})

@@ -1,6 +1,6 @@
 import { getSeatmapSvg } from '@/api/generated/endpoints/search/search'
 
-import { sanitizeSvg } from './svg'
+import { prepareSeatMapForDisplay } from './svg'
 
 /**
  * Lấy SVG sơ đồ sân của một suất (getSeatmapSvg, public) và làm sạch trước khi vẽ.
@@ -11,7 +11,7 @@ export async function loadSeatLayoutSvg(showtimeId: string): Promise<string> {
     import.meta.env.VITE_USE_MOCK === 'true'
       ? (await import('@/mocks/seatmaps/thien-truong.svg?raw')).default
       : await (await getSeatmapSvg(showtimeId)).text()
-  const clean = sanitizeSvg(raw)
+  const clean = await prepareSeatMapForDisplay(raw)
   if (!clean) throw new Error('SEAT_LAYOUT_SVG_INVALID')
-  return clean
+  return clean.svg
 }

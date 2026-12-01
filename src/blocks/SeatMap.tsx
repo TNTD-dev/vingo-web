@@ -1,104 +1,185 @@
-import { ArrowUpRight, Sparkles } from 'lucide-react'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import { Map as MapIcon } from 'lucide-react'
+import { useEffect, useId, useState } from 'react'
+import { createPortal } from 'react-dom'
 
+import { useGetAvailability } from '@/api/generated/endpoints/search/search'
+import { parseSeatMap } from '@/blocks/payloads'
+import { SeatMapGrid } from '@/blocks/SeatMapGrid'
+import { SeatMapPanel } from '@/blocks/SeatMapPanel'
+import { pickedSeatLabel, seatMapCardLabel, seatMapTotal } from '@/blocks/seatMapSelection'
+import type { BlockProps } from '@/blocks/types'
+import { DEFAULT_MAX_TICKETS, previewTotal, type PickedSeat, type Standing } from '@/features/booking/seatSelection'
+import type { ChatSeatSelection } from '@/features/chat/seatSelectionSync'
+import { useChatSidePanel } from '@/features/chat/sidePanel'
 import { cn } from '@/lib/cn'
+import { formatVnd } from '@/lib/money'
 
-import { parseSeatMap, type SeatCell } from './payloads'
-import type { BlockProps } from './types'
-
-/**
- * Block `SeatMap` (Figma M3): một khu ghế ngay trong chat. Ghế Vingo đề xuất được chọn sẵn;
- * người dùng chạm ghế khác để đổi, rồi gửi lại cho agent. Đây là lưới rút gọn từ payload,
- * không phải sơ đồ SVG đầy đủ (đó là `seatmap/SeatMapView`, mở bằng "Mở sơ đồ đầy đủ").
- */
-export function SeatMap({ block, onBlockEvent, readOnly }: BlockProps) {
-  const p = parseSeatMap(block)
-  const [selected, setSelected] = useState<string[]>(p.selected)
-  const changed = selected.length !== p.selected.length || selected.some((s) => !p.selected.includes(s))
-  const labelOf = new Map(p.rows.flat().map((s) => [s.id, s.label]))
-  const header = [p.zoneLabel, p.rowLabel, p.priceLabel].filter(Boolean).join(' · ')
-
-  const toggle = (seat: SeatCell) => {
-    if (seat.state !== 'available' || readOnly) return
-    setSelected((cur) => (cur.includes(seat.id) ? cur.filter((s) => s !== seat.id) : [...cur, seat.id]))
+export function SeatMap(props: BlockProps) {
+  const payload = parseSeatMap(props.block)
+  if (props.adminSeatMap) return <SeatMapGrid payload={payload} {...props} legacy />
+  const key = JSON.stringify([payload.showtimeId, payload.zoneId, payload.quantity])
+  if (payload.showtimeId) {
+    return <TargetedSeatMap key={key} {...props} payload={payload} showtimeId={payload.showtimeId} />
   }
+  return <BuyerSeatMap key={key} {...props} payload={payload} />
+}
 
+type BuyerProps = BlockProps & {
+  payload: ReturnType<typeof parseSeatMap>
+  targetZoneName?: string
+  targetZonePrice?: number
+}
+
+function TargetedSeatMap({ showtimeId, ...props }: BuyerProps & { showtimeId: string }) {
+  const current = useChatSidePanel()?.seatSelection.current
+  const zoneId = current?.zoneId ?? props.payload.zoneId
+  const { data } = useGetAvailability(current?.showtimeId ?? showtimeId, { query: { enabled: !!zoneId } })
+  const zone = data?.zones?.find((item) => item.zone_id === zoneId)
+  return <BuyerSeatMap {...props} targetZoneName={zone?.name ?? zone?.code} targetZonePrice={zone?.tier?.price} />
+}
+
+function BuyerSeatMap({
+  payload,
+  targetZoneName,
+  targetZonePrice,
+  onBlockEvent,
+  readOnly,
+  autoOpenSeatMap,
+}: BuyerProps) {
+  const panel = useChatSidePanel()
+  const key = useId()
+  const open = panel?.open
+  const close = panel?.close
+  const active = panel?.activeKey === key
+  const [autoOpen] = useState(() => autoOpenSeatMap && !readOnly)
+  const [picks, setPicks] = useState<PickedSeat[]>()
+  const [standing, setStanding] = useState<Standing | null>(null)
+  const [gridIds, setGridIds] = useState(() => payload.selected.slice(0, DEFAULT_MAX_TICKETS))
+  const [sent, setSent] = useState<{ label: string; choice?: ChatSeatSelection }>()
+  const selection = panel?.seatSelection.current
+  const proposal = panel?.seatSelection.proposal
+  const sentLabel = sent?.choice === selection ? sent?.label : undefined
+  const [zoneName, setZoneName] = useState<string>()
+
+  useEffect(() => {
+    if (autoOpen) open?.(key)
+    return () => close?.(key)
+  }, [autoOpen, key, open, close])
+
+  const cells = new Map(payload.rows.flat().map((cell) => [cell.id, cell]))
+  const labels = picks?.map(pickedSeatLabel) ?? gridIds.map((id) => cells.get(id)?.label ?? id)
+  const prices = gridIds.map((id) => cells.get(id)?.price)
+  const total = picks
+    ? seatMapTotal(picks)
+    : prices.every((price) => price !== undefined)
+      ? prices.reduce<number>((sum, price) => sum + (price ?? 0), 0)
+      : undefined
+  const standingLabel = standing?.quantity ? `${standing.quantity} vé đứng` : undefined
+  const scope =
+    selection?.zoneName ??
+    (selection ? targetZoneName : undefined) ??
+    standing?.zoneName ??
+    picks?.[0]?.zoneName ??
+    zoneName ??
+    targetZoneName ??
+    (payload.zoneLabel === 'Khu ghế' ? 'Toàn cảnh' : payload.zoneLabel)
+
+  const submit: BlockProps['onBlockEvent'] = (type, data, label) => {
+    if (readOnly || sentLabel || selection?.source === 'held' || !onBlockEvent) return
+    const ids = data.seats
+    const agentSeats =
+      Array.isArray(ids) &&
+      ids.length > 0 &&
+      ids.every((id) => typeof id === 'string' && (payload.agentSeatIds?.has(id) || proposal?.seatIds.includes(id)))
+    onBlockEvent(type, agentSeats ? { ...data, agent_seats: true } : data, label)
+    if (proposal) return
+    const choiceLabel =
+      selection?.kind === 'STANDING' ? `${selection.quantity} vé đứng` : (standingLabel ?? labels.join(', '))
+    setSent({ label: choiceLabel, choice: selection })
+    close?.(key)
+  }
+  const content = () => (
+    <SeatMapPanel
+      payload={payload}
+      picks={picks}
+      onPicks={setPicks}
+      standing={standing}
+      onStanding={setStanding}
+      gridIds={selection ? selection.seatIds.filter((id) => cells.has(id)) : gridIds}
+      onGridSelection={(ids) => {
+        setStanding(null)
+        setGridIds(ids)
+        const showtimeId = selection?.showtimeId ?? payload.showtimeId
+        const zoneId = selection?.zoneId ?? payload.zoneId
+        if (showtimeId && zoneId)
+          panel?.dispatchSelection({
+            type: 'choose',
+            value: {
+              showtimeId,
+              zoneId,
+              zoneName: scope,
+              kind: 'SEATED',
+              seatIds: ids,
+              quantity: ids.length,
+              source: 'user',
+            },
+          })
+      }}
+      onZoneName={setZoneName}
+      onSubmit={onBlockEvent ? submit : undefined}
+      readOnly={readOnly || !!sentLabel}
+      onClose={close && (() => close(key))}
+      expanded={panel?.expanded}
+      onExpand={panel?.toggleExpanded}
+    />
+  )
+
+  if (!panel) return content()
+  const commonTotal =
+    selection?.total ??
+    (selection?.kind === 'STANDING' && targetZonePrice !== undefined && payload.showtimeId === selection.showtimeId
+      ? selection.quantity * targetZonePrice
+      : undefined)
+  const commonLabel = selection?.quantity
+    ? `${selection.source === 'held' ? 'Đã giữ' : selection.source === 'proposal' ? 'Đề xuất giữ' : 'Đã chọn'} ${selection.quantity} ${selection.kind === 'STANDING' ? 'vé đứng' : 'ghế'}${commonTotal === undefined || selection.source === 'held' ? '' : ` · ${formatVnd(commonTotal)}`}`
+    : 'Chưa chọn ghế'
+  const localLabel = standingLabel
+    ? `Đã chọn ${standingLabel} · ${formatVnd(previewTotal([], standing))}`
+    : seatMapCardLabel(labels, total)
   return (
-    <section aria-label="Sơ đồ ghế" className="w-full max-w-[750px] rounded-lg bg-muted/60 p-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="type-mono-label text-ink-secondary">{header}</h3>
-        {!readOnly && <span className="type-caption text-ink-tertiary">Chạm ghế để đổi</span>}
-      </div>
-      <div className="mt-3 flex flex-col gap-3 sm:flex-row">
-        {(p.venueName || p.remainingLabel || p.fullMapUrl) && (
-          <div className="flex shrink-0 flex-col justify-between gap-3 rounded-md bg-surface p-4 sm:w-[196px]">
-            <div>
-              {p.venueName && <p className="text-[15px] font-medium">{p.venueName}</p>}
-              {p.remainingLabel && <p className="type-caption text-ink-secondary">{p.remainingLabel}</p>}
-            </div>
-            {p.fullMapUrl?.startsWith('/') && (
-              <Link
-                to={p.fullMapUrl}
-                className="inline-flex items-center justify-center gap-1.5 rounded-pill bg-ink px-4 py-2 type-body-m-strong text-on-ink"
-              >
-                Mở sơ đồ đầy đủ <ArrowUpRight className="size-3.5" aria-hidden />
-              </Link>
-            )}
-          </div>
+    <>
+      <section
+        aria-label="Sơ đồ ghế"
+        className={cn(
+          'flex w-full max-w-[440px] items-center gap-3 rounded-lg border p-3',
+          active ? 'border-ink bg-agent-soft' : 'border-line bg-canvas',
         )}
-        <div className="min-w-0 flex-1 overflow-x-auto rounded-md bg-surface p-3">
-          <div className="flex w-max min-w-full flex-col items-center gap-1.5">
-            {p.rows.map((row, r) => (
-              <div key={r} className="flex gap-1.5">
-                {row.map((seat) => {
-                  const on = selected.includes(seat.id)
-                  return (
-                    <button
-                      key={seat.id}
-                      type="button"
-                      onClick={() => toggle(seat)}
-                      disabled={seat.state !== 'available' || readOnly}
-                      aria-label={`Ghế ${seat.label}${seat.state === 'sold' ? ', đã bán' : seat.state === 'held' ? ', đang giữ' : ''}`}
-                      aria-pressed={on}
-                      className={cn(
-                        'size-[22px] shrink-0 rounded-full border text-[0px] transition-colors sm:size-[18px]',
-                        seat.state === 'sold' && 'border-transparent bg-seat-sold',
-                        seat.state === 'held' && 'border-transparent bg-seat-held',
-                        seat.state === 'available' && !on && 'border-line bg-seat-available hover:border-ink',
-                        on && 'border-ink bg-agent shadow-agent-glow',
-                      )}
-                    >
-                      {seat.label}
-                    </button>
-                  )
-                })}
-              </div>
-            ))}
-          </div>
-          {selected.length > 0 && (
-            <p className="mt-3 flex items-center justify-center gap-1.5 type-caption text-ink">
-              <Sparkles className="size-3.5" aria-hidden />
-              {changed ? 'Bạn chọn' : 'Vingo đề xuất'} · {selected.map((s) => labelOf.get(s) ?? s).join(', ')}
+      >
+        <span className="grid size-14 shrink-0 place-items-center rounded-md bg-surface">
+          <MapIcon className="size-6" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1 wrap-anywhere">
+          <h3 className="type-body-m-strong">Sơ đồ ghế · {scope}</h3>
+          <p className="type-caption text-ink-secondary">{selection ? commonLabel : localLabel}</p>
+          {sentLabel && <p className="mt-1 type-mono-small">ĐÃ GỬI · {sentLabel}</p>}
+          {!sentLabel && active && (
+            <p className="mt-1 type-mono-small">
+              <span className="lg:hidden">ĐANG MỞ</span>
+              <span className="hidden lg:inline">ĐANG MỞ BÊN PHẢI</span>
             </p>
           )}
         </div>
-      </div>
-      {changed && !readOnly && (
-        <button
-          type="button"
-          onClick={() =>
-            onBlockEvent?.(
-              'seatmap.select',
-              { seats: selected },
-              `Mình chọn ${selected.map((s) => labelOf.get(s) ?? s).join(', ')}`,
-            )
-          }
-          className="mt-3 rounded-pill bg-ink px-4 py-2 type-body-m-strong text-on-ink"
-        >
-          Dùng ghế này
-        </button>
-      )}
-    </section>
+        {!sentLabel && !active && (
+          <button
+            type="button"
+            className="shrink-0 rounded-pill border border-line bg-surface px-3 py-2 type-caption"
+            onClick={() => open?.(key)}
+          >
+            Mở sơ đồ
+          </button>
+        )}
+      </section>
+      {active && panel.target && createPortal(content(), panel.target)}
+    </>
   )
 }

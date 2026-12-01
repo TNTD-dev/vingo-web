@@ -130,6 +130,21 @@
 .seatmap [id='LABELS'] > g[data-zone] {
   cursor: pointer;
 }
+.seatmap [data-zone-label] {
+  fill: var(--vg-text-primary);
+  font-family: var(--font-sans);
+  font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--vg-bg-surface);
+  stroke-width: 2.5px;
+  stroke-linejoin: round;
+  pointer-events: none;
+  transition: opacity 0.16s ease;
+}
+.seatmap svg[data-zoomed-near] [id^='LABEL__'],
+.seatmap svg[data-zoomed-near] [data-zone-label] {
+  opacity: 0.14;
+}
 
 /* ---- trạng thái khi lọc hạng / phóng vào khu ---- */
 .seatmap [data-dim] {

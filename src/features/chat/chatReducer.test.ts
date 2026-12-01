@@ -25,6 +25,32 @@ describe('chatReducer', () => {
     expect(s.items[1]?.kind === 'assistant' && s.items[1].blocks).toHaveLength(1)
   })
 
+  it('cắt đúng text model bị đứt và giữ emoji, notice và block của lượt', () => {
+    const s = run([
+      ev('chat.delta', { message_id: 'other', text: 'Tin trước' }),
+      ev('chat.delta', { message_id: 'm1', text: '🎟️ ' }),
+      ev('chat.delta', { message_id: 'm1', text: '\nChú ý 💡', non_model: true }),
+      ev('chat.block', { message_id: 'm1', block: { id: 'b1', type: 'EventList', payload: {} } }),
+      ev('chat.delta', { message_id: 'm1', text: 'Đoạn lỗi' }),
+      ev('chat.reset', { message_id: 'm1', keep_chars: 3 }),
+      ev('chat.delta', { message_id: 'm1', text: ' Kết quả mới' }),
+      ev('chat.done', { message_id: 'm1' }),
+    ])
+    expect(s.items).toMatchObject([
+      { id: 'other', text: 'Tin trước' },
+      { id: 'm1', text: '🎟️ \nChú ý 💡 Kết quả mới', blocks: [{ id: 'b1' }], done: true },
+    ])
+  })
+
+  it('cắt hết text model khi keep_chars bằng 0', () => {
+    const s = run([
+      ev('chat.delta', { message_id: 'm1', text: 'Đoạn lỗi' }),
+      ev('chat.reset', { message_id: 'm1', keep_chars: 0 }),
+      ev('chat.delta', { message_id: 'm1', text: 'Kết quả mới' }),
+    ])
+    expect(s.items[0]).toMatchObject({ id: 'm1', text: 'Kết quả mới' })
+  })
+
   it('đang chờ agent từ lúc gửi tin tới chat.done', () => {
     const sent = run([{ type: 'userSent', id: 'u1', text: 'Xin chào' }])
     expect(sent.awaiting).toBe(true)

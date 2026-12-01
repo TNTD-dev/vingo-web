@@ -176,10 +176,12 @@ export const events: EventDetail[] = EVENTS.slice(0, 8).map((e, i) => {
   const d = structuredClone(detailOf(e))
   d.status = i === 6 ? 'DRAFT' : i === 7 ? 'CANCELLED' : 'PUBLISHED'
   d.venue = venues[0]
+  const layoutId = uid('0193c400', 1)
+  if (d.status === 'DRAFT') d.seat_layout_id = layoutId
   d.showtimes = d.showtimes?.map((s, j) => ({
     ...s,
     id: uid('0193c300', i * 10 + j + 1),
-    seat_layout_id: uid('0193c400', 1),
+    seat_layout_id: layoutId,
     venue: venues[0],
     sale_closes_at: s.starts_at,
     status: i === 7 ? 'CANCELLED' : s.status,

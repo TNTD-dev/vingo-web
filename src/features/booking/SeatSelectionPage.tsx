@@ -16,12 +16,10 @@ import { newIdempotencyKey } from '@/api/idempotency'
 import { isApiError } from '@/api/problem'
 import { useAuth } from '@/auth/auth-context'
 import { Mascot } from '@/design/Mascot'
-import { OtpDialog } from '@/design/OtpDialog'
 import { icons } from '@/design/icons'
 import { Skeleton } from '@/design/ui/skeleton'
 import { cn } from '@/lib/cn'
 import { formatVnd } from '@/lib/money'
-import { needsPhoneVerification } from '@/lib/phoneVerification'
 import { formatEventDateTime, formatShortDateTime } from '@/lib/time'
 import { SeatMapView, type SeatState } from '@/seatmap/SeatMapView'
 import { indexSvg, parseSeatId, seatSvgId } from '@/seatmap/svg'
@@ -77,7 +75,6 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const [standing, setStanding] = useState<Standing | null>(null)
   // Ghế gợi ý khi SEAT_TAKEN (cùng khu, cùng số lượng).
   const [suggestion, setSuggestion] = useState<{ zoneId?: string; seatIds: string[] } | null>(null)
-  const [phoneDialogOpen, setPhoneDialogOpen] = useState(false)
 
   // ---- dữ liệu ----
   const svg = useQuery({
@@ -151,6 +148,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     const api = apiSeats.find((s) => s.row === parsed.row && s.number === parsed.number)
     const a = model.byCode[parsed.zone]
     if (!api?.seat_id || !a?.tier) return
+    const pairSeatOf = (s: SeatMapZonesItemSeatsItem): string | null =>
+      'pair_seat_id' in s && typeof s.pair_seat_id === 'string' ? s.pair_seat_id : null
     const toPicked = (s: typeof api): PickedSeat => ({
       seatId: s.seat_id!,
       svgId: seatSvgId(parsed.zone, s.row ?? '', s.number ?? 0),
@@ -160,9 +159,10 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
       row: s.row ?? '',
       number: s.number ?? 0,
       price: a.tier!.price,
-      pairSeatId: s.pair_seat_id,
+      pairSeatId: pairSeatOf(s),
     })
-    const partnerApi = api.pair_seat_id ? apiSeats.find((s) => s.seat_id === api.pair_seat_id) : undefined
+    const apiPairId = pairSeatOf(api)
+    const partnerApi = apiPairId ? apiSeats.find((s) => s.seat_id === apiPairId) : undefined
     const result = toggleSeat(picks, toPicked(api), partnerApi && toPicked(partnerApi), max)
     if (result.error) {
       toast.error(`Tối đa ${max} vé cho mỗi đơn`)
@@ -176,6 +176,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const listMode = svg.isError && Boolean(availability.data?.zones)
 
   function listSeatToPicked(zone: GetAvailability200ZonesItem, s: SeatMapZonesItemSeatsItem): PickedSeat {
+    const pairSeatId = 'pair_seat_id' in s && typeof s.pair_seat_id === 'string' ? s.pair_seat_id : null
     return {
       seatId: s.seat_id!,
       zoneId: zone.zone_id,
@@ -186,7 +187,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
       number: s.number ?? 0,
       tierName: zone.tier?.name,
       price: zone.tier?.price ?? 0,
-      pairSeatId: s.pair_seat_id,
+      pairSeatId,
     }
   }
 
@@ -209,7 +210,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     seats: SeatMapZonesItemSeatsItem[],
   ) {
     if (!seat.seat_id) return
-    const partner = seat.pair_seat_id ? seats.find((s) => s.seat_id === seat.pair_seat_id) : undefined
+    const seatPairId = 'pair_seat_id' in seat && typeof seat.pair_seat_id === 'string' ? seat.pair_seat_id : null
+    const partner = seatPairId ? seats.find((s) => s.seat_id === seatPairId) : undefined
     const result = toggleSeat(
       picks,
       listSeatToPicked(zone, seat),
@@ -279,19 +281,9 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const body = holdBody(picks, standing)
 
   function submitHold() {
-    startHold(false)
-  }
-
-  // `phoneJustVerified`: popup xác minh vừa xong; `user` trong closure này còn là bản cũ nên bỏ qua kiểm tra lần này.
-  function startHold(phoneJustVerified: boolean) {
     if (!body) return
     if (!user) {
       navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`)
-      return
-    }
-    // Chưa xác minh SĐT thì backend sẽ trả 422; mở popup ngay, giữ nguyên lựa chọn ghế.
-    if (!phoneJustVerified && needsPhoneVerification(user)) {
-      setPhoneDialogOpen(true)
       return
     }
     const sig = JSON.stringify(body)
@@ -304,12 +296,6 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
           navigate(`/orders/${order.id}/checkout`)
         },
         onError: (error) => {
-          // Phiên web chưa biết cờ xác minh (hoặc đã cũ): backend là nơi chặn thật. Lỗi nghiệp vụ nên bỏ khoá idempotency.
-          if (isApiError(error, 'PHONE_VERIFICATION_REQUIRED')) {
-            keyRef.current = undefined
-            setPhoneDialogOpen(true)
-            return
-          }
           const failure = describeHoldError(error, max)
           // Lỗi chưa chắc chắn (mạng, 5xx, 429): giữ khoá để retry đúng một thao tác. Lỗi nghiệp vụ: bỏ khoá.
           if (!failure.retrySameKey) keyRef.current = undefined
@@ -525,12 +511,6 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
           </button>
         </aside>
       </div>
-      <OtpDialog
-        open={phoneDialogOpen}
-        onOpenChange={setPhoneDialogOpen}
-        onVerified={() => startHold(true)}
-        initialPhone={user?.phone}
-      />
     </div>
   )
 }

@@ -1,4 +1,4 @@
-import { History, Plus } from 'lucide-react'
+import { History, Paperclip, Plus, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 
 import { useAuth } from '@/auth/auth-context'
@@ -13,6 +13,7 @@ import { HistoryPanel } from './HistoryPanel'
 import { MascotDock } from './MascotDock'
 import { MessageList } from './MessageList'
 import { useChat, type ChatOptions } from './useChat'
+import { ChatSidePanelProvider, useChatSidePanel } from '@/features/chat/sidePanel'
 
 export type WelcomeApi = {
   send: (text: string) => void
@@ -21,6 +22,8 @@ export type WelcomeApi = {
   /** Hội thoại đang dở (chưa thanh toán) trong lịch sử, nếu có. */
   resume?: HistoryEntry
   openConversation: (id: string) => void
+  /** Admin: dòng "Đính kèm SVG" để màn chào đặt ngay trên ô nhập của nó. */
+  attach?: ReactNode
 }
 
 export type HistoryApi = {
@@ -76,7 +79,17 @@ type Props = {
  * Dùng bởi features/agent (buyer) và sau này features/copilot (admin), khác nhau ở `welcome`, `side`, `placeholder`.
  * Xem được khi chưa đăng nhập; gửi tin, giữ ghế thì phải đăng nhập.
  */
-export function ChatPage({
+export function ChatPage(props: Props) {
+  return props.agent === 'buyer' ? (
+    <ChatSidePanelProvider>
+      <ChatPageContent {...props} />
+    </ChatSidePanelProvider>
+  ) : (
+    <ChatPageContent {...props} />
+  )
+}
+
+function ChatPageContent({
   agent,
   historyKey = agent,
   placeholder = 'Nhắn Vingo…',
@@ -94,7 +107,20 @@ export function ChatPage({
   onInitialHandled,
 }: Props) {
   const { user } = useAuth()
-  const chat = useChat(historyKey, { describe: describeHistory, supersedeOnEdit: agent === 'admin' })
+  const mapPanel = useChatSidePanel()
+  const mapOpen = !!mapPanel?.activeKey
+  // Chạy thật: cả Buyer lẫn Admin dùng giao thức luồng V2.3. `dev:mock` vẫn dùng giao thức cũ vì mock chưa dựng lại.
+  const streamProtocol = import.meta.env.VITE_USE_MOCK !== 'true'
+  const adminStream = agent === 'admin' && streamProtocol
+  const activeHistoryKey = streamProtocol ? `${historyKey}-v23` : historyKey
+  const chat = useChat(activeHistoryKey, {
+    describe: describeHistory,
+    supersedeOnEdit: agent === 'admin',
+    streamProtocol,
+    adminSuggestions: agent === 'admin',
+  })
+  const [files, setFiles] = useState<File[]>([])
+  const [fileError, setFileError] = useState('')
   const {
     state,
     send,
@@ -134,10 +160,10 @@ export function ChatPage({
   const userId = user?.id
   const messageCount = state.items.length
   const entries = useMemo<HistoryEntry[]>(
-    () => (userId ? loadHistory(userId, historyKey) : []),
+    () => (userId ? loadHistory(userId, activeHistoryKey) : []),
     // rev và messageCount chỉ để đọc lại khi hội thoại đổi
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [userId, historyKey, rev, messageCount, state.conversationId],
+    [userId, activeHistoryKey, rev, messageCount, state.conversationId],
   )
   const refreshHistory = () => setRev((r) => r + 1)
 
@@ -164,32 +190,112 @@ export function ChatPage({
     () => entries.find((e) => e.tag === 'PENDING' && e.id !== state.conversationId),
     [entries, state.conversationId],
   )
-  const panelVisible = started && !!sideSlot && panelOpen
+  const panelVisible = started && !!sideSlot && panelOpen && !mapOpen
   const bare = bareWelcome && !started && !!welcome
   const headerHidden = bare || (hideWelcomeHeader && !started && !!welcome)
 
+  const closeMap = () => {
+    mapPanel?.dispatchSelection({ type: 'reset' })
+    if (mapPanel?.activeKey) mapPanel.close(mapPanel.activeKey)
+  }
+
+  const startNew = () => {
+    closeMap()
+    setFiles([])
+    setFileError('')
+    newChat()
+  }
+
   const open = (id: string) => {
+    closeMap()
+    setFiles([])
+    setFileError('')
     void openConversation(id)
     setHistoryOpen(false)
   }
+
+  // Dòng đính kèm SVG của Admin: ở màn chào nằm ngay trên ô nhập của màn chào (qua WelcomeApi.attach), sau khi bắt đầu thì nằm trên ô chat.
+  const attachControl =
+    adminStream && canSend ? (
+      <div className="mb-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
+          <Paperclip className="size-3.5" aria-hidden />
+          <span>Đính kèm SVG</span>
+          <input
+            type="file"
+            className="sr-only"
+            accept=".svg,image/svg+xml"
+            multiple
+            disabled={state.awaiting}
+            onChange={(event) => {
+              const selected = Array.from(event.target.files ?? [])
+              event.target.value = ''
+              if (!selected.length) return
+              if (
+                selected.length > 4 ||
+                selected.some(
+                  (file) => !file.name.toLowerCase().endsWith('.svg') || !file.size || file.size > 10 * 1024 * 1024,
+                )
+              ) {
+                setFileError('Chọn tối đa 4 tệp SVG, mỗi tệp tối đa 10 MiB.')
+                return
+              }
+              setFiles(selected)
+              setFileError('')
+            }}
+          />
+        </label>
+        {files.map((file) => (
+          <span
+            key={file.name}
+            className="inline-flex max-w-[220px] items-center gap-1.5 rounded-pill border border-line bg-surface py-1.5 pr-2 pl-3 type-caption"
+          >
+            <span className="truncate">{file.name}</span>
+            <button
+              type="button"
+              aria-label={`Bỏ tệp ${file.name}`}
+              onClick={() => setFiles((cur) => cur.filter((f) => f !== file))}
+              className="flex size-5 shrink-0 items-center justify-center rounded-full bg-canvas"
+            >
+              <X className="size-3" aria-hidden />
+            </button>
+          </span>
+        ))}
+        {fileError && (
+          <p role="alert" className="w-full type-caption text-danger">
+            {fileError}
+          </p>
+        )}
+      </div>
+    ) : null
 
   return (
     <div
       className={cn(
         'relative mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl sm:mx-8 sm:mb-6',
         !bare && 'bg-surface',
+        mapOpen && 'lg:m-0',
+        mapOpen && mapPanel.expanded && 'lg:hidden',
       )}
       data-agent={agent}
     >
+      {/* Màn chào (buyer nền ảnh, Copilot nền trắng): bỏ header, chỉ giữ nút Lịch sử nổi ở góc phải để mở lại hội thoại cũ. */}
       <header
-        className={cn('flex items-center justify-between gap-3 px-4 pt-4 pb-2 sm:px-6', headerHidden && 'hidden')}
+        className={cn(
+          'flex items-center justify-between gap-3',
+          headerHidden
+            ? // Buyer (bare): sát mép phải khung để thẳng hàng dọc với cụm chuông/avatar phía trên.
+              bare
+              ? 'absolute top-2 right-0 z-10'
+              : 'absolute top-0 right-0 z-10 px-4 pt-4 sm:px-6'
+            : 'px-4 pt-4 pb-2 sm:px-6',
+        )}
       >
-        <div className="flex min-w-0 items-center gap-3">
+        <div className={cn('flex min-w-0 items-center gap-3', headerHidden && 'hidden')}>
           <MascotAvatar state={view.state} className="size-10" />
           {started && <h1 className="truncate text-[15px] font-medium">{title}</h1>}
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {started && !panelOpen && sideSlot?.pill}
           {user && (
             <button
               type="button"
@@ -200,7 +306,7 @@ export function ChatPage({
               }}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-2 type-body-m',
-                historyOpen ? 'bg-ink text-on-ink' : 'bg-canvas',
+                historyOpen ? 'bg-ink text-on-ink' : bare ? 'bg-surface shadow-float' : 'bg-canvas',
               )}
             >
               <History className="size-3.5" aria-hidden />
@@ -209,8 +315,11 @@ export function ChatPage({
           )}
           <button
             type="button"
-            onClick={newChat}
-            className="inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m"
+            onClick={startNew}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m',
+              headerHidden && 'hidden',
+            )}
           >
             <Plus className="size-3.5" aria-hidden />
             <span className="hidden sm:inline">Mới</span>
@@ -218,22 +327,43 @@ export function ChatPage({
         </div>
       </header>
 
-      <div className={cn('min-h-0 flex-1 overflow-y-auto', panelVisible && 'xl:pr-[360px]')}>
+      <div className="min-h-0 flex-1 overflow-y-auto">
         {started ? (
           <MessageList
             state={state}
             readOnly={!canSend}
             onBlockEvent={(blockId, type, payload, label) => sendBlockEvent(blockId, type, payload, label)}
-            onDecide={(id, d) => void decide(id, d)}
+            onDecide={(id, d, details) => void decide(id, d, details)}
             onQuickReply={send}
+            friendlySteps={agent === 'buyer'}
           />
         ) : (
           <div className="flex min-h-full flex-col items-center justify-center px-4 py-8">
-            {welcome?.({ send, canSend, onTypingChange: setTyping, resume, openConversation: open })}
+            {welcome?.({
+              // Admin: tin đầu tiên từ màn chào mang theo SVG đã chọn ở dòng "Đính kèm SVG".
+              send: adminStream
+                ? (text: string) => {
+                    send(text, files)
+                    setFiles([])
+                    setFileError('')
+                  }
+                : send,
+              canSend,
+              onTypingChange: setTyping,
+              resume,
+              openConversation: open,
+              attach: attachControl,
+            })}
           </div>
         )}
       </div>
 
+      {/* Ô trạng thái nằm đúng chỗ panel mở ra (dưới Lịch sử/Mới) để bấm mở/thu không nhảy vị trí. */}
+      {started && !panelOpen && !mapOpen && sideSlot?.pill && (
+        <div className="absolute top-[64px] right-3 z-20 flex max-w-[calc(100%-1.5rem)] justify-end sm:right-4">
+          {sideSlot.pill}
+        </div>
+      )}
       {panelVisible && sideSlot.panel}
       {historyOpen &&
         (historyPanel ? (
@@ -242,7 +372,7 @@ export function ChatPage({
             activeId: state.conversationId,
             onOpen: open,
             onNew: () => {
-              newChat()
+              startNew()
               setHistoryOpen(false)
             },
             onClose: () => setHistoryOpen(false),
@@ -253,29 +383,35 @@ export function ChatPage({
             activeId={state.conversationId}
             onOpen={open}
             onNew={() => {
-              newChat()
+              startNew()
               setHistoryOpen(false)
             }}
             onClear={() => {
-              if (user?.id) clearHistory(user.id, historyKey)
+              if (user?.id) clearHistory(user.id, activeHistoryKey)
               refreshHistory()
             }}
             onClose={() => setHistoryOpen(false)}
           />
         ))}
 
+      {/* Mascot ở góc dưới phải khung chat, chỉ hiện khi đủ rộng để không che hội thoại và ô nhập. */}
+      {showInput && mascotDock && (
+        <MascotDock
+          state={view.state}
+          bubble={view.bubble}
+          className="absolute right-4 bottom-2 z-10 hidden xl:flex [&_img]:h-[72px]"
+        />
+      )}
       {showInput && (
         <div className="relative flex flex-col items-center px-4 pt-2 pb-4">
           <div className="relative w-full max-w-[760px]">
-            {mascotDock && (
-              <MascotDock
-                state={view.state}
-                bubble={view.bubble}
-                className="absolute right-3 bottom-full z-30 hidden -translate-y-1 sm:flex"
-              />
-            )}
+            {started && attachControl}
             <ChatInput
-              onSend={send}
+              onSend={(message) => {
+                send(message, files)
+                setFiles([])
+                setFileError('')
+              }}
               onTypingChange={setTyping}
               placeholder={state.items.length > 0 ? followUpPlaceholder : placeholder}
               note={inputNote}

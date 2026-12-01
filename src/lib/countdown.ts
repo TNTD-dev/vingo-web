@@ -33,3 +33,8 @@ export function useCountdown(iso: string | undefined): number | undefined {
   }, [iso])
   return secondsLeft(iso, now)
 }
+
+/** Phần trăm thời gian còn lại trên thanh thanh toán, tính theo 10 phút giữ ghế. */
+export function paymentTimePercent(seconds: number): number {
+  return Math.min(100, Math.max(0, (seconds / 600) * 100))
+}

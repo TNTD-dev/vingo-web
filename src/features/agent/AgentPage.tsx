@@ -5,8 +5,6 @@ import { ChatPage } from '@/features/chat/ChatPage'
 
 import { AgentWelcome } from './AgentWelcome'
 import { contextLabel, contextMessage, readContext, readInitialQuestion } from './handoff'
-import { OrderPanel, OrderPill } from './OrderPanel'
-import { deriveOrderPanel } from './orderView'
 
 // Agent mode của buyer (Figma page 04, M1–M6): hội thoại + panel "Đơn đang làm" + lịch sử.
 export default function AgentPage() {
@@ -44,14 +42,7 @@ export default function AgentPage() {
       onInitialHandled={handled}
       bareWelcome
       welcome={(api) => <AgentWelcome {...api} />}
-      side={({ state, setOpen }) => {
-        const view = deriveOrderPanel(state)
-        return {
-          compact: view.stage === 'payment' || view.stage === 'paid',
-          panel: <OrderPanel view={view} onCollapse={() => setOpen(false)} />,
-          pill: <OrderPill view={view} onExpand={() => setOpen(true)} />,
-        }
-      }}
+      mascotDock={false}
     />
   )
 }

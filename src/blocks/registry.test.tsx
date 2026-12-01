@@ -69,7 +69,7 @@ describe('PaymentQR', () => {
       payload: { total_amount: 1_200_000, payment_url: 'https://pay.example/x', status: 'PENDING' },
     }
     const { rerender } = wrap(<BlockView block={block} />)
-    expect(screen.getByRole('link', { name: /Thanh toán qua VNPay/ })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /Mở VNPay để thanh toán/ })).toBeInTheDocument()
     expect(screen.getByText(/1\.200\.000/)).toBeInTheDocument()
     expect(screen.queryByRole('img', { name: /QR/ })).toBeNull()
     rerender(
@@ -77,7 +77,7 @@ describe('PaymentQR', () => {
         <BlockView block={block} orderPaid />
       </MemoryRouter>,
     )
-    expect(screen.queryByRole('link', { name: /Thanh toán qua VNPay/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Mở VNPay để thanh toán/ })).toBeNull()
     expect(screen.getByText('PAID')).toBeInTheDocument()
   })
 
@@ -85,6 +85,6 @@ describe('PaymentQR', () => {
     wrap(
       <BlockView block={{ id: 'q', type: ChatBlockType.PaymentQR, payload: { payment_url: 'javascript:alert(1)' } }} />,
     )
-    expect(screen.queryByRole('link', { name: /Thanh toán qua VNPay/ })).toBeNull()
+    expect(screen.queryByRole('link', { name: /Mở VNPay để thanh toán/ })).toBeNull()
   })
 })

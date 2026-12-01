@@ -2,8 +2,8 @@ import { Check, LoaderCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 
-import { useGetOrder, useListMyOrders } from '@/api/generated/endpoints/booking/booking'
-import { useGetPayment } from '@/api/generated/endpoints/payment/payment'
+import { useListMyOrders } from '@/api/generated/endpoints/booking/booking'
+import { isApiError } from '@/api/problem'
 import { ArrowButton } from '@/design/ArrowButton'
 import { Mascot } from '@/design/Mascot'
 import { cn } from '@/lib/cn'
@@ -11,17 +11,16 @@ import { formatCountdown, remainingSeconds } from '@/lib/countdown'
 import { maskEmail } from '@/lib/mask'
 import { formatVnd } from '@/lib/money'
 import { useNow } from '@/lib/useNow'
-import { useMeStream } from '@/realtime/useMeStream'
 
 import { isConfirmSlow, orderCodeFromTxnRef, recallPayingOrder, responseMessage, returnView } from './paymentReturn'
+import { isNonRetriableOrderError, useOrderPolling } from './useOrderPolling'
 
 // B12 · Trở về từ VNPay và B13b · Thanh toán chưa thành công (Figma 03 · Buyer).
-// Trang chỉ hiển thị: đơn chỉ chuyển PAID khi backend nhận IPN, web đợi order.paid trên /me/stream hoặc đọc lại đơn.
+// Trang chỉ hiển thị: đơn chỉ chuyển PAID khi backend xác nhận, web theo dõi trạng thái đơn bằng polling có jitter.
 // Câu chữ cho người mua không dùng thuật ngữ kỹ thuật (IPN, PAID, đối soát).
 export default function PaymentReturnPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
-  useMeStream()
   // Backend chỉ gửi ?txn_ref=...; tìm đơn theo mã đơn trong txn_ref (nhớ từ lúc sang VNPay hoặc tra danh sách đơn).
   const txnRef = params.get('txn_ref') ?? params.get('vnp_TxnRef')
   const urlCode = params.get('vnp_ResponseCode')
@@ -30,31 +29,50 @@ export default function PaymentReturnPage() {
   const now = useNow()
   const [startedAt] = useState(() => Date.now())
 
-  const orders = useListMyOrders(undefined, { query: { enabled: !remembered && !!orderCode } })
-  const orderId = remembered ?? orders.data?.data?.find((o) => o.code === orderCode)?.id ?? ''
+  const orders = useListMyOrders(
+    { limit: 50 },
+    {
+      query: {
+        enabled: !remembered && !!orderCode,
+        retry: false,
+      },
+    },
+  )
+  const orderId = remembered ?? orders.data?.data?.find((item) => item.code === orderCode)?.id ?? ''
 
-  const order = useGetOrder(orderId, {
-    query: {
-      enabled: !!orderId,
-      refetchInterval: (q) => (q.state.data?.status === 'PENDING' ? 3000 : false),
-    },
+  const order = useOrderPolling(orderId, {
+    enabled: !!orderId,
+    trackPayment: true,
+    expectedTxnRef: txnRef,
   })
-  const payment = useGetPayment(orderId, {
-    query: {
-      enabled: !!orderId,
-      retry: false,
-      refetchInterval: (q) => (q.state.data?.status === 'OPEN' ? 3000 : false),
-    },
-  })
+  const payment = order.payment
   const o = order.data
-  const code = payment.data?.last_response_code ?? urlCode
-  const view = returnView(o, payment.data, urlCode)
-  const kind = view === 'failed' ? 'failed' : 'confirming'
+
+  // 1. Trạng thái không tìm được đơn hoặc không tải được đơn ban đầu: không hiện giả "Đang xác nhận thanh toán".
+  const invalidTxnFormat = Boolean(txnRef && !orderCode)
+  const noOrderLookup = !remembered && !orderCode
+  const orderNotFoundInList = !remembered && Boolean(orderCode) && orders.isSuccess && !orderId
+  const orderFetchMissing = Boolean(orderId) && !o && order.isError && isNonRetriableOrderError(order.error)
+  const orderCodeMismatch = Boolean(orderCode && o?.code && o.code !== orderCode)
+  const missingOrder =
+    invalidTxnFormat || noOrderLookup || orderNotFoundInList || orderFetchMissing || orderCodeMismatch
+
+  const listLoadError = !remembered && Boolean(orderCode) && orders.isError
+  const orderInitialLoadError = Boolean(orderId) && !o && order.isError && !isNonRetriableOrderError(order.error)
+  const paymentVerifyError =
+    Boolean(txnRef) && Boolean(o) && !payment.data && payment.isError && !isApiError(payment.error, 'NOT_FOUND')
+  const loadError = !missingOrder && (listLoadError || orderInitialLoadError || paymentVerifyError)
+
+  // 2. Đối chiếu `txn_ref` trên URL với giao dịch mới nhất của đơn để chặn hiển thị nhầm khi mở lại link cũ.
+  const missingPaymentForTxnRef = Boolean(txnRef) && Boolean(o) && isApiError(payment.error, 'NOT_FOUND')
+  const view = returnView(o, payment.data, urlCode, txnRef)
+  const superseded = !missingOrder && !loadError && (view === 'superseded' || missingPaymentForTxnRef)
 
   useEffect(() => {
+    if (missingOrder || loadError || superseded || !orderId) return
     if (view === 'paid') navigate(`/orders/${orderId}/success`, { replace: true })
     else if (view === 'review') navigate(`/orders/${orderId}`, { replace: true })
-  }, [view, orderId, navigate])
+  }, [missingOrder, loadError, superseded, view, orderId, navigate])
 
   const seats = (o?.items ?? [])
     .map((i) => (i.row && i.number != null ? `${i.row}-${i.number}` : null))
@@ -63,6 +81,101 @@ export default function PaymentReturnPage() {
   const count = (o?.items ?? []).reduce((n, i) => n + (i.quantity ?? 1), 0)
   const orderLink = orderId ? `/orders/${orderId}` : '/orders'
   const holdLeft = o?.status === 'PENDING' && o.expires_at ? remainingSeconds(o.expires_at, now) : 0
+  const canRetry = Boolean(orderId) && o?.status === 'PENDING' && holdLeft > 0
+  const seatsLink =
+    o?.event?.id && o.showtime?.id ? `/events/${o.event.id}/showtimes/${o.showtime.id}/seats` : '/events'
+
+  if (missingOrder) {
+    return (
+      <div className="mx-auto mt-4 flex w-full max-w-[560px] flex-col items-center gap-6 rounded-[28px] bg-surface px-6 py-10 text-center sm:px-10 sm:py-12">
+        <Mascot state="sorry" className="h-[120px] w-auto" />
+        <div className="flex flex-col items-center gap-2">
+          <h1 className="type-h2 text-foreground">Không tìm thấy đơn hàng</h1>
+          <p className="max-w-[440px] type-body-m text-ink-secondary">
+            Không xác định được đơn hàng tương ứng với liên kết thanh toán này hoặc đơn không thuộc tài khoản hiện tại.
+          </p>
+        </div>
+        <ArrowButton variant="primary" to="/orders">
+          Xem danh sách đơn hàng
+        </ArrowButton>
+      </div>
+    )
+  }
+
+  if (loadError) {
+    const retryLoad = () => {
+      if (listLoadError) void orders.refetch()
+      if (orderInitialLoadError) void order.refetch()
+      if (paymentVerifyError) void payment.refetch()
+    }
+    return (
+      <div className="mx-auto mt-4 flex w-full max-w-[560px] flex-col items-center gap-6 rounded-[28px] bg-surface px-6 py-10 text-center sm:px-10 sm:py-12">
+        <Mascot state="sorry" className="h-[120px] w-auto" />
+        <div className="flex flex-col items-center gap-2">
+          <h1 className="type-h2 text-foreground">Không tải được đơn hàng</h1>
+          <p className="max-w-[440px] type-body-m text-ink-secondary">
+            Kết nối đang gián đoạn nên chưa kiểm tra được trạng thái đơn. Vui lòng thử tải lại hoặc mở danh sách đơn
+            hàng của bạn.
+          </p>
+        </div>
+        <div className="flex flex-wrap justify-center gap-3">
+          <ArrowButton variant="primary" onClick={retryLoad}>
+            Thử tải lại
+          </ArrowButton>
+          <ArrowButton to="/orders">Xem danh sách đơn hàng</ArrowButton>
+        </div>
+      </div>
+    )
+  }
+
+  if (superseded) {
+    const supersededBody = missingPaymentForTxnRef
+      ? 'Không tìm thấy giao dịch thanh toán tương ứng với mã tham chiếu trên liên kết này.'
+      : o?.status === 'PAID'
+        ? 'Liên kết này thuộc một lần thanh toán trước đó. Đơn hàng hiện đã được thanh toán ở lần giao dịch mới hơn.'
+        : canRetry
+          ? 'Đơn hàng đã có một lần thanh toán mới hơn nên liên kết cũ này không còn phản ánh trạng thái hiện tại.'
+          : 'Liên kết này thuộc một lần thanh toán trước đó và không còn hiệu lực.'
+
+    return (
+      <div className="mx-auto mt-4 flex w-full max-w-[560px] flex-col items-center gap-6 rounded-[28px] bg-surface px-6 py-10 text-center sm:px-10 sm:py-12">
+        <Mascot state="sorry" className="h-[120px] w-auto" />
+        <div className="flex flex-col items-center gap-2">
+          <h1 className="type-h2 text-foreground">Liên kết thanh toán không còn hiệu lực</h1>
+          <p className="max-w-[440px] type-body-m text-ink-secondary">{supersededBody}</p>
+        </div>
+        {(o?.code || txnRef) && (
+          <div className="flex w-full flex-col gap-1 rounded-[16px] bg-canvas px-5 py-4 text-left">
+            {o?.code && (
+              <p className="type-body-m-strong text-foreground">
+                Đơn #{o.code}
+                {seats ? ` · ${seats}` : ''}
+              </p>
+            )}
+            {txnRef && <p className="type-caption text-ink-tertiary">Mã tham chiếu trên liên kết: {txnRef}</p>}
+          </div>
+        )}
+        <div className="flex flex-wrap justify-center gap-3">
+          {o?.status === 'PAID' ? (
+            <ArrowButton variant="primary" to={`/orders/${orderId}/success`}>
+              Xem vé của đơn
+            </ArrowButton>
+          ) : canRetry ? (
+            <ArrowButton variant="primary" to={`/orders/${orderId}/checkout`}>
+              Đến trang thanh toán
+            </ArrowButton>
+          ) : (
+            <ArrowButton variant="primary" to={orderLink}>
+              Xem đơn hàng
+            </ArrowButton>
+          )}
+        </div>
+      </div>
+    )
+  }
+
+  const code = payment.data?.last_response_code ?? urlCode
+  const kind = view === 'failed' ? 'failed' : 'confirming'
 
   const email = maskEmail(o?.buyer?.email)
   const slow = isConfirmSlow(startedAt, now)
@@ -73,6 +186,37 @@ export default function PaymentReturnPage() {
   ]
     .filter(Boolean)
     .join(' · ')
+
+  const failedHeading =
+    o?.status === 'CANCELLED'
+      ? 'Đơn hàng đã được huỷ'
+      : o?.status === 'EXPIRED'
+        ? 'Đơn hàng đã hết hạn giữ ghế'
+        : o?.status === 'REJECTED'
+          ? 'Đơn hàng không thể hoàn tất'
+          : 'Thanh toán chưa thành công'
+
+  const failedBody =
+    o?.status === 'CANCELLED'
+      ? 'Đơn hàng này đã được huỷ và ghế đã được trả lại. Bạn có thể chọn lại ghế bất cứ lúc nào.'
+      : o?.status === 'EXPIRED'
+        ? 'Thời gian giữ ghế đã kết thúc nên không thể thanh toán tiếp cho đơn này. Hãy chọn lại ghế để đặt vé mới.'
+        : o?.status === 'REJECTED'
+          ? 'Đơn hàng không đủ điều kiện phát hành vé. Bạn có thể chọn lại ghế để đặt vé mới.'
+          : `${
+              code === '24'
+                ? 'Giao dịch đã bị huỷ ở VNPay nên bạn chưa bị trừ tiền. '
+                : 'Bạn chưa bị trừ tiền cho giao dịch này. '
+            }${canRetry ? 'Ghế vẫn đang được giữ — thử lại ngay nhé.' : 'Hãy chọn lại ghế nếu ghế đã hết thời gian giữ.'}`
+
+  const failedReason =
+    o?.status === 'CANCELLED'
+      ? 'Đơn đã được huỷ'
+      : o?.status === 'EXPIRED' && !code
+        ? 'Hết thời gian giữ ghế'
+        : o?.status === 'REJECTED'
+          ? 'Đơn không đủ điều kiện phát hành vé'
+          : `${responseMessage(code)}${code ? ` (mã ${code})` : ''}`
 
   return (
     <div className="mx-auto mt-4 flex w-full max-w-[560px] flex-col items-center gap-6 rounded-[28px] bg-surface px-6 py-10 text-center sm:px-10 sm:py-12">
@@ -117,27 +261,17 @@ export default function PaymentReturnPage() {
         </>
       ) : (
         <>
-          <h1 className="type-h2 text-foreground">Thanh toán chưa thành công</h1>
-          <p className="max-w-[440px] type-body-m text-ink-secondary">
-            {code === '24'
-              ? 'Giao dịch đã bị huỷ ở VNPay nên bạn chưa bị trừ tiền. '
-              : 'Bạn chưa bị trừ tiền cho giao dịch này. '}
-            {holdLeft > 0
-              ? 'Ghế vẫn đang được giữ — thử lại ngay nhé.'
-              : 'Hãy chọn lại ghế nếu ghế đã hết thời gian giữ.'}
-          </p>
+          <h1 className="type-h2 text-foreground">{failedHeading}</h1>
+          <p className="max-w-[440px] type-body-m text-ink-secondary">{failedBody}</p>
           <div className="flex w-full items-center justify-between gap-4 rounded-[16px] bg-canvas px-5 py-4 text-left">
             <div className="flex min-w-0 flex-col gap-1">
               <p className="type-body-m-strong text-foreground">
                 {o?.code ? `Đơn #${o.code}` : 'Đơn hàng'}
                 {seats ? ` · ${seats}` : ''}
               </p>
-              <p className="type-caption text-ink-tertiary">
-                {responseMessage(code)}
-                {code ? ` (mã ${code})` : ''}
-              </p>
+              <p className="type-caption text-ink-tertiary">{failedReason}</p>
             </div>
-            {holdLeft > 0 && (
+            {canRetry && (
               <div className="flex shrink-0 flex-col items-end gap-0.5">
                 <span className="type-caption text-ink-tertiary">Giữ ghế còn</span>
                 <span className="type-h3 text-warning tabular-nums" role="timer">
@@ -147,17 +281,12 @@ export default function PaymentReturnPage() {
             )}
           </div>
           <div className="flex flex-wrap justify-center gap-3">
-            {holdLeft > 0 ? (
+            {canRetry ? (
               <ArrowButton variant="primary" to={`/orders/${orderId}/checkout`}>
                 Thử thanh toán lại
               </ArrowButton>
             ) : (
-              <ArrowButton
-                variant="primary"
-                to={
-                  o?.event?.id && o.showtime?.id ? `/events/${o.event.id}/showtimes/${o.showtime.id}/seats` : '/events'
-                }
-              >
+              <ArrowButton variant="primary" to={seatsLink}>
                 Chọn lại ghế
               </ArrowButton>
             )}

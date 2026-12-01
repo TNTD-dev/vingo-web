@@ -4,9 +4,10 @@ import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
-import { cancelOrder, getGetOrderQueryKey, holdSeats, useGetOrder } from '@/api/generated/endpoints/booking/booking'
+import { useListAttendees } from '@/api/generated/endpoints/attendees/attendees'
+import { cancelOrder, getGetOrderQueryKey, holdSeats } from '@/api/generated/endpoints/booking/booking'
 import { createPayment } from '@/api/generated/endpoints/payment/payment'
-import type { Order, PaymentIntent } from '@/api/generated/model'
+import type { Buyer, Order } from '@/api/generated/model'
 import { newIdempotencyKey } from '@/api/idempotency'
 import { profileFieldErrors } from '@/lib/profileErrors'
 import { isApiError } from '@/api/problem'
@@ -23,7 +24,6 @@ import { formatCountdown, remainingSeconds } from '@/lib/countdown'
 import { formatVnd } from '@/lib/money'
 import { formatEventDateTime, formatTimeRange } from '@/lib/time'
 import { useNow } from '@/lib/useNow'
-import { useMeStream } from '@/realtime/useMeStream'
 
 import {
   hasErrors,
@@ -35,27 +35,25 @@ import {
 } from './checkoutForm'
 import { rememberPayingOrder } from './paymentReturn'
 import { Steps } from './Steps'
+import { useOrderPolling } from './useOrderPolling'
 
 // B4 · Thanh toán và B4b · Chờ thanh toán VNPay (Figma 03 · Buyer). Trang chỉ tạo thanh toán rồi chờ;
-// trạng thái đơn đổi qua IPN, web nhận qua /me/stream hoặc đọc lại đơn (CLAUDE.md mục 5).
+// trạng thái đơn đổi qua IPN, web theo dõi qua polling có jitter (chu kỳ 20 giây).
 export default function CheckoutPage() {
   const { orderId = '' } = useParams()
   const navigate = useNavigate()
-  useMeStream()
 
-  const order = useGetOrder(orderId, {
-    query: { refetchInterval: (q) => (q.state.data?.status === 'PENDING' ? 4000 : false) },
-  })
+  const order = useOrderPolling(orderId)
   const status = order.data?.status
 
-  // Đơn đã thanh toán (hoặc cần duyệt) → sang chi tiết đơn.
+  // Đơn đã thanh toán (hoặc cần duyệt) → sang màn thành công / chi tiết đơn.
   useEffect(() => {
     if (status === 'PAID') navigate(`/orders/${orderId}/success`, { replace: true })
     else if (status === 'NEEDS_REVIEW') navigate(`/orders/${orderId}`, { replace: true })
   }, [status, orderId, navigate])
 
   if (order.isPending) return <CheckoutSkeleton />
-  if (order.isError) {
+  if (!order.data) {
     const missing = isApiError(order.error, 'NOT_FOUND') || isApiError(order.error, 'FORBIDDEN')
     return (
       <Message
@@ -67,7 +65,7 @@ export default function CheckoutPage() {
     )
   }
   if (status !== 'PENDING' && status !== 'EXPIRED') return <ExpiredMessage order={order.data} />
-  return <Checkout order={order.data} />
+  return <Checkout key={orderId} order={order.data} />
 }
 
 function seatLabel(item: NonNullable<Order['items']>[number]) {
@@ -83,8 +81,10 @@ function Checkout({ order }: { order: Order }) {
   const expired = order.status === 'EXPIRED' || left === 0
   const items = order.items ?? []
 
-  // ---- người nhận vé của đơn (lưu theo từng đơn, không có hồ sơ người mua) ----
+  // ---- người nhận vé của đơn ----
   const { user } = useAuth()
+  const attendees = useListAttendees()
+  const [selectedId, setSelectedId] = useState('')
   const prefill: ProfileDraft = {
     full_name: order.buyer?.full_name ?? user?.full_name ?? '',
     phone: order.buyer?.phone ?? user?.phone ?? '',
@@ -93,26 +93,37 @@ function Checkout({ order }: { order: Order }) {
   const [draft, setDraft] = useState<ProfileDraft>()
   const values: ProfileDraft = draft ?? prefill
   const [errors, setErrors] = useState<ProfileErrors>({})
-  const [intent, setIntent] = useState<PaymentIntent>()
   const [open, setOpen] = useState(false)
   const keyRef = useRef<{ sig: string; key: string }>(undefined)
 
-  const edit = (field: keyof ProfileDraft, value: string) => {
-    setDraft({ ...values, [field]: value })
-    if (errors[field]) setErrors({ ...errors, [field]: undefined })
+  function updateRecipient(fields: Partial<ProfileDraft>, id = '') {
+    setSelectedId(id)
+    setDraft({ ...values, ...fields })
+    const nextErrors = { ...errors }
+    for (const field of Object.keys(fields) as (keyof ProfileDraft)[]) delete nextErrors[field]
+    setErrors(nextErrors)
+  }
+
+  function chooseAttendee(id: string) {
+    const profile = attendees.data?.find((item) => item.id === id)
+    if (!profile) return
+    updateRecipient(
+      {
+        full_name: profile.full_name,
+        ...(profile.email && { email: profile.email }),
+        ...(profile.phone && { phone: profile.phone }),
+      },
+      id,
+    )
   }
 
   // ---- thanh toán ----
   const pay = useMutation({
-    mutationFn: async () => {
+    mutationFn: ({ buyer, key }: { buyer: Buyer; key: string }) => {
       // Không gửi method: người mua chọn QR / thẻ ATM / thẻ quốc tế ngay trên trang VNPay.
-      if (keyRef.current?.sig !== orderId) keyRef.current = { sig: orderId, key: newIdempotencyKey() }
-      return createPayment(orderId, { buyer: toBuyer(values) }, { headers: { 'Idempotency-Key': keyRef.current.key } })
+      return createPayment(orderId, { buyer }, { headers: { 'Idempotency-Key': key } })
     },
-    onSuccess: (data) => {
-      setIntent(data)
-      setOpen(true)
-    },
+    onSuccess: () => setOpen(true),
     onError: (error) => {
       // Lỗi mạng/5xx/429: giữ khoá để lần bấm lại là retry của cùng thao tác. Lỗi nghiệp vụ: bỏ khoá.
       if (isApiError(error) && error.status < 500 && error.status !== 429) keyRef.current = undefined
@@ -132,6 +143,7 @@ function Checkout({ order }: { order: Order }) {
       }
     },
   })
+  const intent = pay.data
 
   const cancel = useMutation({
     mutationFn: () => cancelOrder(orderId),
@@ -150,11 +162,15 @@ function Checkout({ order }: { order: Order }) {
     const found = validateProfile(values)
     setErrors(found)
     if (hasErrors(found)) return
-    if (intent && intent.order_id === orderId) {
-      setOpen(true) // đã tạo thanh toán cho đơn này, mở lại hộp thoại
+    const buyer = toBuyer(values)
+    const sig = JSON.stringify([orderId, buyer])
+    if (keyRef.current?.sig !== sig) {
+      keyRef.current = { sig, key: newIdempotencyKey() }
+    } else if (intent?.order_id === orderId) {
+      setOpen(true)
       return
     }
-    pay.mutate()
+    pay.mutate({ buyer, key: keyRef.current.key })
   }
 
   function openGateway() {
@@ -216,17 +232,36 @@ function Checkout({ order }: { order: Order }) {
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <section className="flex flex-col gap-5 rounded-lg bg-surface p-5 sm:p-7">
+          <fieldset disabled={pay.isPending} className="flex min-w-0 flex-col gap-5 rounded-lg bg-surface p-5 sm:p-7">
             <div className="flex items-start justify-between gap-4">
               <h2 className="type-h3 text-foreground">Thông tin người nhận vé</h2>
             </div>
+            {attendees.isSuccess && attendees.data.length > 0 && (
+              <label className="flex min-w-0 flex-col gap-2 type-mono-label text-ink-secondary">
+                Chọn người nhận đã lưu
+                <select
+                  value={selectedId}
+                  onChange={(e) => chooseAttendee(e.target.value)}
+                  className="h-[52px] w-full rounded-md border border-line bg-surface px-4 type-body-m text-foreground"
+                >
+                  <option value="" disabled>
+                    Chọn người đi xem
+                  </option>
+                  {attendees.data.map((profile) => (
+                    <option key={profile.id} value={profile.id}>
+                      {[profile.full_name, profile.email, profile.phone].filter(Boolean).join(' · ')}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
                 label="Họ và tên"
                 value={values.full_name}
                 error={errors.full_name}
                 autoComplete="name"
-                onChange={(v) => edit('full_name', v)}
+                onChange={(v) => updateRecipient({ full_name: v })}
               />
               <Field
                 label="Số điện thoại"
@@ -234,7 +269,7 @@ function Checkout({ order }: { order: Order }) {
                 error={errors.phone}
                 autoComplete="tel"
                 inputMode="tel"
-                onChange={(v) => edit('phone', v)}
+                onChange={(v) => updateRecipient({ phone: v })}
               />
             </div>
             <Field
@@ -243,9 +278,9 @@ function Checkout({ order }: { order: Order }) {
               error={errors.email}
               autoComplete="email"
               inputMode="email"
-              onChange={(v) => edit('email', v)}
+              onChange={(v) => updateRecipient({ email: v })}
             />
-          </section>
+          </fieldset>
 
           <section className="flex flex-col gap-3.5 rounded-lg bg-surface p-5 sm:p-7">
             <h2 className="type-h3 text-foreground">Phương thức thanh toán</h2>
@@ -518,15 +553,18 @@ function HoldExpiredDialog({ open, order, seatNames }: { open: boolean; order: O
 
 function ExpiredMessage({ order }: { order: Order }) {
   const cancelled = order.status === 'CANCELLED'
+  const rejected = order.status === 'REJECTED'
   const to =
     order.event?.id && order.showtime?.id ? `/events/${order.event.id}/showtimes/${order.showtime.id}/seats` : '/events'
   return (
     <Message
-      title={cancelled ? 'Đơn đã được huỷ' : 'Hết thời gian giữ ghế'}
+      title={cancelled ? 'Đơn đã được huỷ' : rejected ? 'Đơn không thể hoàn tất' : 'Hết thời gian giữ ghế'}
       hint={
         cancelled
           ? 'Ghế đã được nhả. Bạn có thể chọn lại ghế bất cứ lúc nào.'
-          : 'Ghế đã được trả lại. Chọn lại ghế để tiếp tục đặt vé.'
+          : rejected
+            ? 'Đơn hàng không đủ điều kiện phát hành vé. Bạn có thể chọn lại ghế để đặt vé mới.'
+            : 'Ghế đã được trả lại. Chọn lại ghế để tiếp tục đặt vé.'
       }
       link={{ to, label: 'Chọn lại ghế' }}
     />
