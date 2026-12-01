@@ -29,6 +29,8 @@ export type ChatItem =
       quickReplies?: string[]
       /** Tin vừa nhận trực tiếp từ stream (khác tin tải từ lịch sử): được chạy hiệu ứng gõ chữ. */
       live?: boolean
+      /** Ký tự từ notice và block Admin, nằm ngoài keep_chars của agent. */
+      nonModelChars?: number
     }
   /** Mốc đơn/vé từ stream (đã giữ ghế, đã thanh toán…), hiện thành pill trong dòng hội thoại. */
   | { kind: 'event'; id: string; type: string; data: Record<string, unknown> }
@@ -108,7 +110,24 @@ function applyEvent(state: ChatState, event: ChatStreamEvent): ChatState {
         ...state,
         progress: undefined,
         progressTool: undefined,
-        items: upsertAssistant(state.items, messageId, (m) => ({ ...m, text: m.text + text })),
+        items: upsertAssistant(state.items, messageId, (m) => ({
+          ...m,
+          text: m.text + text,
+          ...(data.non_model === true && { nonModelChars: (m.nonModelChars ?? 0) + [...text].length }),
+        })),
+      }
+    }
+    case 'chat.reset': {
+      const keep = data.keep_chars
+      if (typeof data.message_id !== 'string' || typeof keep !== 'number' || !Number.isSafeInteger(keep) || keep < 0)
+        return state
+      return {
+        ...state,
+        items: state.items.map((m) => {
+          if (m.kind !== 'assistant' || m.id !== messageId || m.done) return m
+          // Python đếm Unicode code point, còn slice trên string JS đếm UTF-16 code unit.
+          return { ...m, text: [...m.text].slice(0, keep + (m.nonModelChars ?? 0)).join('') }
+        }),
       }
     }
     case 'chat.block': {

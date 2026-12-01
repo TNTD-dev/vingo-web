@@ -85,7 +85,9 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         dispatch({ type: 'event', event: { type: eventType, data: { message_id: turnId, ...data } } })
       if (type === 'progress') emit('chat.progress', { step: payload.step, tool: payload.tool })
       if (type === 'text.delta') emit('chat.delta', { text: payload.text })
-      if (type === 'notice') emit('chat.delta', { text: `\n${str(payload.message) ?? str(payload.text) ?? ''}` })
+      if (type === 'text.reset') emit('chat.reset', { keep_chars: payload.keep_chars })
+      if (type === 'notice')
+        emit('chat.delta', { text: `\n${str(payload.message) ?? str(payload.text) ?? ''}`, non_model: true })
       if (type === 'turn.completed') {
         const steps = adminSuggestions ? adminNextSteps(turnInfo.current) : []
         emit('chat.done', steps.length ? { quick_replies: steps } : {})
@@ -95,7 +97,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       const block = adminBlock(payload, `${turnId}-${seq}`)
       if (!block) return
       if (String(block.type) === 'ActionResult') {
-        emit('chat.delta', { text: str(block.payload?.message) ?? '' })
+        emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
         if (block.payload?.status === 'SUCCEEDED') turnInfo.current.successOperation = str(block.payload?.operation)
         const id = str(block.payload?.action_id)
         if (id) {
