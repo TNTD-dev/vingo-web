@@ -84,8 +84,7 @@ export function AskBar({
     <form
       onSubmit={submit}
       className={cn(
-        'flex w-full items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float transition-[border-color,box-shadow] duration-200 sm:gap-3.5',
-        'focus-within:border-agent focus-within:shadow-agent-glow',
+        'vg-glow-ring relative isolate flex w-full items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5',
         cta ? 'max-w-[828px] rounded-[25px] sm:gap-4' : 'max-w-[720px]',
         className,
       )}

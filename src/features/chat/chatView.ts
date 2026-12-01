@@ -46,6 +46,51 @@ export function stepLines(item: AssistantItem, actions: Record<string, ActionSta
   return lines
 }
 
+const FRIENDLY_LABELS: Record<string, string> = {
+  SEARCH_EVENTS: 'Đã tìm sự kiện',
+  GET_EVENT: 'Đã xem thông tin sự kiện',
+  GET_SEATMAP: 'Đã mở sơ đồ ghế',
+  CREATE_HOLD: 'Đã giữ ghế',
+  CREATE_PAYMENT: 'Đã tạo link thanh toán',
+  LIST_ORDERS: 'Đã xem đơn hàng',
+  GET_METRICS: 'Đã xem số liệu',
+}
+
+/** Bản tiếng Việt cho người mua: bỏ tên tool nội bộ (Admin Copilot vẫn hiện nguyên mã). */
+export function friendlyStep(line: StepLine): StepLine {
+  const detail = line.detail?.replace('KẾT QUẢ', 'kết quả').replace('ĐƠN', 'đơn').replace('VNPAY', 'VNPay')
+  return { ...line, label: FRIENDLY_LABELS[line.label] ?? 'Đã thực hiện', detail: detail === 'OK' ? undefined : detail }
+}
+
+/**
+ * Gợi ý bước kế tiếp cho buyer, suy ra từ block cuối của tin Vingo (agent chưa gửi quick_replies trong luồng V2.3).
+ * Mỗi gợi ý là câu người dùng sẽ gửi nguyên văn cho agent, nên viết như lời người mua nói.
+ */
+export function nextStepSuggestions(item: AssistantItem, pendingConfirm: boolean, paid: boolean): string[] {
+  if (item.quickReplies?.length) return item.quickReplies
+  if (pendingConfirm) return []
+  if (paid) return ['Vé của tôi ở đâu?', 'Tìm thêm sự kiện khác']
+  const types = item.blocks.map((b) => b.type)
+  const lastType = types.at(-1)
+  switch (lastType) {
+    case 'EventList':
+      return ['Xem các suất của sự kiện này', 'Sự kiện nào rẻ nhất?']
+    case 'ShowtimeList':
+      return ['Khu nào còn chỗ?', 'Khu nào rẻ nhất?']
+    case 'ZoneAvailability':
+      return ['Chọn 2 ghế liền nhau', 'Khu nào còn nhiều chỗ nhất?']
+    case 'SeatMap':
+      return ['Gợi ý ghế liền nhau', 'Đổi sang khu khác']
+    case 'PaymentQR':
+      return ['Đơn của tôi đã thanh toán chưa?']
+    case 'TicketList':
+    case 'Ticket':
+      return ['Vé của tôi vào cổng nào?', 'Tìm thêm sự kiện khác']
+    default:
+      return []
+  }
+}
+
 /** Block ConfirmAction đang chờ người dùng quyết định (mới nhất). */
 export function pendingConfirmId(state: ChatState): string | undefined {
   for (let i = state.items.length - 1; i >= 0; i--) {

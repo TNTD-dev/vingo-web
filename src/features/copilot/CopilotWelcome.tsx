@@ -29,7 +29,7 @@ function useNeedsReview() {
 }
 
 /** Màn chào Copilot (Figma C1): mascot, ô giao việc, 4 thẻ việc hay làm, "Cần chú ý hôm nay". */
-export function CopilotWelcome({ send, canSend, onTypingChange }: WelcomeApi) {
+export function CopilotWelcome({ send, canSend, onTypingChange, attach }: WelcomeApi) {
   const { user } = useAuth()
   const name = user?.full_name?.trim().split(/\s+/).at(-1)
   const review = useNeedsReview()
@@ -37,6 +37,7 @@ export function CopilotWelcome({ send, canSend, onTypingChange }: WelcomeApi) {
     <div className="flex w-full flex-col items-center gap-5 sm:gap-7">
       <MascotLive mood="wave" className="size-[150px] sm:size-[190px]" />
       <h1 className="text-center type-h1">{name ? `Chào ${name}, hôm nay mình làm gì?` : 'Hôm nay mình làm gì?'}</h1>
+      <div className="-mb-2 flex w-full max-w-[760px] flex-col">{attach}</div>
       <AskBar
         sentences={SENTENCES}
         idleText="Giao việc cho Copilot… ví dụ “xử lý 4 đơn cần duyệt”"

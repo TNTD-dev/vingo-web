@@ -39,7 +39,7 @@ export function ChatInput({ onSend, onTypingChange, placeholder, busy, canSend, 
     <div className={cn('w-full max-w-[760px]', className)}>
       <form
         onSubmit={submit}
-        className="flex items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float transition-[border-color,box-shadow] duration-200 focus-within:border-agent focus-within:shadow-agent-glow sm:gap-3.5"
+        className="vg-glow-ring relative isolate flex items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5"
       >
         <MascotAvatar className="size-10 sm:size-12" />
         <input
