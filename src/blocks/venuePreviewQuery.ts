@@ -25,13 +25,3 @@ export function completedVenueQuery(sessionId: string) {
     staleTime: Infinity,
   })
 }
-
-export function venueDiagramQuery(source?: string | null) {
-  return {
-    queryKey: ['copilot-zone-svg', source],
-    queryFn: () => loadZoneOverviewSvg(source ?? ''),
-    enabled: !!source,
-    staleTime: Infinity,
-    gcTime: 60_000,
-  }
-}

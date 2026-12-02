@@ -4,16 +4,15 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { getAdminVenue } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
-import { parseSeatId } from '@/seatmap/svg'
+import { parseSeatId, sanitizeSvg, zoneCodeOfPart } from '@/seatmap/svg'
 import type { LayoutType } from '@/api/generated/model'
 import { useVenuePanel, type VenuePanelTarget } from '@/blocks/venuePanelContext'
 import { layoutTypeLabel, previewIssues, type VenueIssue } from '@/blocks/venuePayloads'
-import { venueDiagramQuery, venuePreviewQuery } from '@/blocks/venuePreviewQuery'
+import { venuePreviewQuery } from '@/blocks/venuePreviewQuery'
 import { VenueLocationPicker } from '@/design/admin/VenueLocationPicker'
 import { StatusPill } from '@/design/StatusPill'
 import { Button } from '@/design/ui/button'
-import { VenueDiagram } from '@/features/copilot/VenueDiagram'
-import { layoutTreeQuery, overviewQuery, venueMapQuery } from '@/features/copilot/venueMapSource'
+import { layoutTreeQuery, mergeVenueSvg, overviewQuery, venueMapQuery } from '@/features/copilot/venueMapSource'
 
 const layoutTypes = ['FOOTBALL', 'CONCERT'] as const
 
@@ -261,36 +260,46 @@ function PreviewView({ target }: { target: Extract<VenuePanelTarget, { mode: 'pr
   const checked = useQuery({ ...venuePreviewQuery(preview.sessionId ?? '', preview.revision ?? 0), enabled })
   const { detail_svg: detail, overview_svg: overview } = checked.data ?? {}
   const [selected, setSelected] = useState<string>()
-  const [view, setView] = useState<{ source: 'detail' | 'overview'; issue?: VenueIssue }>()
   const issues = useMemo(() => previewIssues(preview), [preview])
   const issueIndex = issue
     ? issues.findIndex((entry) => entry.layerId === issue.layerId && entry.message === issue.message)
     : -1
   const position = Math.max(issueIndex, 0)
-  const layer = issue?.layerId
-  const containsLayer = useQuery(venueDiagramQuery(layer ? detail : undefined))
-  const focusedView =
-    layer && containsLayer.data && !containsLayer.data.getElementById(layer) && overview ? 'overview' : undefined
-  const activeView =
-    (view?.issue === issue ? view?.source : undefined) ?? focusedView ?? (detail ? 'detail' : 'overview')
-  const source = activeView === 'detail' ? detail : overview
-  const responseZones = checked.data?.zones
-  const zones = useMemo(
+  // Ghép nền + SVG chỗ ngồi như màn xem sân; SVG chỗ ngồi lỗi không đọc được thì chỉ vẽ nền.
+  const mapSvg = useMemo(() => {
+    const seats = detail ? sanitizeSvg(detail) : null
+    if (overview && seats) return mergeVenueSvg(overview, seats, `copilot-preview-${preview.sessionId ?? ''}`)
+    return seats ?? (overview ? (sanitizeSvg(overview) ?? undefined) : undefined)
+  }, [overview, detail, preview.sessionId])
+  // Khu có lỗi: đỏ khi chặn nhập, cam khi chỉ cảnh báo. Lỗi chặn thắng cảnh báo trên cùng khu.
+  const issueZones = useMemo(() => {
+    const byZone = new Map<string, VenueIssue[]>()
+    for (const entry of issues) {
+      const code = entry.layerId && zoneCodeOfPart(entry.layerId)
+      if (code) byZone.set(code, [...(byZone.get(code) ?? []), entry])
+    }
+    return byZone
+  }, [issues])
+  const zoneColors = useMemo(
     () =>
-      preview.zones.length
-        ? preview.zones
-        : (responseZones ?? []).map((zone) => ({
-            code: zone.code,
-            label: zone.label,
-            kind: zone.kind,
-            capacity: zone.capacity,
-            svgId: zone.svg_id,
-          })),
-    [preview.zones, responseZones],
+      Object.fromEntries(
+        Array.from(issueZones, ([code, list]) => {
+          const tone = list.some((entry) => !entry.warning) ? 'var(--color-danger)' : 'var(--color-warning)'
+          return [code, { fill: `color-mix(in srgb, ${tone} 45%, transparent)` }]
+        }),
+      ),
+    [issueZones],
   )
+  const issueCode = issue?.layerId ? (zoneCodeOfPart(issue.layerId) ?? undefined) : undefined
+  const responseZones = checked.data?.zones
+  const zoneNames = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const zone of preview.zones) if (zone.code) names.set(zone.code, zone.label ?? zone.code)
+    for (const zone of responseZones ?? []) if (!names.has(zone.code)) names.set(zone.code, zone.label ?? zone.code)
+    return names
+  }, [preview.zones, responseZones])
 
   function viewIssue(next: VenueIssue) {
-    setView(undefined)
     setSelected(undefined)
     panel?.open({ mode: 'preview', preview, issue: next })
   }
@@ -335,44 +344,41 @@ function PreviewView({ target }: { target: Extract<VenuePanelTarget, { mode: 'pr
           </p>
         </div>
       )}
-      {detail && overview && (
-        <fieldset className="flex min-w-0 flex-wrap gap-2" aria-label="Lớp sơ đồ">
-          <Button
-            type="button"
-            size="sm"
-            variant={activeView === 'detail' ? 'default' : 'outline'}
-            aria-pressed={activeView === 'detail'}
-            onClick={() => setView({ source: 'detail', issue })}
-          >
-            Chỗ ngồi
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={activeView === 'overview' ? 'default' : 'outline'}
-            aria-pressed={activeView === 'overview'}
-            onClick={() => setView({ source: 'overview', issue })}
-          >
-            Tổng quan
-          </Button>
-        </fieldset>
-      )}
       <PanelState pending={enabled && checked.isPending} error={checked.isError} retry={() => void checked.refetch()} />
-      {(!enabled || checked.isSuccess) && (
-        <VenueDiagram
-          source={source ?? undefined}
-          zones={zones}
-          issues={issues}
-          selected={layer ?? selected}
-          onSelect={(id) => {
-            const next = issues.find((entry) => entry.layerId === id)
-            if (next) viewIssue(next)
-            else {
-              panel?.open({ mode: 'preview', preview })
-              setSelected(id)
-            }
-          }}
-        />
+      {checked.isSuccess && !mapSvg && (
+        <p className="rounded-md bg-canvas p-4 type-caption">Chưa có SVG để hiển thị.</p>
+      )}
+      {mapSvg && (
+        <div className="h-[min(60vh,520px)] overflow-hidden rounded-lg border border-line">
+          <VenueMapView
+            svg={mapSvg}
+            minimap
+            focus={selected ?? issueCode}
+            zoneColors={zoneColors}
+            tooltip={(code) => {
+              const found = issueZones.get(code)
+              return (
+                <div className="max-w-[260px] rounded-md border border-line bg-surface p-2 shadow-float">
+                  <p className="type-body-m-strong wrap-anywhere">{zoneNames.get(code) ?? code}</p>
+                  {found?.map((entry) => (
+                    <p key={entry.message} className={entry.warning ? 'type-caption' : 'type-caption text-danger'}>
+                      {entry.message}
+                    </p>
+                  ))}
+                </div>
+              )
+            }}
+            onZoneClick={(code) => {
+              const next = issueZones.get(code)?.[0]
+              if (next) viewIssue(next)
+              else {
+                panel?.open({ mode: 'preview', preview })
+                setSelected(code)
+              }
+            }}
+            onOverview={() => setSelected(undefined)}
+          />
+        </div>
       )}
     </>
   )

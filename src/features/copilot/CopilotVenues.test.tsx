@@ -252,8 +252,13 @@ it('hiện lỗi theo đúng tệp, bấm lỗi chọn khu trong panel, thay t�
   await user.click(screen.getByRole('button', { name: 'Đóng panel sân' }))
   await user.click(preview.getByRole('button', { name: /Xem trên sơ đồ/ }))
   const panel = within(screen.getByRole('complementary', { name: 'Xem trước sơ đồ' }))
-  expect(await panel.findByRole('button', { name: 'Khu A1', pressed: true })).toBeInTheDocument()
-  expect(panel.getByRole('tooltip')).toHaveTextContent('Trùng mã khu A1')
+  // Sơ đồ ghép nền + chỗ ngồi: khu lỗi được chọn và tô màu lỗi, thông báo hiện ở khung cảnh báo của panel.
+  await waitFor(() => {
+    const zone = panel.getByRole('application').querySelector('[data-map-zone="A1-T1"][data-map-active]')
+    expect(zone).not.toBeNull()
+    expect(zone).toHaveAttribute('data-map-colored')
+  })
+  expect(panel.getByText('Trùng mã khu A1')).toBeInTheDocument()
 
   const file = new File([svg], 'seats-fixed.svg', { type: 'image/svg+xml' })
   await user.upload(form.getByLabelText('SVG chỗ ngồi'), file)
