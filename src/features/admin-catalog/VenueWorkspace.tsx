@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Building2, ChevronRight, Layers3, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,6 +16,7 @@ import { AdminAction } from '@/design/admin/AdminAction'
 import { AdminPage, ErrorNotice, Field, Panel, QueryState } from '@/design/admin/AdminUi'
 import { Button } from '@/design/ui/button'
 import { dateText, download } from '@/design/admin/data'
+import { layoutMapSourceQuery, venueOverviewQuery } from './catalog'
 import { VenueLayoutWorkspace } from './VenueLayoutWorkspace'
 import { VenueActions } from './VenueActions'
 import { VenueLocationPicker } from '@/design/admin/VenueLocationPicker'
@@ -48,7 +49,6 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
   const type: LayoutType = params.get('type') === 'CONCERT' ? 'CONCERT' : 'FOOTBALL'
   const layouts = useQuery({
     queryKey: ['admin-layout-tree', venueId, type],
-    enabled: tab === 'layout',
     staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const result: SeatLayout[] = []
@@ -65,7 +65,7 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
     },
   })
   const view = params.get('view') === 'overview' ? 'overview' : 'layout'
-  const overviews = useVenueOverviews(venueId, tab === 'layout')
+  const overviews = useVenueOverviews(venueId, true)
   const selectedOverview = params.has('overview')
     ? overviews.data?.find((item) => item.id === params.get('overview'))
     : overviews.data?.[0]
@@ -75,8 +75,20 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
   if (linkedOverview?.id) newLayoutParams.set('overview', linkedOverview.id)
   const newLayoutLink = `?${newLayoutParams}`
   const detail = useGetSeatLayout(selected?.id ?? '', {
-    query: { enabled: tab === 'layout' && !!selected?.id, staleTime: 5 * 60_000 },
+    query: { enabled: !!selected?.id, staleTime: 5 * 60_000 },
   })
+  // Nạp sẵn SVG sơ đồ lúc trình duyệt rảnh để bấm sang tab Sơ đồ sân không phải chờ tải/xử lý.
+  const client = useQueryClient()
+  const selectedId = selected?.id,
+    selectedOverviewId = selected?.overview_id
+  useEffect(() => {
+    if (!selectedId) return
+    const id = window.setTimeout(() => {
+      void client.prefetchQuery(layoutMapSourceQuery(selectedId))
+      if (selectedOverviewId) void client.prefetchQuery(venueOverviewQuery(selectedOverviewId))
+    }, 300)
+    return () => window.clearTimeout(id)
+  }, [client, selectedId, selectedOverviewId])
   const venue = venues.data
   const csv = useMutation({
     mutationFn: async (kind: 'zones' | 'seats') => {

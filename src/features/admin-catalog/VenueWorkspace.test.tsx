@@ -41,8 +41,8 @@ function setup(search = '?tab=layout') {
   client.setQueryData(['admin-layout-tree', 'v1', 'CONCERT'], [])
   client.setQueryData(getGetSeatLayoutQueryKey('l1'), layout)
   client.setQueryData(getGetSeatLayoutQueryKey('l0'), previous)
-  client.setQueryData(['admin-layout-svg', 'l0'], seats)
-  client.setQueryData(['admin-layout-svg', 'l1'], seats)
+  client.setQueryData(['admin-layout-map', 'l0'], { svg: seats, runs: [], raw: seats })
+  client.setQueryData(['admin-layout-map', 'l1'], { svg: seats, runs: [], raw: seats })
   client.setQueryData(['venue-overviews', 'v1'], [{ id: 'o1', name: 'Nền chính', status: 'PUBLISHED', version: 1 }])
   const router = createMemoryRouter([{ path: '/admin/venues/v1', element: <VenueWorkspace venueId="v1" /> }], {
     initialEntries: [`/admin/venues/v1${search}`],
