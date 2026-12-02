@@ -7,6 +7,9 @@ import { getAdminLayoutTree } from '@/api/generated/endpoints/admin-workspace/ad
 import { getVenueOverview } from '@/api/generated/endpoints/venue-imports/venue-imports'
 import { useLayoutSvg } from '@/features/admin-catalog/catalog'
 import { mergeLayers } from '@/features/admin-catalog/LayoutPreview'
+import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
+import { filterVenueMapLayers } from '@/features/admin-catalog/venueMapLayers'
+import { parseSeatId } from '@/seatmap/svg'
 import type { AdminLayoutTreeVersion, LayoutType } from '@/api/generated/model'
 import { useVenuePanel, type VenuePanelTarget } from '@/blocks/venuePanelContext'
 import { layoutTypeLabel, previewIssues, type VenueIssue } from '@/blocks/venuePayloads'
@@ -145,29 +148,48 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
     queryFn: ({ signal }) => getVenueOverview(overviewId ?? '', { signal }),
     enabled: !!overviewId,
   })
-  // Sơ đồ khu nằm ở SVG chi tiết của từng phiên bản; ghép lên nền tổng quan như trang Quản trị.
+  // Vẽ như trang Quản trị: nền tổng quan + SVG chi tiết của phiên bản (khu, ghế, cổng).
   const detail = useLayoutSvg(version?.id ?? '')
   const overviewSvg = overview.data?.svg_content
-  const diagram = useMemo(() => {
-    if (!detail.data) return overviewSvg
-    if (!overviewSvg) return detail.data
-    const merged = mergeLayers(overviewSvg, [detail.data], `copilot-${version?.id ?? ''}`)
-    return merged.svg && !merged.skipped ? merged.svg : detail.data
+  const mapSvg = useMemo(() => {
+    const layers = { background: true, seats: true, gates: true }
+    const filtered = detail.data ? filterVenueMapLayers(detail.data, layers) : undefined
+    if (!filtered) return overviewSvg
+    if (!overviewSvg) return filtered
+    const merged = mergeLayers(
+      filterVenueMapLayers(overviewSvg, layers, true),
+      [filtered],
+      `copilot-${version?.id ?? ''}`,
+    )
+    return merged.svg && !merged.skipped ? merged.svg : filtered
   }, [overviewSvg, detail.data, version?.id])
-  const areas = overview.data?.areas
+  // Khu ngồi không lưu capacity; đếm ghế SEAT__ trong SVG chi tiết. Cổng đếm từ GATE__ trên bản đã ghép.
+  const { seatCounts, gateCount } = useMemo(() => {
+    const seatCounts = new Map<string, number>()
+    let gateCount: number | undefined
+    if (detail.data) {
+      const doc = new DOMParser().parseFromString(detail.data, 'image/svg+xml')
+      for (const element of doc.querySelectorAll('[id^="SEAT__"]')) {
+        const seat = parseSeatId(element.id)
+        if (seat) seatCounts.set(seat.zone, (seatCounts.get(seat.zone) ?? 0) + 1)
+      }
+    }
+    if (mapSvg) {
+      const doc = new DOMParser().parseFromString(mapSvg, 'image/svg+xml')
+      gateCount = new Set(Array.from(doc.querySelectorAll('[id^="GATE__"]'), (element) => element.id)).size
+    }
+    return { seatCounts, gateCount }
+  }, [detail.data, mapSvg])
   const zones = useMemo(
     () =>
       version?.zones.map((zone) => ({
+        id: zone.id,
         code: zone.code,
         label: zone.name,
         kind: zone.kind,
-        capacity: zone.capacity,
-        svgId: (
-          areas?.find((area) => area.id === zone.overview_area_id && !!area.id) ??
-          areas?.find((area) => area.code === zone.code)
-        )?.svg_id,
+        capacity: zone.kind === 'SEATED' ? (seatCounts.get(zone.code) ?? zone.capacity) : zone.capacity,
       })) ?? [],
-    [version, areas],
+    [version, seatCounts],
   )
   const pending = tree.isPending || (!!overviewId && overview.isPending) || (!!version?.id && detail.isPending)
   return (
@@ -236,20 +258,31 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
             <Metric value={zones.filter((zone) => zone.kind === 'SEATED').length}>Khu ngồi</Metric>
             <Metric value={zones.filter((zone) => zone.kind === 'STANDING').length}>Khu đứng</Metric>
             <Metric value={zones.reduce((sum, zone) => sum + zone.capacity, 0)}>Tổng chỗ</Metric>
-            <Metric value={overview.data?.gates?.length}>Cổng</Metric>
+            <Metric value={overview.data?.gates?.length || gateCount}>Cổng</Metric>
           </dl>
-          {!pending && !overview.isError && (
-            <VenueDiagram source={diagram} zones={zones} selected={selected} onSelect={setSelected} />
+          {!pending && !overview.isError && mapSvg && (
+            <div className="h-[min(60vh,520px)] overflow-hidden rounded-lg border border-line">
+              <VenueMapView
+                svg={mapSvg}
+                minimap
+                focus={selected}
+                onZoneClick={setSelected}
+                onSeatClick={(id) => {
+                  const seat = parseSeatId(id)
+                  if (seat) setSelected(seat.zone)
+                }}
+                onOverview={() => setSelected(undefined)}
+              />
+            </div>
           )}
           <ul aria-label="Danh sách khu" className="divide-y divide-line">
-            {zones.map((zone, index) => (
-              <li key={version.zones[index].id}>
+            {zones.map((zone) => (
+              <li key={zone.id}>
                 <button
                   type="button"
-                  disabled={!zone.svgId}
-                  aria-pressed={!!zone.svgId && zone.svgId === selected}
-                  className="flex w-full justify-between gap-2 px-2 py-2 text-left type-body-m hover:bg-canvas disabled:hover:bg-transparent aria-pressed:bg-agent-soft"
-                  onClick={() => setSelected(zone.svgId)}
+                  aria-pressed={zone.code === selected}
+                  className="flex w-full justify-between gap-2 px-2 py-2 text-left type-body-m hover:bg-canvas aria-pressed:bg-agent-soft"
+                  onClick={() => setSelected(zone.code === selected ? undefined : zone.code)}
                 >
                   <span>{zone.label}</span>
                   <span className="shrink-0 type-caption text-ink-secondary">
