@@ -316,6 +316,7 @@ function ImportWizard({ venueId }: { venueId?: string }) {
     void client.invalidateQueries({ queryKey: ['admin-layout-directory'], refetchType: 'none' })
     void client.invalidateQueries({ queryKey: ['admin-venue', saved.venue_id], refetchType: 'none' })
     void client.invalidateQueries({ queryKey: ['admin-layout-tree', saved.venue_id], refetchType: 'none' })
+    void client.invalidateQueries({ queryKey: ['venue-overviews', saved.venue_id], refetchType: 'none' })
     void navigate(`/admin/venues/${saved.venue_id}/setup?${search}`, { replace: true, flushSync: true })
   }
   return (

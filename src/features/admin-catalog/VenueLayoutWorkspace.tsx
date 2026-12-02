@@ -21,6 +21,7 @@ import {
 } from './venueLayoutModel'
 import { VenueMapView, type VenueGate } from './VenueMapView'
 import { mergeLayers } from './LayoutPreview'
+import { splitSeatRuns } from './venueMapSeats'
 
 export function VenueLayoutWorkspace({
   layout,
@@ -57,12 +58,17 @@ export function VenueLayoutWorkspace({
     queryKey: ['venue-overview', overviewId],
     queryFn: () => getVenueOverview(overviewId!),
     enabled: !!overviewId,
+    // Nền theo id phiên bản không đổi.
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
   })
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  const filteredDetail = useMemo(
-    () => (svg.data ? filterVenueMapLayers(svg.data, layers) : undefined),
-    [svg.data, layers],
+  // Tách ghế trước khi lọc/gộp lớp: các bước đó parse cả SVG, ghế chiếm gần hết dung lượng.
+  const split = useMemo(
+    () => (svg.data ? splitSeatRuns(svg.data, layers.seats ? 'lazy' : 'drop') : undefined),
+    [svg.data, layers.seats],
   )
+  const filteredDetail = useMemo(() => (split ? filterVenueMapLayers(split.svg, layers) : undefined), [split, layers])
   const overviewSvg = overview.data?.svg_content
   const merged = useMemo(() => {
     if (!overviewSvg || !filteredDetail) return
@@ -72,10 +78,9 @@ export function VenueLayoutWorkspace({
   const svgSeats = useMemo(() => {
     const ids = new Map<string, string>()
     if (!svg.data) return ids
-    const document = new DOMParser().parseFromString(svg.data, 'image/svg+xml')
-    for (const element of document.querySelectorAll('[id^="SEAT__"]')) {
-      const parsed = parseSeatId(element.id)
-      if (parsed) ids.set(`${parsed.zone}:${parsed.row}:${parsed.number}`, element.id)
+    for (const [, id] of svg.data.matchAll(/\sid="(SEAT__[^"]+)"/g)) {
+      const parsed = parseSeatId(id)
+      if (parsed) ids.set(`${parsed.zone}:${parsed.row}:${parsed.number}`, id)
     }
     return ids
   }, [svg.data])
@@ -281,6 +286,7 @@ export function VenueLayoutWorkspace({
             {mapSvg && (!overviewId || !overview.isPending) && (
               <VenueMapView
                 svg={mapSvg}
+                seatRuns={split?.runs}
                 minimap
                 focus={focus}
                 selectedSeat={seatId}

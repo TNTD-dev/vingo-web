@@ -52,6 +52,9 @@ export function useLayoutSvg(layoutId: string) {
   return useQuery({
     queryKey: ['admin-layout-svg', layoutId],
     enabled: !!layoutId,
+    // SVG theo id bản layout không đổi: không tải và làm sạch lại mỗi lần quay về tab Sơ đồ sân.
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
     queryFn: async ({ signal }) => {
       // Mutator hiện trả văn bản cho SVG; tương thích cả khi mutator chuyển sang Blob đúng theo contract.
       const raw: unknown = await getSeatLayoutSvg(layoutId, { signal })
