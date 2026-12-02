@@ -13,7 +13,7 @@ vi.mock('@/api/generated/endpoints/venue-imports/venue-imports', async (load) =>
   getVenueOverview: api.overview,
 }))
 vi.mock('@/design/admin/AdminSearch', () => ({ AdminSearch: () => null }))
-vi.mock('./VenueLocationPicker', () => ({ VenueLocationPicker: () => null }))
+vi.mock('@/design/admin/VenueLocationPicker', () => ({ VenueLocationPicker: () => null }))
 vi.mock('./VenueMapView', () => ({
   VenueMapView: ({ svg, minimap }: { svg: string; minimap?: boolean }) => (
     <div data-testid="map" data-minimap={minimap} dangerouslySetInnerHTML={{ __html: svg }} />

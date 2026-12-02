@@ -14,23 +14,35 @@ import type { ChatItem, ChatState } from './chatReducer'
 import { dedupePills, eventPill, friendlyStep, nextStepSuggestions, pendingConfirmId, stepLines } from './chatView'
 import { RichText } from './RichText'
 import { SeatSelectionBridge } from '@/features/chat/SeatSelectionBridge'
+import { seatLayoutResultContext } from '@/features/chat/seatLayoutResult'
 import { useTypewriter } from './useTypewriter'
 
 type Props = {
   state: ChatState
   readOnly: boolean
   onBlockEvent: (blockId: string | undefined, type: string, payload: Record<string, unknown>, label?: string) => void
+  onVenueDraft?: BlockProps['onVenueDraft']
   onDecide: NonNullable<BlockProps['onDecide']>
   onQuickReply: (text: string) => void
   /** Buyer: dòng bước tool viết tiếng Việt thay vì mã tool (Admin Copilot giữ mã). */
   friendlySteps?: boolean
+  narrow?: boolean
 }
 
 /** Props nội bộ của từng dòng: thêm cách cuộn xuống khi chữ đang gõ dài ra. */
 type RowProps = Props & { item: ChatItem; isLast: boolean; onGrow?: () => void }
 
 /** Dòng hội thoại: tin người dùng, bước tool, tin Vingo + block, pill mốc đơn. */
-export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickReply, friendlySteps }: Props) {
+export function MessageList({
+  state,
+  readOnly,
+  onBlockEvent,
+  onDecide,
+  onQuickReply,
+  friendlySteps,
+  onVenueDraft,
+  narrow,
+}: Props) {
   const endRef = useRef<HTMLDivElement>(null)
   const reduced = usePrefersReducedMotion()
   const lastAssistantId = [...state.items].reverse().find((i) => i.kind === 'assistant')?.id
@@ -54,7 +66,12 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
   const grow = useCallback(() => endRef.current?.scrollIntoView?.({ block: 'end' }), [])
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[750px] flex-col justify-end gap-4 px-4 pt-6 pb-4">
+    <div
+      className={cn(
+        'mx-auto flex min-h-full w-full flex-col justify-end gap-4 px-4 pt-6 pb-4',
+        narrow ? 'max-w-[672px]' : 'max-w-[750px]',
+      )}
+    >
       {friendlySteps && <SeatSelectionBridge state={state} />}
       {dedupePills(state.items).map((item) => (
         <Fragment key={item.id}>
@@ -66,6 +83,7 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
             readOnly={readOnly}
             onBlockEvent={onBlockEvent}
             onDecide={onDecide}
+            onVenueDraft={onVenueDraft}
             onQuickReply={onQuickReply}
             friendlySteps={friendlySteps}
             onGrow={grow}
@@ -83,7 +101,18 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
   )
 }
 
-function Row({ item, state, isLast, readOnly, onBlockEvent, onDecide, onQuickReply, friendlySteps, onGrow }: RowProps) {
+function Row({
+  item,
+  state,
+  isLast,
+  readOnly,
+  onBlockEvent,
+  onDecide,
+  onQuickReply,
+  friendlySteps,
+  onGrow,
+  onVenueDraft,
+}: RowProps) {
   // Admin Copilot: block đang có chỉnh sửa chưa gửi thì ConfirmAction cùng tin bị khoá.
   const [dirty, setDirty] = useState(false)
   if (item.kind === 'context') {
@@ -148,12 +177,15 @@ function Row({ item, state, isLast, readOnly, onBlockEvent, onDecide, onQuickRep
     friendlySteps && isLast && item.live ? item.blocks.findLast((entry) => entry.type === 'SeatMap') : undefined
   const blockProps = (b: ChatBlock) => ({
     block: b,
+    seatLayoutResultContext: b.type === 'ActionResult' ? seatLayoutResultContext(b, state.items) : undefined,
     autoOpenSeatMap: b === autoSeatMap,
     adminSeatMap: !friendlySteps,
     readOnly,
     orderPaid,
     actionState: state.actions,
     onDecide,
+    onVenueDraft,
+    awaiting: state.awaiting,
     onDirtyChange: setDirty,
     stale: dirty,
     onBlockEvent: (type: string, payload: Record<string, unknown>, label?: string) =>

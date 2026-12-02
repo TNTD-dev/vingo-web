@@ -55,6 +55,8 @@ type Props = {
   bareWelcome?: boolean
   /** Panel phụ bên phải (buyer: "Đơn đang làm"). Copilot có thể bỏ trống. */
   side?: (api: SideApi) => SideSlot
+  companion?: (state: ChatState) => ReactNode
+  companionOpen?: boolean
   /** Không hiện header ở màn chào nhưng vẫn giữ khung trắng (Figma C1). */
   hideWelcomeHeader?: boolean
   /** Thay panel lịch sử mặc định (Copilot: lọc theo thao tác ghi, nối sang audit). */
@@ -101,6 +103,8 @@ function ChatPageContent({
   inputNote,
   mascotDock = true,
   side,
+  companion,
+  companionOpen,
   initialQuestion,
   context,
 }: Props) {
@@ -109,7 +113,7 @@ function ChatPageContent({
   const mapOpen = !!mapPanel?.activeKey
   // Chạy thật: cả Buyer lẫn Admin dùng giao thức luồng V2.3. `dev:mock` vẫn dùng giao thức cũ vì mock chưa dựng lại.
   const streamProtocol = import.meta.env.VITE_USE_MOCK !== 'true'
-  const adminStream = agent === 'admin' && streamProtocol
+  const adminAttachments = agent === 'admin'
   const activeHistoryKey = streamProtocol ? `${historyKey}-v23` : historyKey
   const chat = useChat(activeHistoryKey, {
     describe: describeHistory,
@@ -123,6 +127,7 @@ function ChatPageContent({
     state,
     send,
     sendHidden,
+    sendVenueDraft,
     sendBlockEvent,
     showContext,
     decide,
@@ -232,6 +237,7 @@ function ChatPageContent({
     newChat,
     send,
     sendHidden,
+    sendVenueDraft,
     showContext,
     params,
     setParams,
@@ -283,7 +289,7 @@ function ChatPageContent({
 
   // Dòng đính kèm SVG của Admin: ở màn chào nằm ngay trên ô nhập của màn chào (qua WelcomeApi.attach), sau khi bắt đầu thì nằm trên ô chat.
   const attachControl =
-    adminStream && canSend ? (
+    adminAttachments && canSend ? (
       <div className="mb-2 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
         <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink">
           <Paperclip className="size-3.5" aria-hidden />
@@ -336,11 +342,13 @@ function ChatPageContent({
       </div>
     ) : null
 
-  return (
+  const chatFrame = (
     <div
       className={cn(
         'relative mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl sm:mx-8 sm:mb-6',
         !bare && 'bg-surface',
+        companion && 'min-w-0',
+        companionOpen && 'hidden lg:flex',
         mapOpen && 'lg:m-0',
         mapOpen && mapPanel.expanded && 'lg:hidden',
       )}
@@ -402,13 +410,15 @@ function ChatPageContent({
             onBlockEvent={(blockId, type, payload, label) => sendBlockEvent(blockId, type, payload, label)}
             onDecide={(id, d, details) => void decide(id, d, details)}
             onQuickReply={send}
+            onVenueDraft={agent === 'admin' ? sendVenueDraft : undefined}
+            narrow={companionOpen}
             friendlySteps={agent === 'buyer'}
           />
         ) : (
           <div className="flex min-h-full flex-col items-center justify-center px-4 py-8">
             {welcome?.({
               // Admin: tin đầu tiên từ màn chào mang theo SVG đã chọn ở dòng "Đính kèm SVG".
-              send: adminStream
+              send: adminAttachments
                 ? (text: string) => {
                     send(text, files)
                     setFiles([])
@@ -471,7 +481,7 @@ function ChatPageContent({
       )}
       {showInput && (
         <div className="relative flex flex-col items-center px-4 pt-2 pb-4">
-          <div className="relative w-full max-w-[760px]">
+          <div className={cn('relative w-full', companionOpen ? 'max-w-[640px]' : 'max-w-[760px]')}>
             {started && attachControl}
             <ChatInput
               onSend={(message) => {
@@ -489,5 +499,12 @@ function ChatPageContent({
         </div>
       )}
     </div>
+  )
+
+  return (
+    <>
+      {chatFrame}
+      {companion?.(state)}
+    </>
   )
 }

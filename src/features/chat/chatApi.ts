@@ -1,3 +1,5 @@
+import type { VenueDraft } from '@/blocks/venuePayloads'
+
 import { http } from '@/api/http'
 
 /**
@@ -19,6 +21,8 @@ export const ChatBlockType = {
   TicketList: 'TicketList',
   AdminTable: 'AdminTable',
   ActionResult: 'ActionResult',
+  VenueForm: 'VenueForm',
+  VenueImportPreview: 'VenueImportPreview',
 } as const
 export type ChatBlockType = (typeof ChatBlockType)[keyof typeof ChatBlockType]
 
@@ -48,6 +52,9 @@ export type Conversation = { id?: string; agent?: 'BUYER_AGENT' | 'ADMIN_COPILOT
 
 export type SendMessageBody = {
   text?: string
+  command_id?: string
+  upload_ids?: string[]
+  venue_draft?: VenueDraft
   block_event?: { block_id?: string; type?: string; payload?: Record<string, unknown> }
 }
 

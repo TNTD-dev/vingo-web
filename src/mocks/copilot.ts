@@ -1,6 +1,8 @@
 import { http, HttpResponse } from 'msw'
 
 import { API_BASE } from '@/api/config'
+import type { VenueDraft } from '@/blocks/venuePayloads'
+import { mockCompleteVenue, mockImportPreview, mockVenueForm, mockVenueRows } from '@/mocks/copilotVenues'
 import type { ChatBlock, ChatMessage } from '@/features/chat/chatApi'
 
 import { emit } from './sse'
@@ -254,6 +256,7 @@ function lockConfirm(seats: string[]): ChatBlock {
 }
 
 // ------------------------------------------------------------------ điều phối
+const importActions = new Map<string, string>()
 const actions = new Map<string, string>() // action_id → kind
 const noteActions = (b: ChatBlock) => {
   const p = b.payload as { action_id?: string; kind?: string } | undefined
@@ -266,6 +269,7 @@ const has = (t: string, ...words: string[]) => words.some((w) => t.toLowerCase()
 async function onUserTurn(
   text: string | undefined,
   ev: { type?: string; payload?: Record<string, unknown> } | undefined,
+  uploadIds: string[] = [],
 ) {
   if (ev?.type === 'review.change') {
     const ids = ((ev.payload?.decisions as { order_id: string }[] | undefined) ?? []).map((d) => d.order_id)
@@ -289,7 +293,23 @@ async function onUserTurn(
     return
   }
   const t = text ?? ''
-  if (has(t, 'doanh thu', 'báo cáo')) {
+  if (has(t, 'danh sách sân', 'xem sân', 'liệt kê sân')) {
+    await reply(
+      'Bạn muốn xem sơ đồ của sân nào?',
+      [
+        block('AdminTable', {
+          kind: 'VENUES',
+          columns: ['venue_id', 'name', 'city_name', 'layout_count', 'published_layout_count', 'draft_layout_count'],
+          rows: mockVenueRows(),
+        }),
+      ],
+      ['Tạo sân mẫu'],
+    )
+  } else if (has(t, 'tạo sân', 'sân mới', 'nhập sơ đồ')) {
+    await reply('Bạn chọn địa điểm rồi tải hai tệp SVG để mình kiểm tra.', [
+      block('VenueForm', mockVenueForm(uploadIds, has(t, 'mẫu'))),
+    ])
+  } else if (has(t, 'doanh thu', 'báo cáo')) {
     await reply(
       'Tuần này đạt 1,94 tỷ ₫ (+12%). Khu A và B tăng đều; khu C giảm 3 tuần liền và đang lấp 48% — đó là khu bán chậm nhất.',
       reportBlocks(),
@@ -317,6 +337,44 @@ async function onUserTurn(
       ['Xử lý 4 đơn NEEDS_REVIEW', 'Doanh thu tuần này theo khu'],
     )
   }
+}
+
+async function replyVenueDraft(draft: VenueDraft, uploadIds: string[]) {
+  const preview = mockImportPreview(draft, uploadIds)
+  const blocks = [block('VenueImportPreview', preview)]
+  if (preview.valid) {
+    const actionId = crypto.randomUUID()
+    importActions.set(actionId, preview.session_id)
+    blocks.push(
+      noteActions(
+        block('ConfirmAction', {
+          action_id: actionId,
+          version: 1,
+          kind: 'SEAT_LAYOUT',
+          operation: 'SEAT_LAYOUT',
+          title: 'Lưu sơ đồ nháp',
+          rows: [
+            { label: 'Sơ đồ', value: draft.layout_name },
+            { label: 'Trạng thái', value: 'Bản nháp' },
+          ],
+          display: {
+            session_id: preview.session_id,
+            revision: preview.revision,
+            venue_name: draft.name,
+            sellable_zones: 1,
+            sellable_seats: 1,
+            total_zones: 2,
+          },
+        }),
+      ),
+    )
+  }
+  await reply(
+    preview.valid
+      ? 'Sơ đồ đã được kiểm tra. Bạn xác nhận để lưu bản nháp.'
+      : 'Tệp chỗ ngồi cần sửa. Bạn có thể thay tệp rồi xem trước lại.',
+    blocks,
+  )
 }
 
 async function afterConfirm(kind: string | undefined) {
@@ -366,15 +424,28 @@ export const copilotHandlers = [
     const body = (await request.json()) as {
       text?: string
       block_event?: { type?: string; payload?: Record<string, unknown> }
+      venue_draft?: VenueDraft
+      upload_ids?: string[]
     }
     if (body.text) remember('user', body.text)
-    void onUserTurn(body.text, body.block_event)
+    if (body.venue_draft) void replyVenueDraft(body.venue_draft, body.upload_ids ?? [])
+    else void onUserTurn(body.text, body.block_event, body.upload_ids)
     return HttpResponse.json({ message_id: crypto.randomUUID() }, { status: 202 })
   }),
   http.post(`*${API_BASE}/chat/actions/:id/confirm`, ({ params }) => {
     const id = String(params.id)
     if (!actions.has(id)) return undefined
-    void afterConfirm(actions.get(id))
+    const sessionId = importActions.get(id)
+    if (sessionId && mockCompleteVenue(sessionId)) {
+      void reply('', [
+        block('ActionResult', {
+          action_id: id,
+          operation: 'SEAT_LAYOUT',
+          status: 'SUCCEEDED',
+          message: 'Đã lưu sơ đồ nháp.',
+        }),
+      ])
+    } else void afterConfirm(actions.get(id))
     return new HttpResponse(null, { status: 200 })
   }),
   http.post(`*${API_BASE}/chat/actions/:id/reject`, ({ params }) => {

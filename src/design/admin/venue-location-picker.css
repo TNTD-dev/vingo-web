@@ -1,0 +1,46 @@
+.venue-location-picker {
+  display: grid;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.venue-geographic-map {
+  height: 400px;
+  width: 100%;
+  border-radius: 0.75rem;
+  z-index: 0;
+}
+.venue-geographic-marker span {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid var(--vg-bg-surface);
+  border-radius: 50% 50% 50% 0;
+  background: var(--vg-bg-inverse);
+  color: var(--vg-text-inverse);
+  font-weight: bold;
+}
+.venue-location-results {
+  max-height: 220px;
+  overflow: auto;
+  border: 1px solid var(--vg-border-subtle);
+  border-radius: 0.75rem;
+}
+.venue-location-results button {
+  width: 100%;
+  padding: 0.75rem;
+  text-align: left;
+}
+.venue-location-results button:hover {
+  background: var(--vg-bg-canvas);
+}
+.venue-selected-address {
+  padding: 0.75rem;
+  background: var(--vg-bg-canvas);
+  border-radius: 0.5rem;
+}
+@media (max-width: 600px) {
+  .venue-geographic-map {
+    height: 340px;
+  }
+}

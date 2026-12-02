@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn'
 import { toE164Phone } from '@/lib/phone'
 import { isEmail, isVnPhone } from '@/lib/validate'
 
+import { SeatLayoutConfirmation } from '@/blocks/SeatLayoutConfirmation'
 import { parseConfirmAction } from '@/blocks/payloads'
 import type { BlockProps } from '@/blocks/types'
 
@@ -143,6 +144,7 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
           )}
         </div>
       )}
+      {p.kind === 'SEAT_LAYOUT' && <SeatLayoutConfirmation block={block} />}
       {p.rows.length > 0 && (
         <dl className="mt-4 space-y-2 rounded-md bg-canvas p-4 text-sm">
           {p.rows.map((r) => (

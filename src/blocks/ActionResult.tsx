@@ -1,3 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
+import { Link } from 'react-router'
+
+import type { LayoutType } from '@/api/generated/model'
+import { completedVenueQuery } from '@/blocks/venuePreviewQuery'
+import { savedVenue } from '@/blocks/venuePayloads'
+import { Button } from '@/design/ui/button'
 import { StatusPill, type PillTone } from '@/design/StatusPill'
 
 import { parseActionResult } from './listPayloads'
@@ -10,9 +17,10 @@ const VIEW: Record<string, { label: string; tone: PillTone }> = {
 }
 
 /** Block `ActionResult`: kết quả sau khi người dùng bấm Đồng ý trên một ConfirmAction. Chỉ hiển thị. */
-export function ActionResult({ block }: BlockProps) {
+export function ActionResult({ block, seatLayoutResultContext }: BlockProps) {
   const r = parseActionResult(block)
-  if (!r.message) return null
+  const saved = savedVenue(block)
+  if (!r.message && !saved) return null
   const view = VIEW[r.status] ?? { label: r.status || '—', tone: 'neutral' as const }
   return (
     <section
@@ -23,7 +31,39 @@ export function ActionResult({ block }: BlockProps) {
         <span className="type-mono-small text-ink-tertiary">KẾT QUẢ THAO TÁC</span>
         <StatusPill label={view.label} tone={view.tone} />
       </div>
-      <p className="mt-2 type-body-m text-ink">{r.message}</p>
+      <p className="mt-2 type-body-m text-ink">{r.message ?? 'Đã lưu sơ đồ nháp.'}</p>
+      {saved ? (
+        <VenueLink {...saved} layoutType={saved.layoutType ?? seatLayoutResultContext?.layoutType} />
+      ) : seatLayoutResultContext?.sessionId ? (
+        <CompletedVenueLink
+          sessionId={seatLayoutResultContext.sessionId}
+          layoutType={seatLayoutResultContext.layoutType}
+        />
+      ) : null}
     </section>
+  )
+}
+
+function VenueLink({ venueId, layoutId, layoutType }: { venueId: string; layoutId?: string; layoutType?: LayoutType }) {
+  const query = new URLSearchParams({ tab: 'layout' })
+  if (layoutId) query.set('layout', layoutId)
+  if (layoutType) query.set('type', layoutType)
+  return (
+    <Button asChild variant="outline" className="mt-3">
+      <Link to={`/admin/venues/${encodeURIComponent(venueId)}?${query}`}>Mở trong Quản trị</Link>
+    </Button>
+  )
+}
+
+function CompletedVenueLink({ sessionId, layoutType }: { sessionId: string; layoutType?: LayoutType }) {
+  const { data } = useQuery(completedVenueQuery(sessionId))
+  return (
+    data?.result && (
+      <VenueLink
+        venueId={data.result.venue_id}
+        layoutId={data.result.layout_id}
+        layoutType={data.draft_data?.layout_type ?? layoutType}
+      />
+    )
   )
 }

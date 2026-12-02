@@ -15,3 +15,16 @@ export async function loadSeatLayoutSvg(showtimeId: string): Promise<string> {
   if (!clean) throw new Error('SEAT_LAYOUT_SVG_INVALID')
   return clean.svg
 }
+
+/** Sơ đồ mức khu có thể dùng cả SVG tổng quan và chi tiết; bỏ các lớp ghế khi vẽ. */
+export async function loadZoneOverviewSvg(source: string): Promise<SVGSVGElement | undefined> {
+  const map = await prepareSeatMapForDisplay(source)
+  if (!map) return undefined
+  const svg = map.overview.cloneNode(true) as SVGSVGElement
+  if (!svg.hasAttribute('viewBox')) {
+    const width = Number.parseFloat(svg.getAttribute('width') ?? '')
+    const height = Number.parseFloat(svg.getAttribute('height') ?? '')
+    if (width > 0 && height > 0) svg.setAttribute('viewBox', `0 0 ${width} ${height}`)
+  }
+  return svg
+}
