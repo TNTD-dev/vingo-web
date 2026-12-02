@@ -10,7 +10,7 @@ import {
   transformMapCamera,
   type Box,
 } from '@/seatmap/geometry'
-import { parseSeatId, zoneCodeOfPart } from '@/seatmap/svg'
+import { parseSeatId, sanitizeSvg, zoneCodeOfPart } from '@/seatmap/svg'
 import {
   fitVenueZone,
   resizeVenueView,
@@ -68,8 +68,22 @@ type ZoneGeometry = {
 }
 
 /** Tạo node cho phần ghế còn lại của khu (đúng chỗ trong nhóm giữ chỗ), chỉ làm một lần. */
+const SVG_NS_OPEN = '<svg xmlns="http://www.w3.org/2000/svg">'
+
+/** Phần ghế tách sẵn chưa qua sanitizeSvg: làm sạch lúc nạp, rồi gắn dấu ghế/khu cho từng phần tử. */
+function seatMarkup(markup: string, zone: string) {
+  const clean = sanitizeSvg(`${SVG_NS_OPEN}${markup}</svg>`)
+  const start = clean?.indexOf('>') ?? -1,
+    end = clean?.lastIndexOf('</svg>') ?? -1
+  if (!clean || start < 0 || end < start) return ''
+  return clean
+    .slice(start + 1, end)
+    .replace(/<(circle|rect|ellipse|path|polygon|use)\b/g, `<$1 data-map-seat="" data-map-zone="${zone}"`)
+}
+
 function loadZoneSeats(zone: ZoneGeometry) {
-  for (const { layer, markup } of zone.pending) layer.insertAdjacentHTML('beforeend', markup)
+  for (const { layer, markup } of zone.pending)
+    layer.insertAdjacentHTML('beforeend', seatMarkup(markup, layer.getAttribute('data-map-seat-layer') ?? ''))
   zone.pending = []
 }
 
@@ -442,7 +456,7 @@ export function VenueMapView({
       first?.setAttribute('data-map-zone', code)
       if (!zone || !first) {
         // Ghế không thuộc khu nào: giữ hiện như đường dựng cũ.
-        layer.insertAdjacentHTML('beforeend', markup)
+        layer.insertAdjacentHTML('beforeend', seatMarkup(markup, code))
         continue
       }
       if (!zone.seatSize) {

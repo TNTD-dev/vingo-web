@@ -1,15 +1,14 @@
-import { useId, useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useId, useMemo, useState, type ReactNode } from 'react'
 import { filterVenueMapLayers, type VenueMapLayers } from './venueMapLayers'
 import { useQuery } from '@tanstack/react-query'
 import { LockKeyhole, Search, Shuffle } from 'lucide-react'
 import { useGetSeatLayoutZone } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
-import { getVenueOverview } from '@/api/generated/endpoints/venue-imports/venue-imports'
 import type { SeatLayoutOverview } from '@/api/generated/model'
 import { Button } from '@/design/ui/button'
 import { ErrorNotice, QueryState, Table } from '@/design/admin/AdminUi'
 import { formatVnd } from '@/lib/money'
 import { parseSeatId, sameZone } from '@/seatmap/svg'
-import { useLayoutSvg } from './catalog'
+import { useLayoutMapSource, venueOverviewQuery } from './catalog'
 import {
   assignPriceToZones,
   groupZonesByPrice,
@@ -21,7 +20,6 @@ import {
 } from './venueLayoutModel'
 import { VenueMapView, type VenueGate } from './VenueMapView'
 import { mergeLayers } from './LayoutPreview'
-import { splitSeatRuns } from './venueMapSeats'
 
 export function VenueLayoutWorkspace({
   layout,
@@ -52,23 +50,21 @@ export function VenueLayoutWorkspace({
     [priceInput, setPriceInput] = useState(''),
     [pickOnMap, setPickOnMap] = useState(false)
   const [layers, setLayers] = useState<VenueMapLayers>({ background: true, seats: true, gates: true })
-  const svg = useLayoutSvg(layout.id!)
+  const source = useLayoutMapSource(layout.id!)
+  // Chừa một nhịp cho trình duyệt vẽ tab trước, phần dựng bản đồ nặng chạy sau đó.
+  const [ready, setReady] = useState(false)
+  useEffect(() => {
+    const timer = window.setTimeout(() => setReady(true), 50)
+    return () => window.clearTimeout(timer)
+  }, [])
   const overviewId = catalogOnly ? layout.overview_id : undefined
-  const overview = useQuery({
-    queryKey: ['venue-overview', overviewId],
-    queryFn: () => getVenueOverview(overviewId!),
-    enabled: !!overviewId,
-    // Nền theo id phiên bản không đổi.
-    staleTime: Infinity,
-    gcTime: 10 * 60_000,
-  })
+  const overview = useQuery(venueOverviewQuery(overviewId))
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
-  // Tách ghế trước khi lọc/gộp lớp: các bước đó parse cả SVG, ghế chiếm gần hết dung lượng.
-  const split = useMemo(
-    () => (svg.data ? splitSeatRuns(svg.data, layers.seats ? 'lazy' : 'drop') : undefined),
-    [svg.data, layers.seats],
+  // Ghế đã tách khỏi khung ngay lúc tải (useLayoutMapSource), nên lọc/gộp lớp chỉ xử lý phần khung nhỏ.
+  const filteredDetail = useMemo(
+    () => (ready && source.data ? filterVenueMapLayers(source.data.svg, layers) : undefined),
+    [ready, source.data, layers],
   )
-  const filteredDetail = useMemo(() => (split ? filterVenueMapLayers(split.svg, layers) : undefined), [split, layers])
   const overviewSvg = overview.data?.svg_content
   const merged = useMemo(() => {
     if (!overviewSvg || !filteredDetail) return
@@ -77,13 +73,13 @@ export function VenueLayoutWorkspace({
   const mapSvg = merged?.svg && !merged.skipped ? merged.svg : filteredDetail
   const svgSeats = useMemo(() => {
     const ids = new Map<string, string>()
-    if (!svg.data) return ids
-    for (const [, id] of svg.data.matchAll(/\sid="(SEAT__[^"]+)"/g)) {
+    if (!ready || !source.data) return ids
+    for (const [, id] of source.data.raw.matchAll(/\sid="(SEAT__[^"]+)"/g)) {
       const parsed = parseSeatId(id)
       if (parsed) ids.set(`${parsed.zone}:${parsed.row}:${parsed.number}`, id)
     }
     return ids
-  }, [svg.data])
+  }, [ready, source.data])
   const zone = layout.zones.find((z) => z.code === focus || sameZone(focus ?? '', z.code))
   const detail = useGetSeatLayoutZone(layout.id!, zone?.id ?? '', {
     query: { enabled: !!zone && zone.kind === 'SEATED' },
@@ -280,13 +276,14 @@ export function VenueLayoutWorkspace({
         )}
         {overviewId && overview.isError && <ErrorNotice error={overview.error} />}
         {merged && (!merged.svg || merged.skipped > 0) && <p role="alert">Không thể ghép SVG nền với layout này.</p>}
-        <QueryState query={svg}>
+        <QueryState query={source}>
           <div className="venue-map-area">
             {overviewId && overview.isPending && <p role="status">Đang tải nền sân…</p>}
+            {!mapSvg && !(overviewId && overview.isPending) && <p role="status">Đang dựng sơ đồ…</p>}
             {mapSvg && (!overviewId || !overview.isPending) && (
               <VenueMapView
                 svg={mapSvg}
-                seatRuns={split?.runs}
+                seatRuns={layers.seats ? source.data?.runs : []}
                 minimap
                 focus={focus}
                 selectedSeat={seatId}

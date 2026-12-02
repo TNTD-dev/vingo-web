@@ -48,13 +48,12 @@ export function splitSeatRuns(svg: string, mode: 'lazy' | 'drop'): SeatSplit {
       continue
     }
     const start = match.index
-    const marked = tag.replace(/^<(\w+)/, `<$1 data-map-seat="" data-map-zone="${zone}"`)
     if (run && run.zone === zone && /^\s*$/.test(svg.slice(run.end, start))) {
-      run.rest.push(marked)
+      run.rest.push(tag)
       run.end = start + tag.length
     } else {
       flush()
-      run = { zone, start, end: start + tag.length, first: marked, rest: [] }
+      run = { zone, start, end: start + tag.length, first: tag, rest: [] }
     }
   }
   flush()

@@ -11,7 +11,6 @@ describe('splitSeatRuns', () => {
     expect(out.match(/<circle/g)).toHaveLength(1)
     expect(out).toContain('<g class="vg-seat-run-0">')
     expect(out).toContain('id="SEAT__A1__A__01"')
-    expect(out).toContain('data-map-seat="" data-map-zone="A1"')
     expect(out.startsWith('<svg><g id="CONTENT__A1"><g class="vg-seat-run-0">')).toBe(true)
     expect(runs).toHaveLength(1)
     expect(runs[0].match(/<circle/g)).toHaveLength(2)
