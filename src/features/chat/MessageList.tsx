@@ -1,8 +1,9 @@
 import { Check, CornerDownRight, Paperclip } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { eventResultId } from '@/features/chat/eventResult'
 import type { ChatBlock } from '@/features/chat/chatApi'
+import { readPricingForm } from '@/blocks/eventPayloads'
 import { BlockView } from '@/blocks/registry'
 import type { BlockProps } from '@/blocks/types'
 import { mascot } from '@/design/brand'
@@ -32,7 +33,13 @@ type Props = {
 }
 
 /** Props nội bộ của từng dòng: thêm cách cuộn xuống khi chữ đang gõ dài ra. */
-type RowProps = Props & { item: ChatItem; isLast: boolean; onGrow?: () => void }
+type PricingFormHistory = { replaced?: boolean; previousId?: string }
+type RowProps = Props & {
+  item: ChatItem
+  isLast: boolean
+  onGrow?: () => void
+  pricingForms: ReadonlyMap<ChatBlock, PricingFormHistory>
+}
 
 /** Dòng hội thoại: tin người dùng, bước tool, tin Vingo + block, pill mốc đơn. */
 export function MessageList({
@@ -49,6 +56,24 @@ export function MessageList({
   const endRef = useRef<HTMLDivElement>(null)
   const reduced = usePrefersReducedMotion()
   const lastAssistantId = [...state.items].reverse().find((i) => i.kind === 'assistant')?.id
+
+  const pricingForms = useMemo(() => {
+    const history = new Map<ChatBlock, PricingFormHistory>()
+    const latestByEvent = new Map<string, ChatBlock>()
+    for (const item of state.items) {
+      if (item.kind !== 'assistant') continue
+      for (const block of item.blocks) {
+        if (block.type !== 'EventPricingForm') continue
+        const pricing = readPricingForm(block)
+        if (!pricing) continue
+        const previous = latestByEvent.get(pricing.eventId)
+        if (previous) history.get(previous)!.replaced = true
+        history.set(block, { previousId: previous?.id })
+        latestByEvent.set(pricing.eventId, block)
+      }
+    }
+    return history
+  }, [state.items])
 
   // Tự cuộn xuống cuối khi có nội dung mới.
   const size = state.items.length
@@ -91,6 +116,7 @@ export function MessageList({
             onQuickReply={onQuickReply}
             friendlySteps={friendlySteps}
             onGrow={grow}
+            pricingForms={pricingForms}
           />
         </Fragment>
       ))}
@@ -115,6 +141,7 @@ function Row({
   onQuickReply,
   friendlySteps,
   onGrow,
+  pricingForms,
   onEventDraft,
   onVenueDraft,
 }: RowProps) {
@@ -182,6 +209,7 @@ function Row({
     friendlySteps && isLast && item.live ? item.blocks.findLast((entry) => entry.type === 'SeatMap') : undefined
   const blockProps = (b: ChatBlock) => ({
     block: b,
+    pricingFormHistory: pricingForms.get(b),
     eventResultId: b.type === 'ActionResult' ? eventResultId(b, state.items) : undefined,
     seatLayoutResultContext: b.type === 'ActionResult' ? seatLayoutResultContext(b, state.items) : undefined,
     autoOpenSeatMap: b === autoSeatMap,

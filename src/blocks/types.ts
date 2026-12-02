@@ -9,6 +9,7 @@ export type ActionState = 'confirming' | 'confirmed' | 'rejected' | 'expired' | 
 
 export type BlockProps = {
   block: ChatBlock
+  pricingFormHistory?: { replaced?: boolean; previousId?: string }
   onEventDraft?: (text: string, draft: EventSubmission) => boolean
   onQuickReply?: (text: string) => void
   eventResultId?: string

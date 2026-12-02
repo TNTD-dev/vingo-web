@@ -9,6 +9,7 @@ export type EventPreview =
   | {
       step: 3
       pricing: Pricing
+      unsentEdits?: { assignments: readonly (number | null)[] }
       selectZone: (code: string) => void
       selectedZone?: string
       activeTier?: number

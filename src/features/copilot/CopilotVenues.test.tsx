@@ -526,7 +526,6 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   expect(eventPanel.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
   const zone = eventPanel.querySelector('[data-map-zone="A"]')!
   expect(zone).toBeInTheDocument()
-  await user.click(panel().getByRole('button', { name: 'VIP' }))
   expect(panel().getByRole('button', { name: 'VIP' })).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(zone)
   expect(screen.getByRole('button', { name: 'Xem lại & lưu' })).toBeDisabled()
@@ -542,6 +541,48 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
     expect.any(Function),
     expect.anything(),
   )
+
+  const originalPricing = screen.getByRole('form', { name: 'Hạng vé và giá theo khu' })
+  await user.click(within(originalPricing).getByRole('button', { name: 'Chọn màu hạng 1' }))
+  expect(screen.getByRole('button', { name: '#E4572E' })).toHaveAttribute('aria-pressed', 'true')
+  await user.click(screen.getByRole('button', { name: '#4EA8DE' }))
+  const surface = eventPanel.querySelector<SVGElement>('[id="ZONE__A__SEATED"]')!
+  expect(surface.style.getPropertyValue('--zone-custom-fill')).toBe('#4EA8DE')
+  fireEvent.change(screen.getByLabelText('Màu tuỳ chỉnh'), { target: { value: '#123456' } })
+  expect(surface.style.getPropertyValue('--zone-custom-fill')).toBe('#123456')
+  await user.keyboard('{Escape}')
+  fireEvent.change(within(originalPricing).getByRole('textbox', { name: 'Giá hạng 1' }), {
+    target: { value: '810000' },
+  })
+
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'EventPricingForm',
+      layout,
+      event_id: 'event-1',
+      event_status: 'DRAFT',
+      tiers: [],
+      zones: [
+        {
+          zone_id: 'zone-a',
+          code: 'A',
+          label: 'Khu A',
+          kind: 'STANDING',
+          capacity: 100,
+          tier_name: null,
+          sales_enabled: true,
+        },
+      ],
+    },
+  })
+  await send('Mở lại form giá')
+  expect(await within(originalPricing).findByText('Đã thay bằng form mới')).toBeInTheDocument()
+  expect(within(originalPricing).getByRole('textbox', { name: 'Giá hạng 1' })).toBeDisabled()
+  const forms = screen.getAllByRole('form', { name: 'Hạng vé và giá theo khu' })
+  const refreshedPricing = within(forms[1])
+  expect(refreshedPricing.getByRole('textbox', { name: 'Giá hạng 1' })).toHaveValue('810.000 đ')
+  expect(refreshedPricing.getByRole('combobox', { name: 'Hạng vé gán nhanh' })).toHaveValue('0')
 
   replyWith({
     type: 'block',
@@ -559,7 +600,11 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   expect(streamAdminChat).toHaveBeenLastCalledWith(
     expect.any(String),
     expect.objectContaining({
-      pricing_draft: expect.objectContaining({ event_id: 'event-1', zones: [{ zone_id: 'zone-a', tier_name: 'VIP' }] }),
+      pricing_draft: {
+        event_id: 'event-1',
+        tiers: [{ name: 'VIP', price: 810000, color: '#123456' }],
+        zones: [{ zone_id: 'zone-a', tier_name: 'VIP' }],
+      },
     }),
     expect.any(Function),
     expect.anything(),

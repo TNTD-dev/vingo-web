@@ -245,18 +245,17 @@ it('gán nhanh theo khán đài, tầng, khu gần sân, mã VIP và các khu c�
   const tier = screen.getByRole('combobox', { name: 'Hạng vé gán nhanh' })
   const group = (name: string) => screen.getByRole('button', { name })
   expectMissing(1, 4)
-  expect(group('Khán đài Đông')).toBeDisabled()
-  await user.selectOptions(tier, '0')
-  await user.click(group('Khán đài Đông'))
+  expect(tier).toHaveValue('0')
+  await user.click(group('Khán đài Đông · 2'))
   expectMissing(2, 3)
   await user.selectOptions(tier, '1')
-  await user.click(group('Tầng 3'))
+  await user.click(group('Tầng 3 · 2'))
   expectMissing(3, 2)
-  await user.click(group('Gần sân'))
-  await user.click(group('Khu có VIP trong mã'))
+  await user.click(group('Gần sân · 2'))
+  await user.click(group('Khu có VIP trong mã · 1'))
   expectMissing(4, 1)
   await user.selectOptions(tier, '0')
-  await user.click(group('Tất cả khu chưa gán'))
+  await user.click(group('Tất cả khu chưa gán · 1'))
   expectMissing(5, 0)
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   await user.click(group('Xem lại & lưu'))
@@ -276,6 +275,94 @@ it('gán nhanh theo khán đài, tầng, khu gần sân, mã VIP và các khu c�
         { zone_id: 'F', tier_name: null },
       ],
     },
+  })
+})
+
+it('chia đều khán đài gần sân Mỹ Đình cho hai hạng VIP cùng giá và hoàn tác', async () => {
+  const user = userEvent.setup()
+  const submit = vi.fn()
+  const block = pricing('DRAFT')
+  const codes = ['D', 'B', 'C', 'A'].flatMap((stand) => [`${stand}-T5-Z01`, `${stand}-T2-Z01`])
+  const disabledCode = 'A-T2-Z02'
+  const allCodes = [...codes, disabledCode]
+  block.payload = {
+    ...block.payload,
+    tiers: [
+      { price_tier_id: null, name: 'VIP 1', price: 800000 },
+      { price_tier_id: null, name: 'VIP 2', price: 800000 },
+      { price_tier_id: null, name: 'NORMAL', price: 300000 },
+    ],
+    zones: allCodes.map((code) => ({
+      zone_id: code,
+      code,
+      label: code,
+      kind: 'STANDING',
+      capacity: 50,
+      tier_name: null,
+      sales_enabled: code !== disabledCode,
+    })),
+  }
+  render(<BlockView block={block} onEventDraft={submit} />)
+
+  const auto = screen.getByRole('button', { name: 'Tự gán' })
+  const review = screen.getByRole('button', { name: 'Xem lại & lưu' })
+  await user.click(auto)
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'VIP 1: khán đài A, B gần sân · 2 khu; VIP 2: khán đài C, D gần sân · 2 khu; NORMAL: 4 khu',
+  )
+  expect(review).toBeEnabled()
+  await user.click(screen.getByRole('button', { name: 'Hoàn tác' }))
+  expect(screen.queryByRole('status')).not.toBeInTheDocument()
+  expect(review).toBeDisabled()
+  await user.click(auto)
+  await user.click(review)
+  expect(submit).toHaveBeenCalledWith(expect.any(String), {
+    pricing_draft: expect.objectContaining({
+      zones: allCodes.map((code) => ({
+        zone_id: code,
+        tier_name:
+          code === disabledCode ? null : code.includes('-T5-') ? 'NORMAL' : /^[AB]/.test(code) ? 'VIP 1' : 'VIP 2',
+      })),
+    }),
+  })
+})
+
+it('gán mọi khu bật bán khi chỉ có một hạng vé', async () => {
+  const user = userEvent.setup()
+  const block = pricing('DRAFT')
+  const payload = block.payload as { tiers: unknown[] }
+  payload.tiers = payload.tiers.slice(0, 1)
+  render(<BlockView block={block} onEventDraft={vi.fn()} />)
+  await user.click(screen.getByRole('button', { name: 'Tự gán' }))
+  expect(screen.getByRole('status')).toHaveTextContent('VIP: 2 khu')
+  expect(screen.getByRole('button', { name: 'Xem lại & lưu' })).toBeEnabled()
+})
+
+it('cho lưu khi chỉ đổi màu và chặn màu trùng với hạng khác', async () => {
+  const user = userEvent.setup()
+  const submit = vi.fn()
+  const block = pricing('DRAFT', 'Phổ thông')
+  const payload = block.payload as { tiers: { suggested: boolean }[] }
+  payload.tiers[0].suggested = false
+  render(<BlockView block={block} onEventDraft={submit} />)
+
+  const review = screen.getByRole('button', { name: 'Xem lại & lưu' })
+  expect(review).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: 'Chọn màu hạng 1' }))
+  expect(screen.getByRole('button', { name: '#F2B134' })).toBeDisabled()
+  fireEvent.change(screen.getByLabelText('Màu tuỳ chỉnh'), { target: { value: '#f2b134' } })
+  expect(review).toBeDisabled()
+  await user.click(screen.getByRole('button', { name: '#4EA8DE' }))
+  expect(screen.getByRole('button', { name: '#4EA8DE' })).toHaveAttribute('aria-pressed', 'true')
+  await user.keyboard('{Escape}')
+  await user.click(review)
+  expect(submit).toHaveBeenCalledWith(expect.any(String), {
+    pricing_draft: expect.objectContaining({
+      tiers: [
+        { price_tier_id: 'vip-1', name: 'VIP', price: 800000, color: '#4EA8DE' },
+        { price_tier_id: 'general-1', name: 'Phổ thông', price: 450000, color: '#F2B134' },
+      ],
+    }),
   })
 })
 

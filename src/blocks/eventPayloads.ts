@@ -12,6 +12,7 @@ const timestamp = (value: unknown) =>
     : undefined
 const integer = (value: unknown) => (typeof value === 'number' && Number.isSafeInteger(value) ? value : undefined)
 export const tierColors = ['#E4572E', '#F2B134', '#4EA8DE', '#7BC67E', '#9B6BDF', '#2BB0A8'] as const
+export const pricingPalette = [...tierColors, '#E66E9D', '#536DFE', '#687B8F']
 export const tierColor = (value: unknown) =>
   typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value : undefined
 

@@ -13,14 +13,23 @@ import {
   useEventPreview,
   OpenEventPanel,
 } from '@/blocks/eventFormUi'
-import { readPricingForm, tierColors } from '@/blocks/eventPayloads'
-import type { Pricing } from '@/blocks/eventPanelState'
+import { PricingTierColor } from '@/blocks/PricingTierColor'
+import { useVenuePanel } from '@/blocks/venuePanelContext'
+import { pricingPalette, readPricingForm } from '@/blocks/eventPayloads'
+import type { EventPreview, Pricing } from '@/blocks/eventPanelState'
 import type { BlockProps } from '@/blocks/types'
 import { useEventMap } from '@/features/copilot/eventMap'
 
 export function EventPricingForm(props: BlockProps) {
   const pricing = useMemo(() => readPricingForm(props.block), [props.block])
-  return pricing ? <PricingFields {...props} initial={pricing} /> : <p>Thông tin giá theo khu không hợp lệ.</p>
+  const previews = useVenuePanel()?.eventPreviews
+  const previousId = props.pricingFormHistory?.previousId
+  const previous = previousId ? previews?.get(previousId) : undefined
+  return pricing ? (
+    <PricingFields key={props.block.id} {...props} initial={pricing} previous={previous} />
+  ) : (
+    <p>Thông tin giá theo khu không hợp lệ.</p>
+  )
 }
 
 export function zoneCapacity(zone: Pricing['zones'][number], seatCounts?: Record<string, number>) {
@@ -77,41 +86,67 @@ function pricingGroups(zones: Pricing['zones'], layoutZones?: SeatLayoutZone[]) 
     if (level !== undefined) levels.set(level, [...(levels.get(level) ?? []), index])
   })
 
-  const nearPitch = [...lowest].flatMap(([stand, level]) =>
-    (stands.get(stand) ?? []).filter(
-      (index) => zoneLevel(zones[index].code, metadata.get(zones[index].code)) === level,
-    ),
-  )
-  return [
-    ...[...stands]
-      .sort(([a], [b]) => a.localeCompare(b, 'vi', { numeric: true }))
-      .map(([stand, indices]) => ({
-        label: `Khán đài ${stand}`,
-        indices,
-      })),
-    ...[...levels].sort(([a], [b]) => a - b).map(([level, indices]) => ({ label: `Tầng ${level}`, indices })),
-    { label: 'Gần sân', indices: nearPitch },
-    { label: 'Khu có VIP trong mã', indices: vip },
-  ]
+  const orderedStands = [...stands].sort(([a], [b]) => a.localeCompare(b, 'vi', { numeric: true }))
+  const nearStands = orderedStands.flatMap(([stand, indices]) => {
+    const level = lowest.get(stand)
+    return level === undefined
+      ? []
+      : [{ stand, indices: indices.filter((i) => zoneLevel(zones[i].code, metadata.get(zones[i].code)) === level) }]
+  })
+  return {
+    nearStands,
+    groups: [
+      ...orderedStands.map(([stand, indices]) => ({ label: `Khán đài ${stand}`, indices })),
+      ...[...levels].sort(([a], [b]) => a - b).map(([level, indices]) => ({ label: `Tầng ${level}`, indices })),
+      { label: 'Gần sân', indices: nearStands.flatMap(({ indices }) => indices) },
+      { label: 'Khu có VIP trong mã', indices: vip },
+    ],
+  }
 }
 
-function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: BlockProps & { initial: Pricing }) {
+function PricingFields({
+  initial,
+  block,
+  onEventDraft,
+  awaiting,
+  readOnly,
+  pricingFormHistory,
+  previous,
+}: BlockProps & { initial: Pricing; previous?: EventPreview }) {
   const noChangesId = useId()
-  const [tiers, setTiers] = useState<Tier[]>(initial.tiers)
   const [originalAssignments] = useState(() =>
     initial.zones.map((zone) => (zone.enabled ? initial.tiers.findIndex((tier) => tier.name === zone.tierName) : null)),
   )
-  const [assignments, setAssignments] = useState(originalAssignments)
-  const [activeTier, setActiveTier] = useState<number>()
+  const [startingDraft] = useState(() => {
+    if (initial.tiers.length || previous?.step !== 3 || !previous.unsentEdits) {
+      return { tiers: initial.tiers, assignments: originalAssignments }
+    }
+    const edits = previous.unsentEdits
+    const byZone = new Map(previous.pricing.zones.map((zone, i) => [zone.id, edits.assignments[i]]))
+    return {
+      tiers: previous.pricing.tiers,
+      assignments: initial.zones.map((zone, i) => {
+        const assignment = byZone.get(zone.id)
+        if (initial.eventStatus === 'DRAFT') return assignment === undefined ? originalAssignments[i] : assignment
+        return zone.enabled ? (assignment ?? -1) : null
+      }),
+    }
+  })
+  const [tiers, setTiers] = useState<Tier[]>(startingDraft.tiers)
+  const [assignments, setAssignments] = useState(startingDraft.assignments)
+  const [activeTier, setActiveTier] = useState(() => (tiers.length ? 0 : undefined))
+  const [autoResult, setAutoResult] = useState<{ before: typeof assignments; summary: string }>()
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [selectedZone, selectZone] = useState<string>()
   const [sent, setSent] = useState(false)
   const [editingPrice, setEditingPrice] = useState<number>()
-  const locked = !!readOnly || sent || initial.eventStatus === 'CANCELLED'
+  const replaced = pricingFormHistory?.replaced && !sent
+  const locked = replaced || !!readOnly || sent || initial.eventStatus === 'CANCELLED'
   const canEdit = !locked && !awaiting
   const toggleZone = useCallback(
     (code: string) => {
       if (!canEdit || activeTier === undefined) return
+      setAutoResult(undefined)
       setAssignments((previous) =>
         previous.map((entry, i) => {
           if (initial.zones[i].code !== code || (entry === null && initial.eventStatus !== 'DRAFT')) return entry
@@ -124,6 +159,7 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
   const assign = useCallback(
     (code: string, tierIndex: number | null) => {
       if (!canEdit || (initial.eventStatus !== 'DRAFT' && tierIndex === null)) return
+      setAutoResult(undefined)
       setAssignments((previous) =>
         previous.map((entry, i) =>
           initial.zones[i].code === code && (entry !== null || initial.eventStatus === 'DRAFT') ? tierIndex : entry,
@@ -144,21 +180,6 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
     }),
     [initial, tiers, assignments],
   )
-  const preview = useMemo(
-    () => ({
-      step: 3 as const,
-      pricing,
-      selectedZone,
-      selectZone,
-      activeTier,
-      setActiveTier,
-      toggleZone,
-      assign,
-      locked: !canEdit,
-    }),
-    [pricing, selectedZone, activeTier, toggleZone, assign, canEdit],
-  )
-  useEventPreview(block.id, preview)
   const { data: map, zones: layoutZones } = useEventMap(initial.layout.id)
   const counts = map?.seatCounts
   const selected = pricing.zones.find((zone) => zone.code === selectedZone)
@@ -166,12 +187,11 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
   const indicesFor = (assignment: number | null) => assignments.flatMap((value, i) => (value === assignment ? [i] : []))
   const missingIndices = indicesFor(-1)
   const missing = missingIndices.length
-  const groups = [
-    ...pricingGroups(initial.zones, layoutZones),
-    { label: 'Tất cả khu chưa gán', indices: missingIndices },
-  ]
+  const { groups, nearStands } = useMemo(() => pricingGroups(initial.zones, layoutZones), [initial.zones, layoutZones])
+  const quickGroups = [...groups, { label: 'Tất cả khu chưa gán', indices: missingIndices }]
   const assignGroup = (indices: number[]) => {
     if (!canEdit || activeTier === undefined) return
+    setAutoResult(undefined)
     const group = new Set(indices)
     setAssignments((previous) => previous.map((entry, i) => (entry !== null && group.has(i) ? activeTier : entry)))
   }
@@ -180,11 +200,71 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
     names.some((name) => !name || name.length > 200) ||
     new Set(names).size !== names.length ||
     tiers.some((tier) => !Number.isSafeInteger(tier.price) || tier.price <= 0 || tier.price > 4_611_686_018_427_387)
-  const hasChanges =
+  const localEdits =
     tiers.some((tier, i) => {
       const original = initial.tiers[i]
-      return !original || tier.suggested || tier.name.trim() !== original.name.trim() || tier.price !== original.price
-    }) || initial.zones.some((zone, i) => zone.suggested || assignments[i] !== originalAssignments[i])
+      return (
+        !original ||
+        tier.name.trim() !== original.name.trim() ||
+        tier.price !== original.price ||
+        tier.color !== original.color
+      )
+    }) || assignments.some((entry, i) => entry !== originalAssignments[i])
+  const hasChanges = localEdits || tiers.some((tier) => tier.suggested) || initial.zones.some((zone) => zone.suggested)
+  const preview = useMemo(
+    () => ({
+      step: 3 as const,
+      pricing,
+      unsentEdits: localEdits && !sent ? { assignments } : undefined,
+      selectedZone,
+      selectZone,
+      activeTier,
+      setActiveTier,
+      toggleZone,
+      assign,
+      locked: !canEdit,
+    }),
+    [pricing, localEdits, sent, assignments, selectedZone, activeTier, toggleZone, assign, canEdit],
+  )
+  useEventPreview(block.id, preview)
+  const autoAssign = () => {
+    const cheapest = tiers.reduce((best, tier, i) => (tier.price < tiers[best].price ? i : best), 0)
+    const max = Math.max(...tiers.map((tier) => tier.price))
+    const premium = tiers.flatMap((tier, i) => (tier.price === max ? [i] : []))
+    const stands = nearStands
+      .map(({ stand, indices }) => ({ stand, indices: indices.filter((i) => assignments[i] !== null) }))
+      .filter(({ indices }) => indices.length > 0)
+    const next = assignments.map((entry) => (entry === null ? null : cheapest))
+    const premiumStands = new Map<number, typeof stands>()
+    if (tiers.length > 1) {
+      const size = Math.floor(stands.length / premium.length)
+      const remainder = stands.length % premium.length
+      let offset = 0
+      premium.forEach((tier, i) => {
+        const end = offset + size + Number(i < remainder)
+        const slice = stands.slice(offset, end)
+        for (const { indices } of slice) {
+          for (const index of indices) next[index] = tier
+        }
+        premiumStands.set(tier, slice)
+        offset = end
+      })
+    }
+    const summary = tiers
+      .flatMap((tier, i) => {
+        const count = next.filter((entry) => entry === i).length
+        const assignedStands = premiumStands.get(i) ?? []
+        const near = assignedStands.length
+          ? `khán đài ${assignedStands.map(({ stand }) => stand).join(', ')} gần sân · `
+          : ''
+        const nearCount = assignedStands.reduce((sum, { indices }) => sum + indices.length, 0)
+        const other = nearCount && count > nearCount ? ' gồm cả khu còn lại' : ''
+        return count ? [`${tier.name.trim() || 'Hạng chưa đặt tên'}: ${near}${count} khu${other}`] : []
+      })
+      .join('; ')
+    setAutoResult({ before: assignments, summary })
+    setAssignments(next)
+  }
   const capacity = (zone: Pricing['zones'][number]) => zoneCapacity(zone, counts)
   const total = enabled.reduce((sum, zone) => sum + capacity(zone), 0)
   const revenue = pricing.zones.reduce(
@@ -266,7 +346,7 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
               </EventSelect>
             </EventField>
             <div className="flex flex-wrap gap-1">
-              {groups.map(({ label, indices }) => (
+              {quickGroups.map(({ label, indices }) => (
                 <Button
                   key={label}
                   type="button"
@@ -278,10 +358,35 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
                   }
                   onClick={() => assignGroup(indices)}
                 >
-                  {label}
+                  {label} · {indices.length}
                 </Button>
               ))}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!tiers.length || invalidTiers || !enabled.length}
+                onClick={autoAssign}
+              >
+                Tự gán
+              </Button>
             </div>
+            {autoResult && (
+              <div className="flex flex-wrap items-center gap-2">
+                <output className="type-caption">{autoResult.summary}</output>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setAssignments(autoResult.before)
+                    setAutoResult(undefined)
+                  }}
+                >
+                  Hoàn tác
+                </Button>
+              </div>
+            )}
           </div>
         )}
         {(!onlyMissing || !missing) && (
@@ -295,7 +400,13 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
               return (
                 <li key={i} className="space-y-1 py-2">
                   <div className="grid grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)] items-center gap-2">
-                    <span className="size-2.5 rounded-full" style={{ background: tier.color }} />
+                    <PricingTierColor
+                      index={i}
+                      color={tier.color}
+                      used={tiers.filter((_, index) => index !== i).map(({ color }) => color)}
+                      disabled={!canEdit}
+                      onChange={(color) => updateTier(i, { color })}
+                    />
                     <input
                       className={`${eventInputClass} min-w-0 ${suggested ? 'border-[1.5px] border-agent' : ''}`}
                       aria-label={`Tên hạng ${i + 1}`}
@@ -339,19 +450,22 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
             type="button"
             variant="outline"
             size="sm"
-            onClick={() =>
+            onClick={() => {
+              if (!tiers.length) setActiveTier(0)
               setTiers([
                 ...tiers,
                 {
                   id: undefined,
                   name: '',
                   price: 0,
-                  color: tierColors[tiers.length % tierColors.length],
+                  color:
+                    pricingPalette.find((color) => !tiers.some((tier) => tier.color.toUpperCase() === color)) ??
+                    pricingPalette[tiers.length % pricingPalette.length],
                   suggested: false,
                   ruleSummary: undefined,
                 },
               ])
-            }
+            }}
           >
             + Thêm hạng vé
           </Button>
@@ -404,6 +518,7 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
           )}
         </div>
       )}
+      {replaced && <output className="block type-caption text-ink-secondary">Đã thay bằng form mới</output>}
       {sent && <output className="block type-caption text-ink-secondary">Đã gửi để xem lại.</output>}
     </form>
   )
