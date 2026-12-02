@@ -245,6 +245,19 @@ function displayRows(display: Record<string, unknown>): ConfirmRow[] {
   const text = (v: unknown) => (typeof v === 'string' && v !== '' ? (isoLike(v) ? formatDateTime(v) : v) : undefined)
   const seats = Array.isArray(display.seats) ? strList(display.seats).join(', ') : undefined
   const total = moneyOf(display.total ?? display.total_amount)
+  const zoneRows: [string, string | undefined][] = Array.isArray(display.lines)
+    ? recList(display.lines).flatMap((line): [string, string | undefined][] => {
+        const zone = str(line.zone)
+        const quantity = num(line.quantity)
+        const value = strList(line.seats).join(', ') || (quantity === undefined ? undefined : `${quantity} vé`)
+        return zone ? [[zone, value]] : []
+      })
+    : [
+        ['Khu', text(display.zone)],
+        ['Ghế', seats || undefined],
+        ['Số lượng', typeof display.quantity === 'number' ? String(display.quantity) : undefined],
+        ['Đơn giá', moneyOf(display.unit_price)],
+      ]
   const candidates: [string, string | undefined, boolean?][] = [
     // Thao tác của Admin Copilot (tạo/sửa sân, sự kiện…): agent gửi thẳng các trường trong `display`.
     ['Tên', text(display.name)],
@@ -255,10 +268,7 @@ function displayRows(display: Record<string, unknown>): ConfirmRow[] {
     ['Thể loại', text(display.category)],
     ['Sự kiện', text(display.event)],
     ['Suất', text(display.showtime)],
-    ['Khu', text(display.zone)],
-    ['Ghế', seats || undefined],
-    ['Số lượng', typeof display.quantity === 'number' ? String(display.quantity) : undefined],
-    ['Đơn giá', moneyOf(display.unit_price)],
+    ...zoneRows,
     ['Mã đơn', text(display.order_code)],
     ['Mã vé', text(display.ticket_code)],
     ['Giữ chỗ đến', text(display.expires_at)],
@@ -367,12 +377,13 @@ export type OrderSummaryPayload = {
   eventTitle?: string
   subtitle?: string
   imageUrl?: string
+  lines: { zone: string; seats: string[]; quantity: number }[]
   zone?: string
   seats: string[]
   /** Tổng số vé trên các dòng đơn (agent thật); dùng khi khu đứng không có ghế cụ thể. */
   quantity?: number
   totalAmount?: number
-  status: 'DRAFT' | 'AWAITING' | 'PENDING' | 'PAID' | 'EXPIRED'
+  status: 'DRAFT' | 'AWAITING' | 'PENDING' | 'PAID' | 'EXPIRED' | 'CANCELLED'
   expiresAt?: string
   /** Đường dẫn nội bộ tới sơ đồ đầy đủ (trang Tự đặt), vd /events/…/seats. */
   fullMapUrl?: string
@@ -381,14 +392,26 @@ export type OrderSummaryPayload = {
 export function parseOrderSummary(block: ChatBlock): OrderSummaryPayload {
   const p = root(block)
   const s = str(p.status)
-  const known = ['AWAITING', 'PENDING', 'PAID', 'EXPIRED'] as const
+  const known = ['AWAITING', 'PENDING', 'PAID', 'EXPIRED', 'CANCELLED'] as const
   // Dạng agent thật: `{ code, starts_at, items: [{ zone, row?, number?, price, quantity }] }`.
-  const lines = recList(p.items)
-  const lineSeats = lines.flatMap((l) => {
-    const row = str(l.row)
-    const number = str(l.number)
-    return row && number ? [`${row}-${number}`] : number ? [number] : []
-  })
+  const items = recList(p.items)
+  const byZone = new Map<string, OrderSummaryPayload['lines'][number]>()
+  const lineSeats: string[] = []
+  let quantity = 0
+  for (const item of items) {
+    const row = str(item.row)
+    const number = str(item.number) ?? num(item.number)?.toString()
+    const seat = row && number ? `${row}-${number}` : number
+    const count = num(item.quantity) ?? 1
+    quantity += count
+    if (seat) lineSeats.push(seat)
+    const zone = str(item.zone) ?? str(p.zone)
+    if (!zone) continue
+    const line = byZone.get(zone) ?? { zone, seats: [], quantity: 0 }
+    if (seat) line.seats.push(seat)
+    line.quantity += count
+    byZone.set(zone, line)
+  }
   const startsAt = str(p.starts_at)
   return {
     orderId: str(p.order_id),
@@ -396,9 +419,10 @@ export function parseOrderSummary(block: ChatBlock): OrderSummaryPayload {
     eventTitle: str(p.event_title),
     subtitle: str(p.subtitle) ?? (startsAt ? formatEventDateTime(startsAt) : undefined),
     imageUrl: str(p.image_url),
-    zone: str(p.zone) ?? str(lines[0]?.zone),
+    zone: str(p.zone) ?? str(items[0]?.zone),
     seats: strList(p.seats).length > 0 ? strList(p.seats) : lineSeats,
-    quantity: lines.length > 0 ? lines.reduce((n, l) => n + (num(l.quantity) ?? 1), 0) : undefined,
+    lines: [...byZone.values()],
+    quantity: items.length ? quantity : undefined,
     totalAmount: num(p.total_amount),
     status: known.find((k) => k === s) ?? 'DRAFT',
     expiresAt: str(p.expires_at),
