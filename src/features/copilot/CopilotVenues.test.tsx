@@ -124,8 +124,13 @@ async function chooseAddress(user: ReturnType<typeof userEvent.setup>) {
   return search
 }
 
+// jsdom không có URL.createObjectURL; form sự kiện dùng nó để vẽ sơ đồ thành ảnh.
+const createObjectURL = vi.fn((_: Blob) => 'blob:venue-map')
+
 beforeEach(() => {
   vi.resetAllMocks()
+  createObjectURL.mockImplementation(() => 'blob:venue-map')
+  URL.createObjectURL = createObjectURL
   vi.stubEnv('VITE_USE_MOCK', 'false')
   vi.stubGlobal(
     'ResizeObserver',
@@ -443,9 +448,14 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   await screen.findByRole('complementary', { name: 'Sự kiện' })
   step('Thông tin')
   const eventForm = await screen.findByRole('form', { name: 'Thông tin sự kiện' })
-  await within(eventForm).findByRole('button', { name: 'Phóng to' })
-  expect(eventForm.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
-  expect(eventForm.querySelector(`[id="${seatId}"]`)).toBeInTheDocument()
+  // Form vẽ bản ghép sân thành ảnh tĩnh: không dựng phần tử ghế trong thread.
+  const mapImage = await within(eventForm).findByRole('img', { name: 'Sơ đồ sân' })
+  expect(mapImage).toHaveAttribute('src', 'blob:venue-map')
+  const [mapBlob] = createObjectURL.mock.lastCall ?? [new Blob()]
+  const mapSvg = await mapBlob.text()
+  expect(mapSvg).toContain(`id="${areaId}"`)
+  expect(mapSvg).toContain(`id="${seatId}"`)
+  expect(eventForm.querySelector(`[id="${seatId}"]`)).not.toBeInTheDocument()
   expect(panel().getByText('Để công bố cần')).toBeInTheDocument()
   await user.type(screen.getByRole('textbox', { name: 'Vòng' }), '8')
   expect(panel().getByRole('heading', { level: 2 })).toHaveTextContent('Hà Nội vs CAHN · Vòng 8')

@@ -3,9 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { useVenueDirectory } from '@/features/admin-catalog/catalog'
 import { layoutTreeQuery } from '@/features/copilot/venueMapSource'
 import { useEventMap } from '@/features/copilot/eventMap'
-import { parseSeatId } from '@/seatmap/svg'
 import { cn } from '@/lib/cn'
-import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
+import { useVenuePanel } from '@/blocks/venuePanelContext'
+import { targetForEvent } from '@/features/copilot/eventPanelTarget'
 import { Button } from '@/design/ui/button'
 import { type Category, type EventDraft, type EventLayout, readEventForm } from '@/blocks/eventPayloads'
 import {
@@ -32,31 +32,42 @@ function posterUrl(value: string) {
   }
 }
 
-function EventLayoutMap({ id, suggested }: { id: string; suggested: boolean }) {
+// Ảnh của mỗi sơ đồ dùng chung giữa các form trong thread, giữ suốt phiên.
+const layoutImages = new Map<string, string>()
+
+function layoutImage(id: string, svg: string) {
+  let url = layoutImages.get(id)
+  if (!url) {
+    url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }))
+    layoutImages.set(id, url)
+  }
+  return url
+}
+
+/**
+ * Form chỉ cần nhìn sơ đồ, nên vẽ bản ghép thành ảnh tĩnh: trình duyệt raster một lần thay vì dựng hàng chục nghìn
+ * phần tử ghế cho mỗi form trong thread. Phóng to và chọn khu nằm ở panel sự kiện.
+ */
+function EventLayoutMap({ id, suggested, onOpen }: { id: string; suggested: boolean; onOpen?: () => void }) {
   const map = useEventMap(id)
-  const [focus, setFocus] = useState<string>()
-  return (
-    <div
-      className={cn(
-        'h-[260px] overflow-hidden rounded-xl border border-line bg-surface',
-        suggested && 'border-[1.5px] border-agent',
-      )}
-    >
-      {map.data?.svg ? (
-        <VenueMapView
-          svg={map.data.svg}
-          minimap
-          focus={focus}
-          onZoneClick={setFocus}
-          onSeatClick={(id) => setFocus(parseSeatId(id)?.zone)}
-          onOverview={() => setFocus(undefined)}
-        />
-      ) : (
-        <div className="grid h-full place-items-center type-caption text-ink-secondary">
-          {map.pending ? <output>Đang tải sơ đồ…</output> : <output>Chưa tải được sơ đồ sân.</output>}
-        </div>
-      )}
-    </div>
+  const src = map.data?.svg ? layoutImage(id, map.data.svg) : undefined
+  const frame = cn(
+    'block h-[260px] w-full overflow-hidden rounded-xl border border-line bg-surface p-2',
+    suggested && 'border-[1.5px] border-agent',
+  )
+  if (!src)
+    return (
+      <div className={cn(frame, 'grid place-items-center type-caption text-ink-secondary')}>
+        {map.pending ? <output>Đang tải sơ đồ…</output> : <output>Chưa tải được sơ đồ sân.</output>}
+      </div>
+    )
+  const image = <img src={src} alt="Sơ đồ sân" decoding="async" className="h-full w-full object-contain" />
+  return onOpen ? (
+    <button type="button" className={cn(frame, 'cursor-zoom-in')} aria-label="Phóng to sơ đồ ở panel" onClick={onOpen}>
+      {image}
+    </button>
+  ) : (
+    <div className={frame}>{image}</div>
   )
 }
 
@@ -119,6 +130,9 @@ function LayoutPicker({
 }
 
 export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProps) {
+  const panel = useVenuePanel()
+  const panelTarget = targetForEvent(block, [])
+  const openPanel = panel && panelTarget ? () => panel.open(panelTarget) : undefined
   const initial = useMemo(() => readEventForm(block), [block])
   const f = initial.prefill
   const [category, setCategory] = useState(f.category ?? initial.layout?.type ?? 'FOOTBALL')
@@ -289,7 +303,14 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
         )}
         <div className="space-y-2">
           <p className={eventLabelClass}>Sơ đồ sân *</p>
-          {layout && <EventLayoutMap key={layout.id} id={layout.id} suggested={layout.id === initial.layout?.id} />}
+          {layout && (
+            <EventLayoutMap
+              key={layout.id}
+              id={layout.id}
+              suggested={layout.id === initial.layout?.id}
+              onOpen={openPanel}
+            />
+          )}
           <div className="flex flex-wrap items-center gap-2">
             {layout && (
               <p className="min-w-0 flex-1 type-caption wrap-break-word text-ink-secondary">
