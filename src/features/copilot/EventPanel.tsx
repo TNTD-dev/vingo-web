@@ -321,12 +321,13 @@ function dateParts(iso: string): [number, number, number] {
 
 function savedPricing(target: EventPanelTarget, event?: EventDetail, layout?: SeatLayoutOverview): Pricing | undefined {
   if (!target.eventId || !event?.status || !layout || !layout.layout_type) return
-  const tiers = (event.price_tiers ?? event.ticket_types ?? []).map((tier, i) => ({
+  const tiers: Pricing['tiers'] = (event.price_tiers ?? event.ticket_types ?? []).map((tier, i) => ({
     id: tier.ticket_type_id ?? tier.id,
     name: tier.name,
     price: tier.price,
     color: tierColor(tier.color) ?? tierColors[i % tierColors.length],
     suggested: false,
+    ruleSummary: undefined,
   }))
   const byZone = new Map(event.zone_prices?.map((zone) => [zone.zone_id, zone.ticket_type_id ?? zone.price_tier_id]))
   return {
@@ -354,6 +355,9 @@ function PricingMap({ pricing, preview }: { pricing: Pricing; preview?: Extract<
   const selectedCode = preview?.selectedZone ?? viewZone
   const selected = pricing.zones.find((zone) => zone.code === selectedCode)
   const select = preview?.selectZone ?? setViewZone
+  const activeTier = preview?.activeTier
+  const assigning = preview && !preview.locked && activeTier !== undefined
+  const clickZone = assigning ? preview.toggleZone : select
   const tones = useMemo(() => {
     const colors: Record<string, { fill: string }> = {}
     const statuses: Record<string, 'on' | 'off' | 'missing'> = {}
@@ -377,13 +381,13 @@ function PricingMap({ pricing, preview }: { pricing: Pricing; preview?: Extract<
           <VenueMapView
             svg={map.data.svg}
             minimap
-            focus={selectedCode}
+            focus={assigning ? undefined : selectedCode}
             zoneColors={tones.colors}
             zoneStatuses={tones.statuses}
-            onZoneClick={select}
+            onZoneClick={clickZone}
             onSeatClick={(id) => {
               const seat = parseSeatId(id)
-              if (seat) select(seat.zone)
+              if (seat) clickZone(seat.zone)
             }}
             tooltip={(code) => {
               const zone = pricing.zones.find((entry) => entry.code === code)
@@ -401,17 +405,43 @@ function PricingMap({ pricing, preview }: { pricing: Pricing; preview?: Extract<
           />
         </div>
       )}
-      <ul aria-label="Chú giải hạng vé" className="flex flex-wrap gap-2">
-        {pricing.tiers.map((tier, i) => (
-          <li key={i} className="rounded-pill border border-line px-2 py-1 type-caption">
-            <span className="mr-1 inline-block size-2 rounded-full" style={{ background: tier.color }} />
-            {tier.name || 'Hạng chưa đặt tên'}
-          </li>
-        ))}
-      </ul>
-      {selected && preview && !preview.locked && (selected.enabled || pricing.eventStatus === 'DRAFT') && (
-        <ZoneAssignment key={selected.code} zone={selected} pricing={pricing} assign={preview.assign} />
+      {preview && !preview.locked && (
+        <p className="type-caption text-ink-secondary">Chọn hạng vé rồi bấm khu trên sơ đồ để gán hoặc bỏ gán.</p>
       )}
+      <ul aria-label="Chú giải hạng vé" className="flex flex-wrap gap-2">
+        {pricing.tiers.map((tier, i) => {
+          const label = (
+            <>
+              <span className="mr-1 inline-block size-2 rounded-full" style={{ background: tier.color }} />
+              {tier.name || 'Hạng chưa đặt tên'}
+            </>
+          )
+          return (
+            <li key={i}>
+              {preview && !preview.locked ? (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={activeTier === i ? 'default' : 'outline'}
+                  aria-pressed={activeTier === i}
+                  onClick={() => preview.setActiveTier(activeTier === i ? undefined : i)}
+                >
+                  {label}
+                </Button>
+              ) : (
+                <span className="inline-block rounded-pill border border-line px-2 py-1 type-caption">{label}</span>
+              )}
+            </li>
+          )
+        })}
+      </ul>
+      {selected &&
+        preview &&
+        !preview.locked &&
+        !assigning &&
+        (selected.enabled || pricing.eventStatus === 'DRAFT') && (
+          <ZoneAssignment key={selected.code} zone={selected} pricing={pricing} assign={preview.assign} />
+        )}
     </section>
   )
 }

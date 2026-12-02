@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { useEffect } from 'react'
 import { MemoryRouter } from 'react-router'
@@ -524,6 +524,15 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   await panel().findByRole('button', { name: 'Phóng to' })
   const eventPanel = screen.getByRole('complementary', { name: 'Sự kiện' })
   expect(eventPanel.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
+  const zone = eventPanel.querySelector('[data-map-zone="A"]')!
+  expect(zone).toBeInTheDocument()
+  await user.click(panel().getByRole('button', { name: 'VIP' }))
+  expect(panel().getByRole('button', { name: 'VIP' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.click(zone)
+  expect(screen.getByRole('button', { name: 'Xem lại & lưu' })).toBeDisabled()
+  expect(screen.getByText('Còn 1 khu bật bán chưa được gán hạng vé.')).toBeInTheDocument()
+  fireEvent.click(zone)
+  expect(screen.getByRole('button', { name: 'Xem lại & lưu' })).toBeEnabled()
   expect(eventPanel.querySelector(`[id="${seatId}"]`)).toBeInTheDocument()
   expect(streamAdminChat).toHaveBeenLastCalledWith(
     expect.any(String),
@@ -543,7 +552,7 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
       checks: [{ key: 'PRICES', state: 'FAIL', label: 'Giá', detail: 'Khu A thiếu giá' }],
     },
   })
-  await user.click(screen.getByRole('button', { name: 'Xem lại 2 thay đổi' }))
+  await user.click(screen.getByRole('button', { name: 'Xem lại & lưu' }))
   await waitFor(() => step('Công bố'))
   expect(useGetAdminEvent).toHaveBeenCalledWith('event-1', expect.objectContaining({ query: { enabled: true } }))
   expect(useGetSeatLayout).toHaveBeenCalledWith('layout-event', expect.anything())

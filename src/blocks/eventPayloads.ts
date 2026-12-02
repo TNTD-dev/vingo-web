@@ -119,6 +119,7 @@ export function readPricingForm(block: ChatBlock) {
         price,
         color: tierColor(tier.color) ?? tierColors[index % tierColors.length],
         suggested: tier.suggested === true,
+        ruleSummary: str(tier.rule_summary),
       },
     ]
   })

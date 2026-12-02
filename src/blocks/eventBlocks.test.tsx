@@ -5,7 +5,17 @@ import { expect, it, vi } from 'vitest'
 import { BlockView } from '@/blocks/registry'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
-vi.mock('@/features/copilot/eventMap', () => ({ useEventMap: () => ({ data: { seatCounts: { A: 10 } } }) }))
+vi.mock('@/features/copilot/eventMap', () => ({
+  useEventMap: () => ({
+    data: { seatCounts: { A: 10 } },
+    zones: [
+      { code: 'A', stand_code: 'Đông', level: 2 },
+      { code: 'B', stand_code: 'Đông', level: 3 },
+      { code: 'C', stand_code: 'Tây', level: 3 },
+      { code: 'D-VIP', stand_code: 'Tây', level: 4 },
+    ],
+  }),
+}))
 
 const layout = {
   layout_id: 'layout-1',
@@ -131,7 +141,14 @@ const pricing = (status: string, bTier: string | null = null): ChatBlock => ({
     event_id: 'event-1',
     event_status: status,
     tiers: [
-      { price_tier_id: 'vip-1', name: 'VIP', price: 800000, color: '#E4572E', suggested: true },
+      {
+        price_tier_id: 'vip-1',
+        name: 'VIP',
+        price: 800000,
+        color: '#E4572E',
+        suggested: true,
+        rule_summary: 'VIP · gần sân',
+      },
       { price_tier_id: 'general-1', name: 'Phổ thông', price: 450000, color: '#F2B134', suggested: false },
     ],
     zones: [
@@ -163,14 +180,18 @@ it('đổi hạng, tắt bán, thêm hạng và gửi giá kèm toàn bộ khu',
   const user = userEvent.setup()
   const submit = vi.fn(() => true)
   render(<BlockView block={pricing('DRAFT')} onEventDraft={submit} />)
-  const review = () => screen.getByRole('button', { name: /Xem lại \d+ thay đổi/ })
+  const review = () => screen.getByRole('button', { name: 'Xem lại & lưu' })
   expect(review()).toBeDisabled()
   expect(screen.getByRole('textbox', { name: 'Giá hạng 1' })).toHaveValue('800.000 đ')
+  expect(screen.getByText('VIP · gần sân')).toBeInTheDocument()
+  await user.click(screen.getAllByText('Xem khu', { selector: 'summary' })[0])
   await user.click(screen.getByRole('button', { name: 'Chọn khu A' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Hạng vé khu A' }), '1')
+  await user.click(screen.getByRole('button', { name: '1/2 khu đã gán · 1 khu chưa gán' }))
+  expect(screen.queryByRole('textbox', { name: 'Tên hạng 1' })).not.toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: 'Chọn khu B' }))
   await user.selectOptions(screen.getByRole('combobox', { name: 'Hạng vé khu B' }), 'off')
-  expect(screen.getByText(/1\/2 khu bật bán · 10 ghế mở bán · Doanh thu tối đa 4.500.000 đ/)).toBeInTheDocument()
+  expect(screen.getByText(/10 ghế mở bán · Doanh thu tối đa 4.500.000 đ/)).toBeInTheDocument()
   await user.click(screen.getByRole('button', { name: '+ Thêm hạng vé' }))
   expect(review()).toBeDisabled()
   await user.type(screen.getByRole('textbox', { name: 'Tên hạng 3' }), 'Hạng C')
@@ -193,8 +214,89 @@ it('đổi hạng, tắt bán, thêm hạng và gửi giá kèm toàn bộ khu',
   expect(screen.getByRole('textbox', { name: 'Tên hạng 3' })).toBeDisabled()
 })
 
+it('gán nhanh theo khán đài, tầng, khu gần sân, mã VIP và các khu còn thiếu', async () => {
+  const user = userEvent.setup()
+  const submit = vi.fn()
+  const block = pricing('DRAFT')
+  const payload = block.payload as { tiers: { suggested: boolean }[]; zones: { zone_id: string }[] }
+  payload.tiers.forEach((tier) => {
+    tier.suggested = false
+  })
+  payload.zones.push(
+    ...['C', 'D-VIP', 'E', 'F'].map((code) => ({
+      zone_id: code,
+      code,
+      label: `Khu ${code}`,
+      kind: 'STANDING',
+      capacity: 50,
+      tier_name: null,
+      sales_enabled: code !== 'F',
+    })),
+  )
+  render(<BlockView block={block} onEventDraft={submit} />)
+
+  const expectMissing = (assigned: number, missing: number) => {
+    expect(
+      screen.getByRole('button', { name: `${assigned}/6 khu đã gán · ${missing} khu chưa gán` }),
+    ).toBeInTheDocument()
+    if (missing)
+      expect(screen.getByRole('alert')).toHaveTextContent(`Còn ${missing} khu bật bán chưa được gán hạng vé.`)
+  }
+  const tier = screen.getByRole('combobox', { name: 'Hạng vé gán nhanh' })
+  const group = (name: string) => screen.getByRole('button', { name })
+  expectMissing(1, 4)
+  expect(group('Khán đài Đông')).toBeDisabled()
+  await user.selectOptions(tier, '0')
+  await user.click(group('Khán đài Đông'))
+  expectMissing(2, 3)
+  await user.selectOptions(tier, '1')
+  await user.click(group('Tầng 3'))
+  expectMissing(3, 2)
+  await user.click(group('Gần sân'))
+  await user.click(group('Khu có VIP trong mã'))
+  expectMissing(4, 1)
+  await user.selectOptions(tier, '0')
+  await user.click(group('Tất cả khu chưa gán'))
+  expectMissing(5, 0)
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  await user.click(group('Xem lại & lưu'))
+  expect(submit).toHaveBeenCalledWith(expect.any(String), {
+    pricing_draft: {
+      event_id: 'event-1',
+      tiers: [
+        { price_tier_id: 'vip-1', name: 'VIP', price: 800000, color: '#E4572E' },
+        { price_tier_id: 'general-1', name: 'Phổ thông', price: 450000, color: '#F2B134' },
+      ],
+      zones: [
+        { zone_id: 'zone-a', tier_name: 'Phổ thông' },
+        { zone_id: 'zone-b', tier_name: 'Phổ thông' },
+        { zone_id: 'C', tier_name: 'Phổ thông' },
+        { zone_id: 'D-VIP', tier_name: 'Phổ thông' },
+        { zone_id: 'E', tier_name: 'VIP' },
+        { zone_id: 'F', tier_name: null },
+      ],
+    },
+  })
+})
+
+it('khóa xem lại khi chưa sửa hoặc khi trả giá về giá ban đầu', () => {
+  const block = pricing('DRAFT', 'Phổ thông')
+  const payload = block.payload as { tiers: { suggested: boolean }[] }
+  payload.tiers[0].suggested = false
+  render(<BlockView block={block} onEventDraft={vi.fn()} />)
+  const review = screen.getByRole('button', { name: 'Xem lại & lưu' })
+  const price = screen.getByRole('textbox', { name: 'Giá hạng 1' })
+  expect(review).toBeDisabled()
+  expect(review).toHaveAccessibleDescription('Chưa có thay đổi để lưu.')
+  fireEvent.change(price, { target: { value: '810000' } })
+  expect(review).toBeEnabled()
+  fireEvent.change(price, { target: { value: '800000' } })
+  expect(review).toBeDisabled()
+})
+
 it('không hiện thao tác tắt bán trên sự kiện đã công bố', async () => {
   render(<BlockView block={pricing('PUBLISHED', 'Phổ thông')} onEventDraft={vi.fn()} />)
+  await userEvent.click(screen.getAllByText('Xem khu', { selector: 'summary' })[0])
   await userEvent.click(screen.getByRole('button', { name: 'Chọn khu A' }))
   expect(screen.getByRole('combobox', { name: 'Hạng vé khu A' })).toBeEnabled()
   expect(screen.queryByText('Không bán')).not.toBeInTheDocument()
@@ -287,4 +389,12 @@ it('liên kết đến trang người mua và quản trị khi công bố thành
   )
   expect(screen.getByRole('link', { name: 'Mở trang sự kiện' })).toHaveAttribute('href', '/events/event-1')
   expect(screen.getByRole('link', { name: 'Mở trong Quản trị' })).toHaveAttribute('href', '/admin/events/event-1')
+})
+
+it('lấy khán đài và tầng từ mã khu khi sơ đồ không trả các trường này', async () => {
+  const { zoneLevel, zoneStand } = await import('@/blocks/zoneTraits')
+  expect(zoneStand('A-T2-Z05-VIP')).toBe('A')
+  expect(zoneLevel('A-T2-Z05-VIP')).toBe(2)
+  expect(zoneLevel('B-T5-Z09')).toBe(5)
+  expect(zoneLevel('GA')).toBeUndefined()
 })

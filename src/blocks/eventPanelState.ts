@@ -11,6 +11,9 @@ export type EventPreview =
       pricing: Pricing
       selectZone: (code: string) => void
       selectedZone?: string
+      activeTier?: number
+      setActiveTier: (tier: number | undefined) => void
+      toggleZone: (code: string) => void
       assign: (code: string, tierIndex: number | null) => void
       locked: boolean
     }
