@@ -1,4 +1,5 @@
 import type { seatLayoutResultContext } from '@/features/chat/seatLayoutResult'
+import type { EventSubmission } from '@/blocks/eventPayloads'
 import type { VenueDraft } from '@/blocks/venuePayloads'
 import type { DecisionDetails } from '@/features/chat/adminChatTransport'
 import type { ChatBlock } from '@/features/chat/chatApi'
@@ -8,6 +9,10 @@ export type ActionState = 'confirming' | 'confirmed' | 'rejected' | 'expired' | 
 
 export type BlockProps = {
   block: ChatBlock
+  pricingFormHistory?: { replaced?: boolean; previousId?: string }
+  onEventDraft?: (text: string, draft: EventSubmission) => boolean
+  onQuickReply?: (text: string) => void
+  eventResultId?: string
   onVenueDraft?: (text: string, draft: VenueDraft, uploadIds: [string, string]) => boolean
   awaiting?: boolean
   seatLayoutResultContext?: ReturnType<typeof seatLayoutResultContext>

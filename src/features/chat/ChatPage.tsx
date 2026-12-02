@@ -128,6 +128,7 @@ function ChatPageContent({
     send,
     sendHidden,
     sendVenueDraft,
+    sendEventDraft,
     sendBlockEvent,
     showContext,
     decide,
@@ -238,6 +239,7 @@ function ChatPageContent({
     send,
     sendHidden,
     sendVenueDraft,
+    sendEventDraft,
     showContext,
     params,
     setParams,
@@ -417,6 +419,7 @@ function ChatPageContent({
             onBlockEvent={(blockId, type, payload, label) => sendBlockEvent(blockId, type, payload, label)}
             onDecide={(id, d, details) => void decide(id, d, details)}
             onQuickReply={send}
+            onEventDraft={agent === 'admin' ? sendEventDraft : undefined}
             onVenueDraft={agent === 'admin' ? sendVenueDraft : undefined}
             narrow={companionOpen}
             friendlySteps={agent === 'buyer'}

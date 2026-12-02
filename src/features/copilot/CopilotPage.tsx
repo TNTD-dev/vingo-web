@@ -1,5 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 
+import type { EventPreview } from '@/blocks/eventPanelState'
 import { VenuePanelContext, type VenuePanelTarget } from '@/blocks/venuePanelContext'
 import { CopilotVenueBridge, type FormPreview } from '@/features/copilot/CopilotVenueBridge'
 import { VenuePanel } from '@/features/copilot/VenuePanel'
@@ -13,6 +14,11 @@ import { CopilotWelcome } from './CopilotWelcome'
 export default function CopilotPage() {
   const [target, open] = useState<VenuePanelTarget>()
   const [formPreview, setFormPreview] = useState<FormPreview>()
+  const [eventPreviews, setEventPreviews] = useState<ReadonlyMap<string, EventPreview>>()
+  const setEventPreview = useCallback((id: string | undefined, preview: EventPreview) => {
+    if (id)
+      setEventPreviews((previous) => (previous?.get(id) === preview ? previous : new Map(previous).set(id, preview)))
+  }, [])
   const submittedForm = useRef<string | undefined>(undefined)
   const close = useCallback(() => open(undefined), [])
   const consumeSubmittedForm = useCallback(() => {
@@ -23,6 +29,7 @@ export default function CopilotPage() {
   const reset = useCallback(() => {
     close()
     setFormPreview(undefined)
+    setEventPreviews(undefined)
     submittedForm.current = undefined
   }, [close])
 
@@ -33,6 +40,8 @@ export default function CopilotPage() {
         open,
         close,
         formPreview,
+        eventPreviews,
+        setEventPreview,
         submitForm: (id) => {
           submittedForm.current = id
         },
