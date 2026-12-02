@@ -1,13 +1,16 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { ChevronRight, MapPin } from 'lucide-react'
 
 import type { AdminTablePayload } from '@/blocks/listPayloads'
 import { num, str } from '@/blocks/payloads'
 import { useVenuePanel } from '@/blocks/venuePanelContext'
 import { StatusPill } from '@/design/StatusPill'
+import { prefetchVenue } from '@/features/copilot/venueMapSource'
 import { cn } from '@/lib/cn'
 
 export function VenueCards({ columns, rows }: Pick<AdminTablePayload, 'columns' | 'rows'>) {
   const panel = useVenuePanel()
+  const client = useQueryClient()
   const venues = rows.flatMap((row) => {
     const field = (key: string) => row[columns.indexOf(key)]
     const venueId = str(field('venue_id'))
@@ -40,6 +43,9 @@ export function VenueCards({ columns, rows }: Pick<AdminTablePayload, 'columns' 
               disabled={!panel}
               aria-pressed={active}
               onClick={() => panel?.open({ mode: 'venue', venueId, name })}
+              // Tải trước cây sơ đồ khi admin sắp bấm vào thẻ.
+              onPointerEnter={() => panel && prefetchVenue(client, venueId)}
+              onFocus={() => panel && prefetchVenue(client, venueId)}
               className={cn(
                 'flex w-full items-center gap-3 rounded-lg border bg-surface p-4 text-left hover:bg-canvas',
                 active ? 'border-agent' : 'border-line',

@@ -1,16 +1,11 @@
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 
 import { getAdminVenue } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
-import { getAdminLayoutTree } from '@/api/generated/endpoints/admin-workspace/admin-workspace'
-import { getVenueOverview } from '@/api/generated/endpoints/venue-imports/venue-imports'
-import { useLayoutSvg } from '@/features/admin-catalog/catalog'
-import { mergeLayers } from '@/features/admin-catalog/LayoutPreview'
 import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
-import { filterVenueMapLayers } from '@/features/admin-catalog/venueMapLayers'
 import { parseSeatId } from '@/seatmap/svg'
-import type { AdminLayoutTreeVersion, LayoutType } from '@/api/generated/model'
+import type { LayoutType } from '@/api/generated/model'
 import { useVenuePanel, type VenuePanelTarget } from '@/blocks/venuePanelContext'
 import { layoutTypeLabel, previewIssues, type VenueIssue } from '@/blocks/venuePayloads'
 import { venueDiagramQuery, venuePreviewQuery } from '@/blocks/venuePreviewQuery'
@@ -18,22 +13,9 @@ import { VenueLocationPicker } from '@/design/admin/VenueLocationPicker'
 import { StatusPill } from '@/design/StatusPill'
 import { Button } from '@/design/ui/button'
 import { VenueDiagram } from '@/features/copilot/VenueDiagram'
+import { layoutTreeQuery, overviewQuery, venueMapQuery } from '@/features/copilot/venueMapSource'
 
 const layoutTypes = ['FOOTBALL', 'CONCERT'] as const
-
-async function loadVersions(venueId: string, type: LayoutType, signal: AbortSignal) {
-  const versions: AdminLayoutTreeVersion[] = []
-  const cursors = new Set<string>()
-  let cursor: string | undefined
-  do {
-    const page = await getAdminLayoutTree(venueId, { layout_type: type, cursor, limit: 100 }, { signal })
-    versions.push(...page.data)
-    cursor = page.next_cursor ?? undefined
-    if (cursor && cursors.has(cursor)) throw new Error('CURSOR_LOOP')
-    if (cursor) cursors.add(cursor)
-  } while (cursor)
-  return versions
-}
 
 function PanelState({ pending, error, retry }: { pending: boolean; error: boolean; retry: () => void }) {
   if (pending) return <output className="block type-caption text-ink-secondary">Đang tải sơ đồ…</output>
@@ -117,14 +99,8 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
     queryFn: ({ signal }) => getAdminVenue(venueId, { signal }),
   })
   // Cần tra cả hai loại khi bảng danh sách hoặc kết quả lưu chỉ trả ID.
-  const football = useQuery({
-    queryKey: ['copilot-layout-tree', venueId, 'FOOTBALL', saved?.layoutId],
-    queryFn: ({ signal }) => loadVersions(venueId, 'FOOTBALL', signal),
-  })
-  const concert = useQuery({
-    queryKey: ['copilot-layout-tree', venueId, 'CONCERT', saved?.layoutId],
-    queryFn: ({ signal }) => loadVersions(venueId, 'CONCERT', signal),
-  })
+  const football = useQuery(layoutTreeQuery(venueId, 'FOOTBALL', saved?.layoutId))
+  const concert = useQuery(layoutTreeQuery(venueId, 'CONCERT', saved?.layoutId))
   const [type, setType] = useState<LayoutType>()
   const [versionId, setVersionId] = useState<string>()
   const [selected, setSelected] = useState<string>()
@@ -143,43 +119,13 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
     (saved && !type ? versions.find((entry) => entry.status === 'DRAFT') : undefined) ??
     versions[0]
   const overviewId = version?.overview_id
-  const overview = useQuery({
-    queryKey: ['copilot-venue-overview', overviewId],
-    queryFn: ({ signal }) => getVenueOverview(overviewId ?? '', { signal }),
-    enabled: !!overviewId,
-  })
-  // Vẽ như trang Quản trị: nền tổng quan + SVG chi tiết của phiên bản (khu, ghế, cổng).
-  const detail = useLayoutSvg(version?.id ?? '')
-  const overviewSvg = overview.data?.svg_content
-  const mapSvg = useMemo(() => {
-    const layers = { background: true, seats: true, gates: true }
-    const filtered = detail.data ? filterVenueMapLayers(detail.data, layers) : undefined
-    if (!filtered) return overviewSvg
-    if (!overviewSvg) return filtered
-    const merged = mergeLayers(
-      filterVenueMapLayers(overviewSvg, layers, true),
-      [filtered],
-      `copilot-${version?.id ?? ''}`,
-    )
-    return merged.svg && !merged.skipped ? merged.svg : filtered
-  }, [overviewSvg, detail.data, version?.id])
-  // Khu ngồi không lưu capacity; đếm ghế SEAT__ trong SVG chi tiết. Cổng đếm từ GATE__ trên bản đã ghép.
-  const { seatCounts, gateCount } = useMemo(() => {
-    const seatCounts = new Map<string, number>()
-    let gateCount: number | undefined
-    if (detail.data) {
-      const doc = new DOMParser().parseFromString(detail.data, 'image/svg+xml')
-      for (const element of doc.querySelectorAll('[id^="SEAT__"]')) {
-        const seat = parseSeatId(element.id)
-        if (seat) seatCounts.set(seat.zone, (seatCounts.get(seat.zone) ?? 0) + 1)
-      }
-    }
-    if (mapSvg) {
-      const doc = new DOMParser().parseFromString(mapSvg, 'image/svg+xml')
-      gateCount = new Set(Array.from(doc.querySelectorAll('[id^="GATE__"]'), (element) => element.id)).size
-    }
-    return { seatCounts, gateCount }
-  }, [detail.data, mapSvg])
+  const client = useQueryClient()
+  const overview = useQuery(overviewQuery(overviewId))
+  const map = useQuery(venueMapQuery(client, version?.id, overviewId))
+  // Nền tổng quan + SVG chi tiết của phiên bản (khu, ghế, cổng), xử lý và cache trong venueMapSource.
+  const mapSvg = map.data?.svg
+  const seatCounts = map.data?.seatCounts
+  const gateCount = map.data?.gateCount
   const zones = useMemo(
     () =>
       version?.zones.map((zone) => ({
@@ -187,11 +133,11 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
         code: zone.code,
         label: zone.name,
         kind: zone.kind,
-        capacity: zone.kind === 'SEATED' ? (seatCounts.get(zone.code) ?? zone.capacity) : zone.capacity,
+        capacity: zone.kind === 'SEATED' ? (seatCounts?.[zone.code] ?? zone.capacity) : zone.capacity,
       })) ?? [],
     [version, seatCounts],
   )
-  const pending = tree.isPending || (!!overviewId && overview.isPending) || (!!version?.id && detail.isPending)
+  const pending = tree.isPending || (!!overviewId && overview.isPending) || (!!version?.id && map.isPending)
   return (
     <>
       <div>
@@ -243,10 +189,11 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
       </fieldset>
       <PanelState
         pending={pending}
-        error={tree.isError || overview.isError}
+        error={tree.isError || overview.isError || map.isError}
         retry={() => {
           if (tree.isError) void tree.refetch()
           if (overview.isError) void overview.refetch()
+          if (map.isError) void map.refetch()
         }}
       />
       {!pending && !tree.isError && !version && (
