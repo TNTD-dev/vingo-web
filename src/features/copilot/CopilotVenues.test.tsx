@@ -125,7 +125,7 @@ async function chooseAddress(user: ReturnType<typeof userEvent.setup>) {
 }
 
 // jsdom không có URL.createObjectURL; form sự kiện dùng nó để vẽ sơ đồ thành ảnh.
-const createObjectURL = vi.fn((_: Blob) => 'blob:venue-map')
+const createObjectURL = vi.fn<(blob: Blob) => string>(() => 'blob:venue-map')
 
 beforeEach(() => {
   vi.resetAllMocks()
