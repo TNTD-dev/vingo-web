@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { FileCode2, Upload } from 'lucide-react'
+import { ChevronRight, FileCode2, Trash2, Upload } from 'lucide-react'
 import { Link, useBlocker, useNavigate, useParams, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -24,6 +24,9 @@ import type {
 } from '@/api/generated/model'
 import { AdminPage, ErrorNotice, Field, Panel, QueryState } from '@/design/admin/AdminUi'
 import { Button } from '@/design/ui/button'
+import { LightButton } from '@/design/admin/wizard'
+import { AdminAction } from '@/design/admin/AdminAction'
+import { dateText } from '@/design/admin/data'
 import { ApiError } from '@/api/problem'
 import { VenueSetupFields } from './VenueSetupFields'
 import { LayoutPreview } from './LayoutPreview'
@@ -318,12 +321,7 @@ function ImportWizard({ venueId }: { venueId?: string }) {
   return (
     <AdminPage
       title={venueId ? 'Thêm layout cho sân' : 'Tạo sân từ SVG'}
-      caption="THÔNG TIN SÂN → SƠ ĐỒ, LAYOUT & LƯU"
-      actions={
-        <Link to={venueId ? `/admin/venues/${venueId}/setup?tab=layout` : '/admin/venues'}>
-          {venueId ? 'Quay về sơ đồ sân' : 'Quay về danh sách'}
-        </Link>
-      }
+      caption="// SÂN MỚI · THÔNG TIN SÂN → SƠ ĐỒ, LAYOUT & LƯU"
     >
       <div className="venue-import-shell">
         {!sessionId && !session && (
@@ -357,7 +355,7 @@ function ImportWizard({ venueId }: { venueId?: string }) {
               </>
             )}
             <p>Nháp lưu trên server trong 30 ngày. Tệp nền và chi tiết dùng cùng viewBox; mỗi lần tải tối đa 10 MiB.</p>
-            <Button
+            <AdminAction
               disabled={action.isPending || (!!venueId && ((!!overviewChoice && !selectedBase) || overviews.isPending))}
               onClick={() =>
                 run(async () => {
@@ -376,20 +374,35 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                 })
               }
             >
-              Tạo phiên nháp
-            </Button>
+              {action.isPending ? 'Đang tạo…' : 'Tạo phiên nháp'}
+            </AdminAction>
             <QueryState query={drafts} empty={!drafts.data?.data?.length} emptyText="Chưa có phiên nháp.">
-              <ul>
+              <p className="admin-caption venue-draft-heading">Mở lại phiên nháp</p>
+              <ul className="venue-draft-list">
                 {drafts.data?.data
                   ?.filter((s) => (s.target_venue_id ?? undefined) === venueId)
-                  .map((s) => (
-                    <li key={s.id}>
-                      <Link to={`?session=${s.id}`}>
-                        Mở lại: {s.draft_data?.layout_name || s.draft_data?.venue?.name || 'Nháp chưa đặt tên'} ·{' '}
-                        {labels[steps.indexOf(s.step ?? 'OVERVIEW')]}
-                      </Link>
-                    </li>
-                  ))}
+                  .map((s) => {
+                    const step = steps.indexOf(s.step ?? 'OVERVIEW')
+                    return (
+                      <li key={s.id}>
+                        <Link to={`?session=${s.id}`} className="venue-draft-item">
+                          <span className="venue-draft-icon">
+                            <FileCode2 size={18} aria-hidden />
+                          </span>
+                          <span className="venue-draft-text">
+                            <strong>
+                              {s.draft_data?.layout_name || s.draft_data?.venue?.name || 'Nháp chưa đặt tên'}
+                            </strong>
+                            <span>
+                              Bước {step + 1}/{steps.length} · {labels[step]}
+                              {s.expires_at && ` · Hết hạn ${dateText(s.expires_at)}`}
+                            </span>
+                          </span>
+                          <ChevronRight size={18} aria-hidden className="venue-draft-chevron" />
+                        </Link>
+                      </li>
+                    )
+                  })}
               </ul>
             </QueryState>
           </Panel>
@@ -730,10 +743,10 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                       </p>
                     </section>
                   )}
-                  <div className="venue-inline-actions">
+                  <div className="venue-wizard-actions">
                     {index > 0 && (
-                      <Button
-                        variant="outline"
+                      <LightButton
+                        back
                         onClick={() =>
                           run(async () => {
                             await save('DETAILS')
@@ -741,10 +754,9 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                         }
                       >
                         Quay lại
-                      </Button>
+                      </LightButton>
                     )}
-                    <Button
-                      variant="outline"
+                    <LightButton
                       onClick={() =>
                         run(async () => {
                           await save()
@@ -752,9 +764,9 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                       }
                     >
                       Lưu nháp
-                    </Button>
+                    </LightButton>
                     {index === 0 ? (
-                      <Button
+                      <AdminAction
                         disabled={!venueReady}
                         onClick={() =>
                           run(async () => {
@@ -763,9 +775,9 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                         }
                       >
                         Tiếp tục
-                      </Button>
+                      </AdminAction>
                     ) : (
-                      <Button
+                      <AdminAction
                         disabled={!canNext}
                         aria-describedby={saveBlockers.length ? 'venue-save-blockers' : undefined}
                         onClick={() => run(finish)}
@@ -775,18 +787,20 @@ function ImportWizard({ venueId }: { venueId?: string }) {
                           : finishPhase === 'saving'
                             ? 'Đang lưu…'
                             : 'Lưu sân & layout'}
-                      </Button>
+                      </AdminAction>
                     )}
-                    <Button
-                      variant="outline"
+                    <button
+                      type="button"
+                      className="venue-wizard-cancel"
                       onClick={() =>
                         run(async () => {
                           accept(await cancelVenueImport(session.id!, { revision: session.revision! }))
                         })
                       }
                     >
+                      <Trash2 size={16} aria-hidden />
                       Hủy phiên nháp
-                    </Button>
+                    </button>
                   </div>
                 </fieldset>
               </>
@@ -820,6 +834,7 @@ function ImportWizard({ venueId }: { venueId?: string }) {
           </div>
         )}
       </div>
+      <div className="admin-page-end" aria-hidden />
     </AdminPage>
   )
 }

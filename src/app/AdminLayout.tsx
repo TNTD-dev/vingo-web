@@ -147,13 +147,13 @@ export function AdminLayout() {
               {collapsed ? <img src={logoMark.light} alt="" className="h-[30px] w-auto" /> : <Logo theme="light" />}
               {!collapsed && <StatusBadge tone="dark">Admin</StatusBadge>}
             </Link>
-            <NavTip label="Mở rộng (⌘B)" show={collapsed}>
+            <NavTip label="Mở rộng" show={collapsed}>
               <button
                 type="button"
                 className="admin-sidebar-toggle"
                 aria-label={collapsed ? 'Mở rộng thanh bên' : 'Thu gọn thanh bên'}
                 aria-expanded={!collapsed}
-                title={collapsed ? undefined : 'Thu gọn (⌘B)'}
+                title={collapsed ? undefined : 'Thu gọn'}
                 onClick={toggle}
               >
                 {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}

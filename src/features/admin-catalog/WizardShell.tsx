@@ -23,9 +23,12 @@ export function WizardShell({
   children: ReactNode
 }) {
   return (
-    <AdminPage title={title} caption={caption} actions={actions} search={search}>
+    <AdminPage title={title} caption={caption} search={search}>
       <div className="event-wizard">
-        <div className="event-wizard-content">{children}</div>
+        <div className="event-wizard-content">
+          {children}
+          {actions && <div className="event-wizard-actions">{actions}</div>}
+        </div>
         <nav className="event-wizard-steps" aria-label="Tiến trình tạo sự kiện">
           <p className="event-wizard-progress">
             Bước{' '}
@@ -38,6 +41,7 @@ export function WizardShell({
           <Stepper steps={steps} onSelect={onSelectStep} />
         </nav>
       </div>
+      <div className="admin-page-end" aria-hidden />
     </AdminPage>
   )
 }

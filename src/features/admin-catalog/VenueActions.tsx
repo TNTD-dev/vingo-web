@@ -2,15 +2,14 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Ellipsis } from 'lucide-react'
+import { Trash2 } from 'lucide-react'
 import type { Venue } from '@/api/generated/model'
 import { deleteVenue } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
-import { Button } from '@/design/ui/button'
 import { ConfirmDialog } from '@/design/admin/AdminUi'
-import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/design/ui/dropdown-menu'
 
+/** Nút xóa sân đặt cuối thẻ Thông tin cấu hình; bấm là hiện hộp xác nhận. */
 export function VenueActions({ venue }: { venue: Venue }) {
-  const [mode, setMode] = useState<'delete' | null>(null)
+  const [open, setOpen] = useState(false)
   const client = useQueryClient(),
     navigate = useNavigate()
   const remove = useMutation({
@@ -23,24 +22,18 @@ export function VenueActions({ venue }: { venue: Venue }) {
   })
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button variant="outline" size="icon" aria-label="Thao tác sân">
-            <Ellipsis size={16} />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem
-            onSelect={() => {
-              remove.reset()
-              setMode('delete')
-            }}
-          >
-            Xóa sân
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {mode === 'delete' && (
+      <button
+        type="button"
+        className="venue-delete-trigger"
+        onClick={() => {
+          remove.reset()
+          setOpen(true)
+        }}
+      >
+        <Trash2 size={16} aria-hidden />
+        Xóa sân
+      </button>
+      {open && (
         <ConfirmDialog
           open
           title="Xóa sân?"
@@ -48,7 +41,7 @@ export function VenueActions({ venue }: { venue: Venue }) {
           requireReason={false}
           pending={remove.isPending}
           error={remove.error}
-          onClose={() => setMode(null)}
+          onClose={() => setOpen(false)}
           onConfirm={() => remove.mutate()}
         />
       )}

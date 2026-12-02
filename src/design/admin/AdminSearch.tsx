@@ -5,7 +5,7 @@ import { useAdminListOrders, useAdminListTickets } from '@/api/generated/endpoin
 import { useListAdminEvents } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/design/ui/dialog'
 import { icons } from '@/design/icons'
-/** Phạm vi tìm trong một danh sách: chip “Trong: …”; xoá chip hoặc ⌘K thì tìm toàn hệ thống. */
+/** Phạm vi tìm trong một danh sách: chip “Trong: …”; xoá chip hoặc Ctrl+K thì tìm toàn hệ thống. */
 export type SearchScope = { label: string; placeholder: string; value: string; onChange: (value: string) => void }
 
 export function AdminSearch({ scope }: { scope?: SearchScope }) {
@@ -67,9 +67,8 @@ export function AdminSearch({ scope }: { scope?: SearchScope }) {
           required={!inScope}
           value={inScope ? scope.value : draft}
           onChange={(e) => (inScope ? scope.onChange(e.target.value) : setDraft(e.target.value))}
-          placeholder={inScope ? scope.placeholder : 'Tìm đơn, vé, sự kiện… ⌘K'}
+          placeholder={inScope ? scope.placeholder : 'Tìm đơn, vé, sự kiện…'}
         />
-        {inScope && <kbd>⌘K</kbd>}
       </form>
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="admin admin-dialog">

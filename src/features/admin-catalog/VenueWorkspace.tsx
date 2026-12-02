@@ -12,6 +12,7 @@ import {
 } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { getAdminLayoutTree } from '@/api/generated/endpoints/admin-workspace/admin-workspace'
 import type { Venue, VenueInput, LayoutType, SeatLayout } from '@/api/generated/model'
+import { AdminAction } from '@/design/admin/AdminAction'
 import { AdminPage, ErrorNotice, Field, Panel, QueryState } from '@/design/admin/AdminUi'
 import { Button } from '@/design/ui/button'
 import { dateText, download } from '@/design/admin/data'
@@ -180,10 +181,9 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
       }
       actions={
         <div className="venue-detail-header-actions">
-          <Button variant="outline" onClick={() => selectTab('layout')}>
+          <AdminAction secondary type="button" onClick={() => selectTab('layout')}>
             Xem sơ đồ
-          </Button>
-          {venue && <VenueActions venue={venue} />}
+          </AdminAction>
         </div>
       }
     >
@@ -263,6 +263,7 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
                               selected.overview_id ? () => selectView('overview', selected.overview_id!) : undefined
                             }
                             overviewName={linkedOverview ? `Nền v${linkedOverview.version}` : undefined}
+                            footer={venue && <VenueActions venue={venue} />}
                             layout={detail.data}
                             onExport={(kind) => csv.mutate(kind)}
                             exportPending={csv.isPending}

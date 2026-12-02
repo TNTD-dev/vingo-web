@@ -45,8 +45,11 @@
 .admin-stat-comparison {
   flex-wrap: wrap;
 }
+/* <button> mặc định căn giữa nội dung theo chiều dọc: dòng so sánh cao lên là chữ bị đẩy lệch, nên ghim lên trên. */
 .admin-stat-button {
-  display: block;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
   width: 100%;
   text-align: left;
   border: 2px solid transparent;
@@ -236,12 +239,11 @@
 .admin-range-inputs .admin-field > span {
   display: none;
 }
-.admin-range-inputs input {
-  height: 40px;
-  padding: 0 12px;
+.admin-range-inputs .admin-picker-trigger {
+  min-height: 40px;
+  padding: 0 16px;
+  border-color: transparent;
   border-radius: 100px;
-  background: var(--vg-bg-surface);
-  font-size: 13px;
 }
 .admin-range-text {
   display: flex;

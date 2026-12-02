@@ -8,6 +8,7 @@ import {
 } from '@/api/generated/endpoints/admin-accounts/admin-accounts'
 import { listAuditLogs } from '@/api/generated/endpoints/admin-operations/admin-operations'
 import type { AdminAccount, AdminListUsersParams } from '@/api/generated/model'
+import { AdminAction } from '@/design/admin/AdminAction'
 import { AdminPage, Panel, Field, Table, QueryState, ErrorNotice } from '@/design/admin/AdminUi'
 import { Button } from '@/design/ui/button'
 import { dateText, download } from '@/design/admin/data'
@@ -33,11 +34,11 @@ export default function AdminUsersPage() {
   return (
     <AdminPage
       title="Quản lý người dùng"
-      caption="Tài khoản, quyền và lịch sử quản trị"
+      caption="// CATALOG · TÀI KHOẢN VÀ QUYỀN"
       actions={
-        <Button onClick={() => csv.mutate()} disabled={csv.isPending}>
-          Xuất danh sách
-        </Button>
+        <AdminAction secondary onClick={() => csv.mutate()} disabled={csv.isPending}>
+          {csv.isPending ? 'Đang xuất…' : 'Xuất CSV'}
+        </AdminAction>
       }
     >
       <ErrorNotice error={csv.error} />

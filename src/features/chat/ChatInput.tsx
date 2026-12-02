@@ -53,7 +53,6 @@ export function ChatInput({ onSend, onTypingChange, placeholder, busy, canSend, 
           placeholder={canSend ? placeholder : 'Đăng nhập để chat với Vingo'}
           className="min-w-0 flex-1 bg-transparent text-base font-light tracking-[0.02em] text-ink outline-none placeholder:text-ink-tertiary disabled:cursor-not-allowed"
         />
-        <kbd className="hidden rounded-[8px] bg-canvas px-2 py-1 type-mono-small text-ink-tertiary md:block">⌘K</kbd>
         <button
           type="button"
           disabled
