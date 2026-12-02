@@ -1,7 +1,7 @@
 import type { VenueImportDraft, VenueInput } from '@/api/generated/model'
 import { Field } from '@/design/admin/AdminUi'
 
-import { VenueLocationPicker } from './VenueLocationPicker'
+import { VenueLocationPicker } from '@/design/admin/VenueLocationPicker'
 
 type Props = {
   draft: VenueImportDraft

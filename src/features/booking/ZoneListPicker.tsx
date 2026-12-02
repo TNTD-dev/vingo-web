@@ -14,7 +14,7 @@ type Props = {
   /** Id ghế (API) đang được chọn. */
   selected: ReadonlySet<string>
   /** Khu đứng đang chọn (nếu có). */
-  standingZoneId?: string
+  standingZoneIds: string[]
   /** Bấm ghế: truyền khu, ghế và toàn bộ ghế của khu (để tìm ghế cặp). */
   onSeatClick: (zone: GetAvailability200ZonesItem, seat: Seat, seats: Seat[]) => void
   onStandingClick: (zone: GetAvailability200ZonesItem) => void
@@ -25,7 +25,7 @@ type Props = {
  * Dùng khi API chưa có SVG sơ đồ cho người mua: chỉ cần availability (khu, giá, số chỗ)
  * và seatmap (ghế, trạng thái) là đủ để chọn và giữ chỗ.
  */
-export function ZoneListPicker({ showtimeId, zones, selected, standingZoneId, onSeatClick, onStandingClick }: Props) {
+export function ZoneListPicker({ showtimeId, zones, selected, standingZoneIds, onSeatClick, onStandingClick }: Props) {
   const [openId, setOpenId] = useState<string>()
   const open = zones.find((z) => z.zone_id === openId)
   const seatmap = useGetSeatmap(
@@ -40,7 +40,7 @@ export function ZoneListPicker({ showtimeId, zones, selected, standingZoneId, on
       <ul className="grid gap-2 sm:grid-cols-2" aria-label="Danh sách khu">
         {zones.map((z) => {
           const soldOut = (z.seats_left ?? 0) <= 0
-          const active = z.zone_id === openId || z.zone_id === standingZoneId
+          const active = z.kind === 'STANDING' ? standingZoneIds.includes(z.zone_id ?? '') : z.zone_id === openId
           return (
             <li key={z.zone_id}>
               <button
@@ -48,7 +48,10 @@ export function ZoneListPicker({ showtimeId, zones, selected, standingZoneId, on
                 disabled={soldOut}
                 aria-pressed={active}
                 onClick={() => {
-                  setOpenId(z.zone_id)
+                  if (z.kind === 'STANDING') {
+                    onStandingClick(z)
+                    setOpenId(undefined)
+                  } else setOpenId(z.zone_id)
                 }}
                 className={cn(
                   'flex w-full items-center justify-between gap-3 rounded-md px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',

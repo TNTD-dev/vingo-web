@@ -18,6 +18,7 @@ import { getTicketsMock } from '@/api/generated/endpoints/tickets/tickets.msw'
 import { venueImportHandlers } from './venueImports'
 import { adminCatalogHandlers } from './adminCatalog'
 import { adminOperationsHandlers } from './adminOperations'
+import { copilotVenueHandlers } from '@/mocks/copilotVenues'
 import { copilotHandlers } from './copilot'
 import { agentHandlers } from './agent'
 import { attendeeHandlers } from './attendees'
@@ -38,6 +39,7 @@ export const worker = setupWorker(
   meStreamHandler,
   ...authHandlers,
   ...attendeeHandlers,
+  ...copilotVenueHandlers,
   ...venueImportHandlers,
   ...adminCatalogHandlers,
   ...adminOperationsHandlers,

@@ -10,7 +10,7 @@ import {
   transformMapCamera,
   type Box,
 } from '@/seatmap/geometry'
-import { parseSeatId, zoneCodeOfPart } from '@/seatmap/svg'
+import { parseSeatId, sanitizeSvg, zoneCodeOfPart } from '@/seatmap/svg'
 import {
   fitVenueZone,
   resizeVenueView,
@@ -20,6 +20,7 @@ import {
   zoomVenueView,
 } from './venueMapGeometry'
 import { SeatMapMinimap } from '@/seatmap/SeatMapMinimap'
+import { LAZY_SEAT_MIN_LENGTH, SEAT_RUN_CLASS, splitSeatRuns } from './venueMapSeats'
 import './venue-console.css'
 
 export type VenueGate = { id: string; zone?: string; number: string }
@@ -35,6 +36,8 @@ function parseMapGate(element: Element): VenueGate | undefined {
 }
 type Props = {
   svg: string
+  /** Phần ghế đã tách sẵn khỏi `svg` bằng `splitSeatRuns`; không truyền thì tự tách khi SVG lớn. */
+  seatRuns?: string[]
   minimap?: boolean
   zonesOnly?: boolean
   focus?: string
@@ -54,12 +57,34 @@ type ZoneGeometry = {
   box: Box
   seats: SVGGraphicsElement[]
   seatLayers: SVGGElement[]
+  /** Phần ghế chưa tạo node DOM, nạp khi khu được hiện chi tiết. */
+  pending: { layer: SVGGElement; markup: string }[]
   seatSize: number
   visible: boolean
   labelFaded: boolean
   surface: SVGGraphicsElement
   label?: SVGGraphicsElement
   dynamicLabel?: SVGTextElement
+}
+
+/** Tạo node cho phần ghế còn lại của khu (đúng chỗ trong nhóm giữ chỗ), chỉ làm một lần. */
+const SVG_NS_OPEN = '<svg xmlns="http://www.w3.org/2000/svg">'
+
+/** Phần ghế tách sẵn chưa qua sanitizeSvg: làm sạch lúc nạp, rồi gắn dấu ghế/khu cho từng phần tử. */
+function seatMarkup(markup: string, zone: string) {
+  const clean = sanitizeSvg(`${SVG_NS_OPEN}${markup}</svg>`)
+  const start = clean?.indexOf('>') ?? -1,
+    end = clean?.lastIndexOf('</svg>') ?? -1
+  if (!clean || start < 0 || end < start) return ''
+  return clean
+    .slice(start + 1, end)
+    .replace(/<(circle|rect|ellipse|path|polygon|use)\b/g, `<$1 data-map-seat="" data-map-zone="${zone}"`)
+}
+
+function loadZoneSeats(zone: ZoneGeometry) {
+  for (const { layer, markup } of zone.pending)
+    layer.insertAdjacentHTML('beforeend', seatMarkup(markup, layer.getAttribute('data-map-seat-layer') ?? ''))
+  zone.pending = []
 }
 
 function fallbackSvgElementBox(el: Element): Box | null {
@@ -105,6 +130,7 @@ function fallbackSvgElementBox(el: Element): Box | null {
 /** Bộ xem cấu hình: giữ màu, nhãn và cổng từ SVG. Không có thao tác đặt/khóa ghế. */
 export function VenueMapView({
   svg,
+  seatRuns,
   minimap = false,
   zonesOnly = false,
   focus,
@@ -178,6 +204,7 @@ export function VenueMapView({
         (focusedRef.current === code || showVenueSeats(zone.visible, zone.seatSize * pixelsPerUnit))
       const fadeLabel = show || focusedRef.current === code || zoomRatio >= 1.85
       if (show !== zone.visible) {
+        if (show && zone.pending.length) loadZoneSeats(zone)
         zone.seatLayers.forEach((layer) => layer.toggleAttribute('data-map-hidden', !show))
         zone.surface.toggleAttribute('data-map-detail', show)
         zone.visible = show
@@ -319,7 +346,12 @@ export function VenueMapView({
     const activePointers = pointers.current
     const camera = document.createElement('div')
     camera.className = 'venue-map-camera'
-    camera.innerHTML = svg
+    const split = seatRuns
+      ? { svg, runs: seatRuns }
+      : zonesOnly || svg.length >= LAZY_SEAT_MIN_LENGTH
+        ? splitSeatRuns(svg, zonesOnly ? 'drop' : 'lazy')
+        : null
+    camera.innerHTML = split ? split.svg : svg
     host.replaceChildren(camera)
     cameraRef.current = camera
     lastDetailRef.current = -Infinity
@@ -382,6 +414,7 @@ export function VenueMapView({
               box: b,
               seats: [],
               seatLayers: [],
+              pending: [],
               seatSize: 0,
               visible: false,
               labelFaded: false,
@@ -409,7 +442,34 @@ export function VenueMapView({
       zone.dynamicLabel = textEl
     }
     root.appendChild(dynamicGroup)
+    // Cụm ghế tách sẵn: giữ ghế đầu để đo cỡ ghế, phần còn lại nạp khi zoom vào khu.
+    for (const layer of Array.from(root.querySelectorAll<SVGGElement>(`g[class^="${SEAT_RUN_CLASS}"]`))) {
+      const first = layer.firstElementChild as SVGGraphicsElement | null,
+        code = (first && parseSeatId(first.id)?.zone) || '',
+        markup = split?.runs[Number(layer.getAttribute('class')?.slice(SEAT_RUN_CLASS.length))] ?? '',
+        zone = zonesRef.current.get(code)
+      layer.removeAttribute('class')
+      layer.setAttribute('data-map-seat-run', '')
+      layer.setAttribute('data-map-seat-layer', code)
+      // Thuộc tính data-* của ghế đầu không sống qua sanitizeSvg, đặt lại ở đây.
+      first?.setAttribute('data-map-seat', '')
+      first?.setAttribute('data-map-zone', code)
+      if (!zone || !first) {
+        // Ghế không thuộc khu nào: giữ hiện như đường dựng cũ.
+        layer.insertAdjacentHTML('beforeend', seatMarkup(markup, code))
+        continue
+      }
+      if (!zone.seatSize) {
+        const b = boxOf(first)
+        zone.seatSize = b ? Math.min(b.w, b.h) : 2
+      }
+      zone.seats.push(first)
+      zone.seatLayers.push(layer)
+      layer.setAttribute('data-map-hidden', '')
+      if (markup) zone.pending.push({ layer, markup })
+    }
     for (const el of Array.from(root.querySelectorAll<SVGGraphicsElement>('[id^="SEAT__"]'))) {
+      if (el.parentElement?.hasAttribute('data-map-seat-run')) continue
       el.setAttribute('data-map-seat', '')
       const seat = parseSeatId(el.id),
         zone = seat && zonesRef.current.get(seat.zone)
@@ -430,7 +490,7 @@ export function VenueMapView({
     for (const [code, zone] of zonesRef.current) {
       for (const seat of zone.seats) {
         const parent = seat.parentElement
-        if (!parent) continue
+        if (!parent || parent.hasAttribute('data-map-seat-run')) continue
         const previous = seat.previousElementSibling
         let layer: SVGGElement
         if (previous?.getAttribute('data-map-seat-layer') === code) {
@@ -462,7 +522,7 @@ export function VenueMapView({
       rootRef.current = null
       host.replaceChildren()
     }
-  }, [svg, stopFly, zonesOnly])
+  }, [svg, seatRuns, stopFly, zonesOnly])
 
   useEffect(() => {
     const host = frameRef.current
@@ -568,6 +628,8 @@ export function VenueMapView({
     }
     for (const el of Array.from(root.querySelectorAll('[data-map-selected]'))) el.removeAttribute('data-map-selected')
     if (selectedSeat) {
+      const seatZone = zonesRef.current.get(parseSeatId(selectedSeat)?.zone ?? '')
+      if (seatZone?.pending.length) loadZoneSeats(seatZone)
       const esc =
         typeof CSS !== 'undefined' && typeof CSS.escape === 'function'
           ? CSS.escape(selectedSeat)

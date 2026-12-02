@@ -4,6 +4,7 @@ import { API_BASE } from '@/api/config'
 import { http } from '@/api/http'
 import { ApiError } from '@/api/problem'
 import { sessionStore } from '@/auth/token-store'
+import { keepsEventResult } from '@/features/chat/eventResult'
 import { isRecord, str } from '@/blocks/payloads'
 
 import type { ChatBlock, ChatMessage } from './chatApi'
@@ -100,7 +101,10 @@ export async function getAdminHistory(id: string) {
     const blocks = Array.isArray(content.blocks)
       ? content.blocks.map((block, i) => adminBlock(block, `h-${seq}-${i}`))
       : []
-    const result = blocks.find((block) => block?.type === ('ActionResult' as ChatBlock['type']))
+    const result = blocks.find(
+      (block) =>
+        block?.type === 'ActionResult' && block.payload?.operation !== 'SEAT_LAYOUT' && !keepsEventResult(block),
+    )
     return [
       {
         id: `h-${seq}`,

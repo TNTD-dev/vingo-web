@@ -5,6 +5,7 @@ import { useGetAdminEvent } from '@/api/generated/endpoints/admin-catalog/admin-
 import { useListShowtimeCheckins } from '@/api/generated/endpoints/check-in/check-in'
 import { useQueryMetric } from '@/api/generated/endpoints/admin-reports/admin-reports'
 import type { CheckinResult, Showtime } from '@/api/generated/model'
+import { AdminAction } from '@/design/admin/AdminAction'
 import { ErrorNotice, Pager, Panel, QueryState } from '@/design/admin/AdminUi'
 import { useCursor, useEventDirectory } from '@/design/admin/data'
 import { vnDayKey, vnTime, vnWeekdayDate } from '@/design/admin/format'
@@ -286,9 +287,9 @@ function CheckinStation({
         title: 'Check-in',
         caption: '// BÁN VÉ · SOÁT VÉ TẠI CỔNG',
         actions: (
-          <Button type="button" variant="outline" className="wz-light" onClick={onChange}>
+          <AdminAction secondary type="button" onClick={onChange}>
             Đổi suất / cổng
-          </Button>
+          </AdminAction>
         ),
       })}
       <div className="admin-checkin-context" aria-label="Ca soát vé hiện tại">

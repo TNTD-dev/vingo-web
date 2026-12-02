@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Building2, ChevronRight, Layers3, Plus } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,12 +12,14 @@ import {
 } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { getAdminLayoutTree } from '@/api/generated/endpoints/admin-workspace/admin-workspace'
 import type { Venue, VenueInput, LayoutType, SeatLayout } from '@/api/generated/model'
+import { AdminAction } from '@/design/admin/AdminAction'
 import { AdminPage, ErrorNotice, Field, Panel, QueryState } from '@/design/admin/AdminUi'
 import { Button } from '@/design/ui/button'
 import { dateText, download } from '@/design/admin/data'
+import { layoutMapSourceQuery, venueOverviewQuery } from './catalog'
 import { VenueLayoutWorkspace } from './VenueLayoutWorkspace'
 import { VenueActions } from './VenueActions'
-import { VenueLocationPicker } from './VenueLocationPicker'
+import { VenueLocationPicker } from '@/design/admin/VenueLocationPicker'
 import { venueLayout } from './venueLayoutModel'
 import { useVenueOverviews } from './useVenueOverviews'
 import { VenueOverviewWorkspace } from './VenueOverviewWorkspace'
@@ -47,7 +49,7 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
   const type: LayoutType = params.get('type') === 'CONCERT' ? 'CONCERT' : 'FOOTBALL'
   const layouts = useQuery({
     queryKey: ['admin-layout-tree', venueId, type],
-    enabled: tab === 'layout',
+    staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const result: SeatLayout[] = []
       const seen = new Set<string>()
@@ -63,7 +65,7 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
     },
   })
   const view = params.get('view') === 'overview' ? 'overview' : 'layout'
-  const overviews = useVenueOverviews(venueId, tab === 'layout')
+  const overviews = useVenueOverviews(venueId, true)
   const selectedOverview = params.has('overview')
     ? overviews.data?.find((item) => item.id === params.get('overview'))
     : overviews.data?.[0]
@@ -72,7 +74,21 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
   const newLayoutParams = new URLSearchParams({ import: 'new', type })
   if (linkedOverview?.id) newLayoutParams.set('overview', linkedOverview.id)
   const newLayoutLink = `?${newLayoutParams}`
-  const detail = useGetSeatLayout(selected?.id ?? '', { query: { enabled: tab === 'layout' && !!selected?.id } })
+  const detail = useGetSeatLayout(selected?.id ?? '', {
+    query: { enabled: !!selected?.id, staleTime: 5 * 60_000 },
+  })
+  // Nạp sẵn SVG sơ đồ lúc trình duyệt rảnh để bấm sang tab Sơ đồ sân không phải chờ tải/xử lý.
+  const client = useQueryClient()
+  const selectedId = selected?.id,
+    selectedOverviewId = selected?.overview_id
+  useEffect(() => {
+    if (!selectedId) return
+    const id = window.setTimeout(() => {
+      void client.prefetchQuery(layoutMapSourceQuery(selectedId))
+      if (selectedOverviewId) void client.prefetchQuery(venueOverviewQuery(selectedOverviewId))
+    }, 300)
+    return () => window.clearTimeout(id)
+  }, [client, selectedId, selectedOverviewId])
   const venue = venues.data
   const csv = useMutation({
     mutationFn: async (kind: 'zones' | 'seats') => {
@@ -180,10 +196,9 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
       }
       actions={
         <div className="venue-detail-header-actions">
-          <Button variant="outline" onClick={() => selectTab('layout')}>
+          <AdminAction secondary type="button" onClick={() => selectTab('layout')}>
             Xem sơ đồ
-          </Button>
-          {venue && <VenueActions venue={venue} />}
+          </AdminAction>
         </div>
       }
     >
@@ -263,6 +278,7 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
                               selected.overview_id ? () => selectView('overview', selected.overview_id!) : undefined
                             }
                             overviewName={linkedOverview ? `Nền v${linkedOverview.version}` : undefined}
+                            footer={venue && <VenueActions venue={venue} />}
                             layout={detail.data}
                             onExport={(kind) => csv.mutate(kind)}
                             exportPending={csv.isPending}

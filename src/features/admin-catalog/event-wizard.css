@@ -195,3 +195,20 @@
     justify-content: flex-start;
   }
 }
+
+/* Nút điều hướng bước nằm cuối nội dung, giống trang tạo sân. */
+.event-wizard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 20px;
+  padding-top: 20px;
+  border-top: 1px solid var(--vg-border-subtle);
+}
+.event-wizard-actions .wz-light {
+  height: 54px;
+  padding: 0 22px;
+  border-radius: 14px;
+  font-size: 14px;
+}

@@ -1,7 +1,9 @@
 import { Check, CornerDownRight, Paperclip } from 'lucide-react'
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { eventResultId } from '@/features/chat/eventResult'
 import type { ChatBlock } from '@/features/chat/chatApi'
+import { readPricingForm } from '@/blocks/eventPayloads'
 import { BlockView } from '@/blocks/registry'
 import type { BlockProps } from '@/blocks/types'
 import { mascot } from '@/design/brand'
@@ -14,26 +16,64 @@ import type { ChatItem, ChatState } from './chatReducer'
 import { dedupePills, eventPill, friendlyStep, nextStepSuggestions, pendingConfirmId, stepLines } from './chatView'
 import { RichText } from './RichText'
 import { SeatSelectionBridge } from '@/features/chat/SeatSelectionBridge'
+import { seatLayoutResultContext } from '@/features/chat/seatLayoutResult'
 import { useTypewriter } from './useTypewriter'
 
 type Props = {
   state: ChatState
   readOnly: boolean
   onBlockEvent: (blockId: string | undefined, type: string, payload: Record<string, unknown>, label?: string) => void
+  onEventDraft?: BlockProps['onEventDraft']
+  onVenueDraft?: BlockProps['onVenueDraft']
   onDecide: NonNullable<BlockProps['onDecide']>
   onQuickReply: (text: string) => void
   /** Buyer: dòng bước tool viết tiếng Việt thay vì mã tool (Admin Copilot giữ mã). */
   friendlySteps?: boolean
+  narrow?: boolean
 }
 
 /** Props nội bộ của từng dòng: thêm cách cuộn xuống khi chữ đang gõ dài ra. */
-type RowProps = Props & { item: ChatItem; isLast: boolean; onGrow?: () => void }
+type PricingFormHistory = { replaced?: boolean; previousId?: string }
+type RowProps = Props & {
+  item: ChatItem
+  isLast: boolean
+  onGrow?: () => void
+  pricingForms: ReadonlyMap<ChatBlock, PricingFormHistory>
+}
 
 /** Dòng hội thoại: tin người dùng, bước tool, tin Vingo + block, pill mốc đơn. */
-export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickReply, friendlySteps }: Props) {
+export function MessageList({
+  state,
+  readOnly,
+  onBlockEvent,
+  onDecide,
+  onQuickReply,
+  friendlySteps,
+  onEventDraft,
+  onVenueDraft,
+  narrow,
+}: Props) {
   const endRef = useRef<HTMLDivElement>(null)
   const reduced = usePrefersReducedMotion()
   const lastAssistantId = [...state.items].reverse().find((i) => i.kind === 'assistant')?.id
+
+  const pricingForms = useMemo(() => {
+    const history = new Map<ChatBlock, PricingFormHistory>()
+    const latestByEvent = new Map<string, ChatBlock>()
+    for (const item of state.items) {
+      if (item.kind !== 'assistant') continue
+      for (const block of item.blocks) {
+        if (block.type !== 'EventPricingForm') continue
+        const pricing = readPricingForm(block)
+        if (!pricing) continue
+        const previous = latestByEvent.get(pricing.eventId)
+        if (previous) history.get(previous)!.replaced = true
+        history.set(block, { previousId: previous?.id })
+        latestByEvent.set(pricing.eventId, block)
+      }
+    }
+    return history
+  }, [state.items])
 
   // Tự cuộn xuống cuối khi có nội dung mới.
   const size = state.items.length
@@ -54,7 +94,12 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
   const grow = useCallback(() => endRef.current?.scrollIntoView?.({ block: 'end' }), [])
 
   return (
-    <div className="mx-auto flex min-h-full w-full max-w-[750px] flex-col justify-end gap-4 px-4 pt-6 pb-4">
+    <div
+      className={cn(
+        'mx-auto flex min-h-full w-full flex-col justify-end gap-4 px-4 pt-6 pb-4',
+        narrow ? 'max-w-[672px]' : 'max-w-[750px]',
+      )}
+    >
       {friendlySteps && <SeatSelectionBridge state={state} />}
       {dedupePills(state.items).map((item) => (
         <Fragment key={item.id}>
@@ -66,9 +111,12 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
             readOnly={readOnly}
             onBlockEvent={onBlockEvent}
             onDecide={onDecide}
+            onEventDraft={onEventDraft}
+            onVenueDraft={onVenueDraft}
             onQuickReply={onQuickReply}
             friendlySteps={friendlySteps}
             onGrow={grow}
+            pricingForms={pricingForms}
           />
         </Fragment>
       ))}
@@ -83,7 +131,20 @@ export function MessageList({ state, readOnly, onBlockEvent, onDecide, onQuickRe
   )
 }
 
-function Row({ item, state, isLast, readOnly, onBlockEvent, onDecide, onQuickReply, friendlySteps, onGrow }: RowProps) {
+function Row({
+  item,
+  state,
+  isLast,
+  readOnly,
+  onBlockEvent,
+  onDecide,
+  onQuickReply,
+  friendlySteps,
+  onGrow,
+  pricingForms,
+  onEventDraft,
+  onVenueDraft,
+}: RowProps) {
   // Admin Copilot: block đang có chỉnh sửa chưa gửi thì ConfirmAction cùng tin bị khoá.
   const [dirty, setDirty] = useState(false)
   if (item.kind === 'context') {
@@ -148,12 +209,19 @@ function Row({ item, state, isLast, readOnly, onBlockEvent, onDecide, onQuickRep
     friendlySteps && isLast && item.live ? item.blocks.findLast((entry) => entry.type === 'SeatMap') : undefined
   const blockProps = (b: ChatBlock) => ({
     block: b,
+    pricingFormHistory: pricingForms.get(b),
+    eventResultId: b.type === 'ActionResult' ? eventResultId(b, state.items) : undefined,
+    seatLayoutResultContext: b.type === 'ActionResult' ? seatLayoutResultContext(b, state.items) : undefined,
     autoOpenSeatMap: b === autoSeatMap,
     adminSeatMap: !friendlySteps,
     readOnly,
     orderPaid,
     actionState: state.actions,
     onDecide,
+    onEventDraft,
+    onVenueDraft,
+    onQuickReply,
+    awaiting: state.awaiting,
     onDirtyChange: setDirty,
     stale: dirty,
     onBlockEvent: (type: string, payload: Record<string, unknown>, label?: string) =>

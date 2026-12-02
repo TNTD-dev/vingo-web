@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { Building2, ChevronLeft, ChevronRight, Plus, Search } from 'lucide-react'
+import { Building2, ChevronLeft, ChevronRight, Search } from 'lucide-react'
 import type { Venue } from '@/api/generated/model'
+import { AdminLinkAction } from '@/design/admin/AdminAction'
 import { AdminPage, Panel, QueryState, Table } from '@/design/admin/AdminUi'
 import { Button } from '@/design/ui/button'
 import { useVenueDirectory } from './catalog'
@@ -42,13 +43,8 @@ export default function VenuesPage() {
   return (
     <AdminPage
       title="Quản lý sân & sơ đồ ghế"
-      caption="Địa điểm tổ chức sự kiện"
-      actions={
-        <Link className="venue-primary-link" to="/admin/venues/new">
-          <Plus size={16} aria-hidden />
-          Thêm sân
-        </Link>
-      }
+      caption="// CATALOG · ĐỊA ĐIỂM TỔ CHỨC"
+      actions={<AdminLinkAction to="/admin/venues/new">Thêm sân</AdminLinkAction>}
     >
       <p className="venue-directory-intro">Tìm và quản lý thông tin địa điểm, vị trí và các cấu hình sơ đồ sân.</p>
       <Panel className="venue-directory-panel">

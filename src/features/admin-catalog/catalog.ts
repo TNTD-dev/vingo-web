@@ -1,7 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { listVenues, listSeatLayouts, getSeatLayoutSvg } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
+import { getVenueOverview } from '@/api/generated/endpoints/venue-imports/venue-imports'
 import type { Venue, SeatLayout, LayoutType } from '@/api/generated/model'
 import { sanitizeSvg } from '@/seatmap/svg'
+import { splitSeatRuns } from './venueMapSeats'
 
 export const categories = { FOOTBALL: 'Bóng đá', CONCERT: 'Âm nhạc' } as const
 export const cities = { HCM: 'TP. Hồ Chí Minh', HN: 'Hà Nội', DN: 'Đà Nẵng' } as const
@@ -52,6 +54,9 @@ export function useLayoutSvg(layoutId: string) {
   return useQuery({
     queryKey: ['admin-layout-svg', layoutId],
     enabled: !!layoutId,
+    // SVG theo id bản layout không đổi: không tải và làm sạch lại mỗi lần quay về tab Sơ đồ sân.
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
     queryFn: async ({ signal }) => {
       // Mutator hiện trả văn bản cho SVG; tương thích cả khi mutator chuyển sang Blob đúng theo contract.
       const raw: unknown = await getSeatLayoutSvg(layoutId, { signal })
@@ -61,6 +66,39 @@ export function useLayoutSvg(layoutId: string) {
       return svg
     },
   })
+}
+/**
+ * SVG sơ đồ cho trang cấu hình sân: tách ghế khỏi chuỗi trước, chỉ sanitize phần khung (nhỏ).
+ * `runs` chưa sanitize, `VenueMapView` làm sạch từng khu khi nạp. `raw` dùng để dò mã ghế.
+ */
+export function layoutMapSourceQuery(layoutId: string) {
+  return {
+    queryKey: ['admin-layout-map', layoutId],
+    enabled: !!layoutId,
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+    queryFn: async ({ signal }: { signal: AbortSignal }) => {
+      const raw: unknown = await getSeatLayoutSvg(layoutId, { signal })
+      const text = raw instanceof Blob ? await raw.text() : typeof raw === 'string' ? raw : ''
+      const { svg: skeleton, runs } = splitSeatRuns(text, 'lazy')
+      const svg = sanitizeSvg(skeleton)
+      if (!svg) throw new Error('INVALID_LAYOUT_SVG')
+      return { svg, runs, raw: text }
+    },
+  }
+}
+export function venueOverviewQuery(overviewId: string | null | undefined) {
+  return {
+    queryKey: ['venue-overview', overviewId],
+    queryFn: () => getVenueOverview(overviewId!),
+    enabled: !!overviewId,
+    // Nền theo id phiên bản không đổi.
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
+  }
+}
+export function useLayoutMapSource(layoutId: string) {
+  return useQuery(layoutMapSourceQuery(layoutId))
 }
 /** datetime-local nhập theo giờ Việt Nam, độc lập múi giờ máy người dùng. */
 export function toUtc(value: string) {

@@ -193,12 +193,35 @@ describe('OrderSummary (payload agent thật)', () => {
     expect(p).toMatchObject({
       orderCode: 'VG-1042',
       zone: 'B',
+      lines: [{ zone: 'B', seats: ['D-14', 'D-15'], quantity: 2 }],
       seats: ['D-14', 'D-15'],
       quantity: 2,
       status: 'PENDING',
     })
     expect(p.subtitle).toContain('21/11/2026')
     expect(p.totalAmount).toBe(1200000)
+  })
+
+  it('gom ghế theo thứ tự khu xuất hiện và hiển thị trạng thái đã huỷ', () => {
+    const order = block('OrderSummary', {
+      code: 'VG-3',
+      status: 'CANCELLED',
+      items: [
+        { zone: 'VIP', row: 'R1', number: '1', unit_price: 500000, quantity: 1 },
+        { zone: 'GA', price: 250000, quantity: 3 },
+        { zone: 'VIP', row: 'R1', number: '2', unit_price: 500000, quantity: 1 },
+      ],
+      total_amount: 1750000,
+    })
+    expect(parseOrderSummary(order).lines).toEqual([
+      { zone: 'VIP', seats: ['R1-1', 'R1-2'], quantity: 2 },
+      { zone: 'GA', seats: [], quantity: 3 },
+    ])
+    wrap(<BlockView block={order} />)
+    expect(screen.getByText('VIP').nextElementSibling).toHaveTextContent('R1-1, R1-2')
+    expect(screen.getByText('GA').nextElementSibling).toHaveTextContent('3 vé')
+    expect(screen.getByText('Tạm tính').nextElementSibling).toHaveTextContent('1.750.000')
+    expect(screen.getByText('Đã huỷ')).toBeInTheDocument()
   })
 
   it('khu đứng không có ghế thì hiện số lượng', () => {
@@ -268,6 +291,37 @@ describe('ConfirmAction (payload agent thật)', () => {
     expect(byLabel['Sự kiện'].value).toBe('HAGL vs Hà Nội FC')
     expect(byLabel['Tổng tiền'].value).toMatch(/1\.200\.000/)
     expect(byLabel['Tổng tiền'].strong).toBe(true)
+  })
+
+  it('hiện từng khu thay cho các dòng chi tiết một khu', () => {
+    wrap(
+      <BlockView
+        block={block('ConfirmAction', {
+          ...hold,
+          display: {
+            event: hold.display.event,
+            showtime: hold.display.showtime,
+            expires_at: hold.expires_at,
+            quantity: 5,
+            total: 1750000,
+            lines: [
+              { zone: 'GA', seating: 'STANDING', quantity: 3 },
+              { zone: 'VIP', seating: 'SEATED', seats: ['R1-1', 'R1-2'], quantity: 2 },
+            ],
+          },
+        })}
+      />,
+    )
+    expect(screen.getAllByRole('term').map((el) => el.textContent)).toEqual([
+      'Sự kiện',
+      'Suất',
+      'GA',
+      'VIP',
+      'Giữ chỗ đến',
+      'Tổng tiền',
+    ])
+    expect(screen.getByText('GA').nextElementSibling).toHaveTextContent('3 vé')
+    expect(screen.getByText('VIP').nextElementSibling).toHaveTextContent('R1-1, R1-2')
   })
 
   it('rows do agent gửi (thay đổi catalog) được ưu tiên', () => {

@@ -9,14 +9,17 @@ import { cn } from '@/lib/cn'
 import { toE164Phone } from '@/lib/phone'
 import { isEmail, isVnPhone } from '@/lib/validate'
 
+import { EventConfirmation } from '@/blocks/EventConfirmation'
+import { SeatLayoutConfirmation } from '@/blocks/SeatLayoutConfirmation'
 import { parseConfirmAction } from '@/blocks/payloads'
+import { usePricingProposal } from '@/blocks/usePricingProposal'
 import type { BlockProps } from '@/blocks/types'
 
 /**
  * Block `ConfirmAction` (Figma 10:137): agent đề xuất thao tác ghi (giữ ghế, tạo thanh toán…),
  * chỉ gọi API khi người dùng bấm "Đồng ý". Quyết định đi qua `onDecide`, block không tự gọi API.
  */
-export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }: BlockProps) {
+export function ConfirmAction({ block, actionState, onDecide, readOnly, stale, awaiting, onEventDraft }: BlockProps) {
   const p = parseConfirmAction(block)
   const seatSelection = useChatSidePanel()?.seatSelection
   const holdEdited =
@@ -46,8 +49,14 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
   const buyerInvalid = Object.values(buyerError).some(Boolean)
   const compactBuyer = payment && p.form === 'BUYER' && !buyerInvalid && !editingBuyer
 
+  const state = p.actionId ? actionState?.[p.actionId] : undefined
+  const resolved = state === 'confirmed' || state === 'rejected' || state === 'expired'
+  const busy = state === 'confirming'
+  const disabled = readOnly || busy || !p.actionId || !onDecide || !!stale
+  const pricingEdited = usePricingProposal(block, p.actionId, !!(disabled || resolved || awaiting), onEventDraft)
+
   function decide(decision: 'confirm' | 'reject') {
-    if (!p.actionId) return
+    if (!p.actionId || (decision === 'confirm' && pricingEdited)) return
     if (p.version) {
       const needBuyer = decision === 'confirm' && p.form === 'BUYER'
       if (needBuyer && buyerInvalid) return
@@ -67,11 +76,6 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
       })
     } else onDecide?.(p.actionId, decision)
   }
-  const state = p.actionId ? actionState?.[p.actionId] : undefined
-  const resolved = state === 'confirmed' || state === 'rejected' || state === 'expired'
-  const busy = state === 'confirming'
-  const disabled = readOnly || busy || !p.actionId || !onDecide || !!stale
-
   if (buyerCard && resolved) {
     const confirmed = state === 'confirmed'
     const label = confirmed ? 'Đã đồng ý' : state === 'rejected' ? 'Đã từ chối' : 'Đề xuất đã hết hạn'
@@ -117,6 +121,7 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
         )}
       </header>
       <h3 className="mt-3 type-h4">{p.title}</h3>
+      {(p.kind === 'PUBLISH_EVENT' || p.kind === 'UPDATE_EVENT_PRICING') && <EventConfirmation block={block} />}
       {buyerCard && p.order && (
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-3">
@@ -143,7 +148,8 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
           )}
         </div>
       )}
-      {p.rows.length > 0 && (
+      {p.kind === 'SEAT_LAYOUT' && <SeatLayoutConfirmation block={block} />}
+      {p.kind !== 'UPDATE_EVENT_PRICING' && p.rows.length > 0 && (
         <dl className="mt-4 space-y-2 rounded-md bg-canvas p-4 text-sm">
           {p.rows.map((r) => (
             <div key={r.label} className="grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-6">
@@ -256,7 +262,13 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
             <div className={cn('flex flex-wrap gap-2.5', buyerCard && 'flex-col')}>
               <Button
                 type="button"
-                disabled={disabled || holdEdited || (!!p.confirmPhrase && phrase !== p.confirmPhrase) || buyerInvalid}
+                disabled={
+                  disabled ||
+                  holdEdited ||
+                  pricingEdited ||
+                  (!!p.confirmPhrase && phrase !== p.confirmPhrase) ||
+                  buyerInvalid
+                }
                 onClick={() => decide('confirm')}
                 className={cn(
                   'h-auto rounded-pill bg-ink px-5 py-3 text-on-ink hover:bg-ink-raised',
@@ -278,6 +290,11 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
             {holdEdited && !readOnly && (
               <p className="mt-2 type-caption text-ink-secondary">
                 Bạn đã đổi lựa chọn. Bấm “Cập nhật đề xuất” trên sơ đồ ghế trước khi xác nhận.
+              </p>
+            )}
+            {pricingEdited && !readOnly && (
+              <p className="mt-2 type-caption text-ink-secondary">
+                Cập nhật đề xuất hoặc bỏ thay đổi trên sơ đồ để tiếp tục.
               </p>
             )}
             {stale && !readOnly && (

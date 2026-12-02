@@ -1,3 +1,5 @@
+import { keepsEventResult } from '@/features/chat/eventResult'
+import type { EventSubmission } from '@/blocks/eventPayloads'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import {
@@ -100,7 +102,9 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       const block = adminBlock(payload, `${turnId}-${seq}`)
       if (!block) return
       if (String(block.type) === 'ActionResult') {
-        emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
+        if (block.payload?.operation === 'SEAT_LAYOUT' || (adminSuggestions && keepsEventResult(block)))
+          emit('chat.block', { block })
+        else emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
         if (block.payload?.status === 'SUCCEEDED') turnInfo.current.successOperation = str(block.payload?.operation)
         const id = str(block.payload?.action_id)
         if (id) {
@@ -224,17 +228,17 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       if (controller) activeStream.current = controller
       try {
         const id = await ensureConversation()
-        if (!controller) {
-          const { label: _label, ...legacy } = body
-          await sendMessage(id, legacy)
-          return
-        }
-        const uploadIds = []
+        const uploadIds = [...(body.upload_ids ?? [])]
         for (const file of files) {
-          if (controller.signal.aborted) return
+          if (controller?.signal.aborted) return
           uploadIds.push(await uploadAdminSvg(file))
         }
-        if (controller.signal.aborted) return
+        if (controller?.signal.aborted) return
+        if (!controller) {
+          const { label: _label, ...legacy } = body
+          await sendMessage(id, { ...legacy, ...(uploadIds.length ? { upload_ids: uploadIds } : {}) })
+          return
+        }
         const text = body.text ?? body.label ?? body.block_event?.type ?? ''
         // Chỉ Buyer: Admin chưa có Ref cho các lựa chọn này, gửi kèm sẽ chỉ sinh cảnh báo.
         const selection =
@@ -244,11 +248,15 @@ export function useChat(agent: string, options: ChatOptions = {}) {
         await streamAdminChat(
           `/chat/conversations/${id}/messages`,
           {
-            command_id: crypto.randomUUID(),
+            command_id: body.command_id ?? crypto.randomUUID(),
             text,
             visible_action: visibleAction.current,
             ...(selection && { selection }),
-            ...(uploadIds.length ? { upload_ids: uploadIds } : {}),
+            ...(body.upload_ids || uploadIds.length ? { upload_ids: uploadIds } : {}),
+            ...(body.event_draft ? { event_draft: body.event_draft } : {}),
+            ...(body.showtime_draft ? { showtime_draft: body.showtime_draft } : {}),
+            ...(body.pricing_draft ? { pricing_draft: body.pricing_draft } : {}),
+            ...(body.venue_draft ? { venue_draft: body.venue_draft } : {}),
           },
           receiveAdminFrame,
           controller.signal,
@@ -270,6 +278,28 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       void post({ text: t }, files)
     },
     [streamProtocol, user, post],
+  )
+
+  const sendEventDraft = useCallback(
+    (text: string, draft: EventSubmission) => {
+      if (!user || !adminSuggestions || state.awaiting || activeStream.current) return false
+      dispatch({ type: 'supersede' })
+      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text })
+      void post({ text, ...draft, command_id: crypto.randomUUID() })
+      return true
+    },
+    [user, adminSuggestions, state.awaiting, post],
+  )
+
+  const sendVenueDraft = useCallback(
+    (text: string, draft: NonNullable<PostBody['venue_draft']>, uploadIds: [string, string]) => {
+      if (!user || !adminSuggestions || state.awaiting || activeStream.current) return false
+      dispatch({ type: 'supersede' })
+      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text })
+      void post({ text, venue_draft: draft, upload_ids: uploadIds, command_id: crypto.randomUUID() })
+      return true
+    },
+    [user, adminSuggestions, state.awaiting, post],
   )
 
   /** Gửi tin cho agent mà không hiện thành bong bóng của người dùng (vd ngữ cảnh từ trang chọn ghế). */
@@ -364,14 +394,34 @@ export function useChat(agent: string, options: ChatOptions = {}) {
           const { messages, pendingId } = await getAdminHistory(id)
           if (convRef.current !== current) return
           dispatch({ type: 'history', messages })
-          for (const item of messages)
+          const confirmedActions = new Set(
+            messages.flatMap((message) =>
+              (message.blocks ?? []).flatMap((block) => {
+                if (
+                  block.type !== 'ActionResult' ||
+                  (block.payload?.operation !== 'SEAT_LAYOUT' && !keepsEventResult(block)) ||
+                  block.payload?.status !== 'SUCCEEDED'
+                )
+                  return []
+                const actionId = str(block.payload.action_id)
+                return actionId ? [actionId] : []
+              }),
+            ),
+          )
+          for (const item of messages) {
             for (const block of item.blocks ?? []) {
               if (block.type !== 'ConfirmAction') continue
               const { actionId, version } = parseConfirmAction(block)
               if (!actionId) continue
               if (actionId === pendingId && version) visibleAction.current = { action_id: actionId, version }
-              else dispatch({ type: 'actionState', actionId, state: 'expired' })
+              else
+                dispatch({
+                  type: 'actionState',
+                  actionId,
+                  state: confirmedActions.has(actionId) ? 'confirmed' : 'expired',
+                })
             }
+          }
           return
         }
         const page = await listMessages(id)
@@ -420,6 +470,8 @@ export function useChat(agent: string, options: ChatOptions = {}) {
     state,
     send,
     sendHidden,
+    sendVenueDraft,
+    sendEventDraft,
     sendBlockEvent,
     showContext,
     decide,

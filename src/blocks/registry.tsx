@@ -1,6 +1,11 @@
-import type { ComponentType } from 'react'
+import { lazy, Suspense, type ComponentType } from 'react'
 
 import { normalizeBlock, type ChatBlockType } from '@/features/chat/chatApi'
+
+import { EventForm } from '@/blocks/EventForm'
+import { ShowtimeDraftForm } from '@/blocks/ShowtimeDraftForm'
+import { EventPricingForm } from '@/blocks/EventPricingForm'
+import { PublishCheck } from '@/blocks/PublishCheck'
 
 import { ActionResult } from './ActionResult'
 import { blockView } from './adminPayloads'
@@ -20,7 +25,18 @@ import { StatCards } from './StatCards'
 import { Ticket } from './Ticket'
 import { TicketList } from './TicketList'
 import type { BlockProps } from './types'
+import { VenueImportPreview } from '@/blocks/VenueImportPreview'
 import { ZoneAvailability } from './ZoneAvailability'
+
+const LazyVenueForm = lazy(() => import('@/blocks/VenueForm').then(({ VenueForm }) => ({ default: VenueForm })))
+
+function VenueForm(props: BlockProps) {
+  return (
+    <Suspense fallback={<output className="type-caption text-ink-secondary">Đang mở thẻ tạo sân…</output>}>
+      <LazyVenueForm {...props} />
+    </Suspense>
+  )
+}
 
 /** Mỗi ChatBlockType trong contract có đúng một component. Thêm type mới → TS báo thiếu ở đây. */
 const registry: Record<ChatBlockType, ComponentType<BlockProps>> = {
@@ -38,6 +54,12 @@ const registry: Record<ChatBlockType, ComponentType<BlockProps>> = {
   TicketList,
   AdminTable,
   ActionResult,
+  EventForm,
+  ShowtimeDraftForm,
+  EventPricingForm,
+  PublishCheck,
+  VenueForm,
+  VenueImportPreview,
 }
 
 /**

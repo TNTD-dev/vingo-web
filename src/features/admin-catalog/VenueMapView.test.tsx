@@ -376,4 +376,36 @@ describe('bộ xem SVG cấu hình sân', () => {
     fireEvent.pointerMove(zoneGa, { clientX: 220, clientY: 60, pointerId: 1 })
     expect(screen.getByRole('tooltip')).toHaveTextContent('Tooltip GA')
   })
+
+  it('SVG lớn chỉ tạo ghế đầu mỗi khu, nạp đủ ghế khi focus và giữ đúng nhóm', () => {
+    const many = (zone: string, count: number) =>
+      Array.from(
+        { length: count },
+        (_, i) =>
+          `<circle id="SEAT__${zone}__A__${String(i + 1).padStart(2, '0')}" cx="${130 + i}" cy="130" r="2" fill="#fff"/>`,
+      ).join('')
+    // Đệm comment để vượt ngưỡng tách ghế mà không cần hàng nghìn ghế.
+    const padding = `<!--${'x'.repeat(200_000)}-->`
+    const big = `<svg viewBox="0 0 1000 600"><rect id="BACKGROUND" width="1000" height="600" fill="white"/>${padding}<g id="ZONE__A1__SEATED"><path d="M100 100h100v100H100Z" fill="#aabbcc"/></g><g id="CONTENT__A1">${many('A1', 40)}</g></svg>`
+    const closed = setup(undefined, big)
+    expect(closed.container.querySelectorAll('[id^="SEAT__"]')).toHaveLength(1)
+    expect(closed.container.querySelector('[data-map-seat]')!.closest('[data-map-hidden]')).not.toBeNull()
+    closed.unmount()
+
+    const { container, props } = setup('A1', big)
+    const seats = container.querySelectorAll('[id^="SEAT__"]')
+    expect(seats).toHaveLength(40)
+    const last = container.querySelector('#SEAT__A1__A__40')!
+    expect(last.closest('[data-map-hidden]')).toBeNull()
+    expect(last).toHaveAttribute('data-map-seat')
+    expect(new Set(Array.from(seats, (s) => s.parentElement)).size).toBe(1)
+    fireEvent.click(last)
+    expect(props.onSeatClick).toHaveBeenCalledWith('SEAT__A1__A__40')
+  })
+
+  it('chế độ chỉ xem khu không tạo ghế nào', () => {
+    const { container } = render(<VenueMapView svg={source} zonesOnly onZoneClick={vi.fn()} onSeatClick={vi.fn()} />)
+    expect(container.querySelectorAll('[id^="SEAT__"]')).toHaveLength(0)
+    expect(container.querySelector('#ZONE__A1__SEATED')).not.toBeNull()
+  })
 })

@@ -3,7 +3,15 @@ import { describe, expect, it } from 'vitest'
 import type { GetAvailability200ZonesItem } from '@/api/generated/model'
 import type { ZoneRef } from '@/seatmap/svg'
 
-import { buildMapModel, holdBody, previewTotal, standingLimit, toggleSeat, type PickedSeat } from './seatSelection'
+import {
+  buildMapModel,
+  holdBody,
+  previewTotal,
+  standingLimit,
+  ticketCount,
+  toggleSeat,
+  type PickedSeat,
+} from './seatSelection'
 
 const seat = (id: string, price = 100_000, pair?: string): PickedSeat => ({
   seatId: id,
@@ -117,21 +125,32 @@ describe('holdBody / previewTotal / standingLimit', () => {
   const standing = { zoneId: 'z3', zoneCode: 'C-T2', zoneName: 'C', price: 120_000, quantity: 3, left: 500 }
 
   it('khu đứng gửi zone_id + quantity, khu ngồi gửi seat_ids, chưa chọn thì null', () => {
-    expect(holdBody([], standing)).toEqual({ zone_id: 'z3', quantity: 3 })
-    expect(holdBody([seat('s1'), seat('s2')], null)).toEqual({ seat_ids: ['s1', 's2'] })
-    expect(holdBody([], null)).toBeNull()
-    expect(holdBody([], { ...standing, quantity: 0 })).toBeNull()
+    expect(holdBody([], [standing])).toEqual({ zone_id: 'z3', quantity: 3 })
+    expect(holdBody([seat('s1'), seat('s2')], [])).toEqual({ seat_ids: ['s1', 's2'] })
+    expect(holdBody([], [])).toBeNull()
+    expect(holdBody([], [{ ...standing, quantity: 0 }])).toBeNull()
   })
 
+  it('giữ nhiều khu theo thứ tự chọn và bỏ dòng không có vé', () => {
+    const lines = [standing, { ...standing, quantity: -1 }, { ...standing, zoneId: 'z2', quantity: 1 }]
+    const expected = [
+      { zone_id: 'z3', quantity: 3 },
+      { zone_id: 'z2', quantity: 1 },
+    ]
+    expect(holdBody([], lines)).toEqual({ standing: expected })
+    expect(holdBody([seat('s1')], lines)).toEqual({ seat_ids: ['s1'], standing: expected })
+    expect(ticketCount([seat('s1')], lines)).toBe(5)
+    expect(previewTotal([seat('s1')], lines)).toBe(580000)
+  })
   it('tạm tính cộng giá từng ghế hoặc giá khu đứng × số lượng', () => {
-    expect(previewTotal([seat('s1', 1_200_000), seat('s2', 600_000)], null)).toBe(1_800_000)
-    expect(previewTotal([], standing)).toBe(360_000)
+    expect(previewTotal([seat('s1', 1_200_000), seat('s2', 600_000)], [])).toBe(1_800_000)
+    expect(previewTotal([], [standing])).toBe(360_000)
   })
 
   it('khu đứng bị chặn bởi giới hạn đơn và số chỗ còn', () => {
-    expect(standingLimit(6, 500)).toBe(6)
-    expect(standingLimit(6, 2)).toBe(2)
-    expect(standingLimit(6, 0)).toBe(0)
+    expect(standingLimit(6, 500, 4)).toBe(2)
+    expect(standingLimit(6, 2, 1)).toBe(2)
+    expect(standingLimit(6, 5, 7)).toBe(0)
   })
 })
 

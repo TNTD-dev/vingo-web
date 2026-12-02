@@ -201,6 +201,7 @@
   letter-spacing: -0.025em;
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 .admin-split {
   display: grid;
@@ -925,7 +926,6 @@
   }
   .admin-stat-value {
     font-size: 26px;
-    overflow-wrap: anywhere;
   }
   .admin-table {
     min-width: 600px;

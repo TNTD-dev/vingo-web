@@ -1,6 +1,6 @@
 import { ArrowUp, Mic } from 'lucide-react'
 import { IconSweep } from '@/design/IconSweep'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { cn } from '@/lib/cn'
 
@@ -43,6 +43,10 @@ type Props = {
   /** Báo khi người dùng đang gõ, để Vingo chuyển sang "Lắng nghe". */
   onListeningChange?: (listening: boolean) => void
   className?: string
+  /** Nút đính kèm nằm trong ô, cạnh nút micro. */
+  attachButton?: ReactNode
+  /** Tệp đã đính kèm, hiện thành hàng chip phía trên dòng nhập. */
+  attachments?: ReactNode
 }
 
 /** Ô chat Landing (Figma AskBar 24:24): gõ hoặc bấm Enter → vào Agent mode kèm câu đó. */
@@ -55,6 +59,8 @@ export function AskBar({
   onSubmit,
   onListeningChange,
   className,
+  attachButton,
+  attachments,
 }: Props) {
   const reduced = usePrefersReducedMotion()
   const coarse = useCoarsePointer()
@@ -84,11 +90,12 @@ export function AskBar({
     <form
       onSubmit={submit}
       className={cn(
-        'vg-glow-ring relative isolate flex w-full items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5',
+        'vg-glow-ring relative isolate flex w-full flex-wrap items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5',
         cta ? 'max-w-[828px] rounded-[25px] sm:gap-4' : 'max-w-[720px]',
         className,
       )}
     >
+      {attachments && <div className="w-full pl-1">{attachments}</div>}
       <span
         aria-hidden
         className={cn(
@@ -126,7 +133,7 @@ export function AskBar({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <kbd className="hidden rounded-[8px] bg-canvas px-2 py-1 type-mono-small text-ink-tertiary md:block">⌘K</kbd>
+        {attachButton}
         <button
           type="button"
           disabled

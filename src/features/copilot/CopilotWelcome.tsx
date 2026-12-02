@@ -37,13 +37,14 @@ export function CopilotWelcome({ send, canSend, onTypingChange, attach }: Welcom
     <div className="flex w-full flex-col items-center gap-5 sm:gap-7">
       <MascotLive mood="wave" className="size-[150px] sm:size-[190px]" />
       <h1 className="text-center type-h1">{name ? `Chào ${name}, hôm nay mình làm gì?` : 'Hôm nay mình làm gì?'}</h1>
-      <div className="-mb-2 flex w-full max-w-[760px] flex-col">{attach}</div>
       <AskBar
         sentences={SENTENCES}
         idleText="Giao việc cho Copilot… ví dụ “xử lý 4 đơn cần duyệt”"
         onSubmit={(q) => q.trim() && send(q)}
         onListeningChange={onTypingChange}
         className="max-w-[760px]"
+        attachButton={attach?.button}
+        attachments={attach?.chips}
       />
       <ul className="grid w-full max-w-[760px] grid-cols-2 gap-3 md:grid-cols-4">
         {SUGGESTIONS.map(({ icon: Icon, title, sample }) => (

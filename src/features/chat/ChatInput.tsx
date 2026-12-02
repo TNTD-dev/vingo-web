@@ -1,5 +1,5 @@
 import { ArrowUp, Mic } from 'lucide-react'
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 
 import { IconSweep } from '@/design/IconSweep'
@@ -17,10 +17,24 @@ type Props = {
   /** Dòng cam kết dưới ô nhập (mặc định theo buyer). */
   note?: string
   className?: string
+  /** Nút đính kèm nằm trong ô nhập, cạnh nút micro. */
+  attachButton?: ReactNode
+  /** Tệp đã đính kèm, hiện thành hàng chip phía trên dòng nhập. */
+  attachments?: ReactNode
 }
 
 /** Ô nhập chat (Figma ChatInput 10:376) + dòng cam kết "chỉ giữ ghế khi bạn bấm đồng ý". */
-export function ChatInput({ onSend, onTypingChange, placeholder, busy, canSend, note, className }: Props) {
+export function ChatInput({
+  onSend,
+  onTypingChange,
+  placeholder,
+  busy,
+  canSend,
+  note,
+  className,
+  attachButton,
+  attachments,
+}: Props) {
   const [value, setValue] = useState('')
   const loc = useLocation()
 
@@ -39,8 +53,9 @@ export function ChatInput({ onSend, onTypingChange, placeholder, busy, canSend, 
     <div className={cn('w-full max-w-[760px]', className)}>
       <form
         onSubmit={submit}
-        className="vg-glow-ring relative isolate flex items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5"
+        className="vg-glow-ring relative isolate flex flex-wrap items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5"
       >
+        {attachments && <div className="w-full pl-1">{attachments}</div>}
         <MascotAvatar className="size-10 sm:size-12" />
         <input
           value={value}
@@ -53,7 +68,7 @@ export function ChatInput({ onSend, onTypingChange, placeholder, busy, canSend, 
           placeholder={canSend ? placeholder : 'Đăng nhập để chat với Vingo'}
           className="min-w-0 flex-1 bg-transparent text-base font-light tracking-[0.02em] text-ink outline-none placeholder:text-ink-tertiary disabled:cursor-not-allowed"
         />
-        <kbd className="hidden rounded-[8px] bg-canvas px-2 py-1 type-mono-small text-ink-tertiary md:block">⌘K</kbd>
+        {attachButton}
         <button
           type="button"
           disabled

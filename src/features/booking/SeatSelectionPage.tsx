@@ -72,7 +72,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const [focus, setFocus] = useState<string>()
   const [tierFilter, setTierFilter] = useState<number | null>(null)
   const [picks, setPicks] = useState<PickedSeat[]>([])
-  const [standing, setStanding] = useState<Standing | null>(null)
+  const [standings, setStandings] = useState<Standing[]>([])
+  const seatLimit = max - ticketCount([], standings)
   // Ghế gợi ý khi SEAT_TAKEN (cùng khu, cùng số lượng).
   const [suggestion, setSuggestion] = useState<{ zoneId?: string; seatIds: string[] } | null>(null)
 
@@ -123,22 +124,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     setFocus(code)
     if (kind === 'STANDING') {
       const a = model?.byCode[code]
-      if (!a?.zone_id || !a.tier) return
-      // Khu đứng chọn số lượng; không trộn với ghế ngồi trong cùng một đơn.
-      if (picks.length) toast.info('Đã bỏ các ghế đang chọn vì khu đứng không chọn kèm ghế ngồi')
-      setPicks([])
-      setStanding((cur) =>
-        cur?.zoneId === a.zone_id
-          ? cur
-          : {
-              zoneId: a.zone_id!,
-              zoneCode: code,
-              zoneName: a.name ?? code,
-              price: a.tier!.price,
-              quantity: 1,
-              left: a.seats_left ?? 0,
-            },
-      )
+      if (a) addStanding(a, code)
     }
   }
 
@@ -152,6 +138,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
       'pair_seat_id' in s && typeof s.pair_seat_id === 'string' ? s.pair_seat_id : null
     const toPicked = (s: typeof api): PickedSeat => ({
       seatId: s.seat_id!,
+      zoneId: a.zone_id,
       svgId: seatSvgId(parsed.zone, s.row ?? '', s.number ?? 0),
       zoneCode: parsed.zone,
       zoneName: a.name ?? parsed.zone,
@@ -163,12 +150,11 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     })
     const apiPairId = pairSeatOf(api)
     const partnerApi = apiPairId ? apiSeats.find((s) => s.seat_id === apiPairId) : undefined
-    const result = toggleSeat(picks, toPicked(api), partnerApi && toPicked(partnerApi), max)
+    const result = toggleSeat(picks, toPicked(api), partnerApi && toPicked(partnerApi), seatLimit)
     if (result.error) {
       toast.error(`Tối đa ${max} vé cho mỗi đơn`)
       return
     }
-    setStanding(null)
     setPicks(result.picks)
   }
 
@@ -216,34 +202,35 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
       picks,
       listSeatToPicked(zone, seat),
       partner && partner.seat_id ? listSeatToPicked(zone, partner) : undefined,
-      max,
+      seatLimit,
     )
     if (result.error) {
       toast.error(`Mỗi đơn mua tối đa ${max} vé.`)
       return
     }
-    setStanding(null)
     setSuggestion(null)
     setPicks(result.picks)
   }
 
-  function onListStandingClick(zone: GetAvailability200ZonesItem) {
-    if (!zone.zone_id || !zone.tier) return
-    if (picks.length) toast.info('Đã bỏ các ghế đang chọn vì khu đứng không chọn kèm ghế ngồi')
-    setPicks([])
+  function addStanding(zone: GetAvailability200ZonesItem, code = zone.name ?? '') {
+    const { zone_id: zoneId, tier } = zone
+    if (!zoneId || !tier || standings.some((line) => line.zoneId === zoneId)) return
+    if (count >= max) {
+      toast.error(`Tối đa ${max} vé cho mỗi đơn`)
+      return
+    }
     setSuggestion(null)
-    setStanding((cur) =>
-      cur?.zoneId === zone.zone_id
-        ? cur
-        : {
-            zoneId: zone.zone_id!,
-            zoneCode: zone.name ?? '',
-            zoneName: zone.name ?? '',
-            price: zone.tier!.price,
-            quantity: 1,
-            left: zone.seats_left ?? 0,
-          },
-    )
+    setStandings([
+      ...standings,
+      {
+        zoneId,
+        zoneCode: code,
+        zoneName: zone.name ?? code,
+        price: tier.price,
+        quantity: 1,
+        left: zone.seats_left ?? 0,
+      },
+    ])
   }
 
   async function applySuggestion() {
@@ -278,10 +265,14 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   })
   // Một khoá cho một lần bấm; bấm lại sau lỗi (cùng lựa chọn) thì dùng lại khoá đó.
   const keyRef = useRef<{ sig: string; key: string }>(undefined)
-  const body = holdBody(picks, standing)
+  const body = holdBody(picks, standings)
 
   function submitHold() {
     if (!body) return
+    if (count > max) {
+      toast.error(`Tối đa ${max} vé cho mỗi đơn`)
+      return
+    }
     if (!user) {
       navigate(`/login?next=${encodeURIComponent(window.location.pathname)}`)
       return
@@ -315,7 +306,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
     )
   }
 
-  const count = ticketCount(picks, standing)
+  const count = ticketCount(picks, standings)
   const focusTier = focusAvail?.tier?.name
   const mapReady = Boolean(svg.data && model)
 
@@ -357,9 +348,9 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
               showtimeId={showtimeId}
               zones={availability.data?.zones ?? []}
               selected={selectedIds}
-              standingZoneId={standing?.zoneId}
+              standingZoneIds={standings.map((line) => line.zoneId)}
               onSeatClick={onListSeatClick}
-              onStandingClick={onListStandingClick}
+              onStandingClick={addStanding}
             />
           ) : (
             <>
@@ -438,13 +429,16 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
           {count > 0 ? (
             <Selection
               picks={picks}
-              standing={standing}
+              standings={standings}
               max={max}
               onRemove={(id) => setPicks((cur) => cur.filter((p) => p.seatId !== id))}
-              onQuantity={(q) => setStanding((cur) => (cur ? { ...cur, quantity: q } : cur))}
+              onQuantity={(id, quantity) =>
+                setStandings((cur) => cur.map((line) => (line.zoneId === id ? { ...line, quantity } : line)))
+              }
+              onRemoveStanding={(id) => setStandings((cur) => cur.filter((line) => line.zoneId !== id))}
               onClear={() => {
                 setPicks([])
-                setStanding(null)
+                setStandings([])
               }}
             />
           ) : (
@@ -476,7 +470,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
                   <img src={icons.sparkAgentSm} alt="" className="size-[11px]" />
                 </span>
                 <span className="type-body-m-strong text-foreground">
-                  Để Vingo chọn giúp {count} {standing ? 'vé' : 'ghế đẹp nhất'}
+                  Để Vingo chọn giúp {count} {standings.length ? 'vé' : 'ghế đẹp nhất'}
                 </span>
                 <img src={icons.arrowRight} alt="" className="size-3.5" />
               </Link>
@@ -719,28 +713,30 @@ function TierList({
 
 function Selection({
   picks,
-  standing,
+  standings,
+  onRemoveStanding,
   max,
   onRemove,
   onQuantity,
   onClear,
 }: {
   picks: PickedSeat[]
-  standing: Standing | null
+  standings: Standing[]
+  onRemoveStanding: (id: string) => void
   max: number
   onRemove: (seatId: string) => void
-  onQuantity: (q: number) => void
+  onQuantity: (id: string, q: number) => void
   onClear: () => void
 }) {
-  const total = previewTotal(picks, standing)
-  const limit = standing ? standingLimit(max, standing.left) : max
+  const total = previewTotal(picks, standings)
+  const count = ticketCount(picks, standings)
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between">
-        <h3 className="type-mono-label text-ink-secondary">{standing ? 'Khu đứng' : 'Ghế đã chọn'}</h3>
+        <h3 className="type-mono-label text-ink-secondary">{standings.length ? 'Vé đã chọn' : 'Ghế đã chọn'}</h3>
         <span className="flex items-center gap-3">
           <span className="type-mono-label text-ink-tertiary">
-            {ticketCount(picks, standing)} / {limit}
+            {count} / {max}
           </span>
           <button type="button" onClick={onClear} className="type-caption text-ink-tertiary hover:text-foreground">
             Bỏ chọn
@@ -748,8 +744,28 @@ function Selection({
         </span>
       </div>
 
-      {standing ? (
-        <div className="flex items-center justify-between gap-3 rounded-md bg-canvas p-3.5">
+      {picks.map((p) => (
+        <div key={p.seatId} className="flex items-center gap-3 rounded-md bg-canvas p-3">
+          <span className="size-3.5 shrink-0 rounded-[4px] bg-ink" />
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+            <span className="truncate type-body-m-strong text-foreground">
+              Khu {p.zoneName.replace(/-T\d+$/, '')} · Hàng {p.row} · Ghế {String(p.number).padStart(2, '0')}
+            </span>
+            <span className="type-caption text-ink-tertiary">{p.tierName ?? 'Ghế tiêu chuẩn'}</span>
+          </div>
+          <span className="shrink-0 type-body-m-strong text-foreground">{formatVnd(p.price)}</span>
+          <button
+            type="button"
+            aria-label={`Bỏ ghế ${p.row}${p.number}`}
+            onClick={() => onRemove(p.seatId)}
+            className="flex size-6 shrink-0 items-center justify-center rounded-pill text-ink-secondary outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+      ))}
+      {standings.map((standing) => (
+        <div key={standing.zoneId} className="flex items-center justify-between gap-3 rounded-md bg-canvas p-3.5">
           <div className="flex flex-col gap-0.5">
             <span className="type-body-m-strong text-foreground">
               Khu {standing.zoneName.replace(/-T\d+$/, '')} · Đứng
@@ -757,7 +773,11 @@ function Selection({
             <span className="type-caption text-ink-tertiary">{formatVnd(standing.price)} / vé</span>
           </div>
           <div className="flex items-center gap-1 rounded-pill bg-surface p-1">
-            <Stepper label="Giảm" disabled={standing.quantity <= 1} onClick={() => onQuantity(standing.quantity - 1)}>
+            <Stepper
+              label="Giảm"
+              disabled={standing.quantity <= 1}
+              onClick={() => onQuantity(standing.zoneId, standing.quantity - 1)}
+            >
               −
             </Stepper>
             <span className="min-w-6 text-center type-body-m-strong" aria-live="polite">
@@ -765,35 +785,22 @@ function Selection({
             </span>
             <Stepper
               label="Tăng"
-              disabled={standing.quantity >= limit}
-              onClick={() => onQuantity(standing.quantity + 1)}
+              disabled={standing.quantity >= standingLimit(max, standing.left, count - standing.quantity)}
+              onClick={() => onQuantity(standing.zoneId, standing.quantity + 1)}
             >
               +
             </Stepper>
           </div>
+          <button
+            type="button"
+            aria-label={`Bỏ khu ${standing.zoneName}`}
+            onClick={() => onRemoveStanding(standing.zoneId)}
+            className="shrink-0 rounded-pill p-1"
+          >
+            <X className="size-4" />
+          </button>
         </div>
-      ) : (
-        picks.map((p) => (
-          <div key={p.seatId} className="flex items-center gap-3 rounded-md bg-canvas p-3">
-            <span className="size-3.5 shrink-0 rounded-[4px] bg-ink" />
-            <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="truncate type-body-m-strong text-foreground">
-                Khu {p.zoneName.replace(/-T\d+$/, '')} · Hàng {p.row} · Ghế {String(p.number).padStart(2, '0')}
-              </span>
-              <span className="type-caption text-ink-tertiary">{p.tierName ?? 'Ghế tiêu chuẩn'}</span>
-            </div>
-            <span className="shrink-0 type-body-m-strong text-foreground">{formatVnd(p.price)}</span>
-            <button
-              type="button"
-              aria-label={`Bỏ ghế ${p.row}${p.number}`}
-              onClick={() => onRemove(p.seatId)}
-              className="flex size-6 shrink-0 items-center justify-center rounded-pill text-ink-secondary outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <X className="size-3.5" />
-            </button>
-          </div>
-        ))
-      )}
+      ))}
 
       <div className="flex flex-col gap-3 border-t border-line pt-3">
         <div className="flex items-baseline justify-between">

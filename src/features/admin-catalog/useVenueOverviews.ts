@@ -6,6 +6,8 @@ export function useVenueOverviews(venueId?: string, enabled = true) {
   return useQuery({
     queryKey: ['venue-overviews', venueId],
     enabled: !!venueId && enabled,
+    // Danh sách kèm SVG của mọi phiên bản: không tải lại mỗi lần đổi tab. Lưu sơ đồ mới sẽ làm mới (xem VenueWizardPage).
+    staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const result: VenueOverview[] = []
       const seen = new Set<string>()
