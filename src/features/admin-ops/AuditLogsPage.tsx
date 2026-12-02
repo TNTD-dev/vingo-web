@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router'
 import { useMutation } from '@tanstack/react-query'
 import { useListAuditLogs, listAuditLogs } from '@/api/generated/endpoints/admin-operations/admin-operations'
 import type { AuditLog, ListAuditLogsParams } from '@/api/generated/model'
-import { AdminPage, Panel, QueryState, Table, Pager, ErrorNotice } from '@/design/admin/AdminUi'
+import { AdminPage, Field, Panel, QueryState, Table, Pager, ErrorNotice } from '@/design/admin/AdminUi'
+import { DateTimeField } from '@/design/admin/DateTimePicker'
 import { AdminAction } from '@/design/admin/AdminAction'
 import { useCursor, dateText, csvText, download } from '@/design/admin/data'
 import { safeAuditJson } from './audit'
@@ -22,6 +23,11 @@ export default function AuditLogsPage() {
       activity_only: params.get('activity_only') === 'true' || undefined,
     },
     query = useListAuditLogs({ ...filters, cursor: paging.cursor, limit: 20 })
+  const setParam = (key: string, value: string) => {
+    const next = new URLSearchParams(params)
+    value ? next.set(key, value) : next.delete(key)
+    setParams(next)
+  }
   const selected = query.data?.data?.find((a) => a.id === selectedId) ?? query.data?.data?.[0]
   const csv = useMutation({
     mutationFn: async () => {
@@ -62,46 +68,43 @@ export default function AuditLogsPage() {
     >
       <ErrorNotice error={csv.error} />
       <Panel className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label>
-            Mã admin
-            <input
-              value={params.get('actor_id') ?? ''}
-              onChange={(e) => {
-                const next = new URLSearchParams(params)
-                e.target.value ? next.set('actor_id', e.target.value) : next.delete('actor_id')
-                setParams(next)
-              }}
-            />
-          </label>
-          <label>
-            Kết quả
-            <select
-              value={params.get('outcome') ?? ''}
-              onChange={(e) => {
-                const next = new URLSearchParams(params)
-                e.target.value ? next.set('outcome', e.target.value) : next.delete('outcome')
-                setParams(next)
-              }}
-            >
+        <div className="admin-audit-filters">
+          <Field label="Mã admin">
+            <input value={params.get('actor_id') ?? ''} onChange={(e) => setParam('actor_id', e.target.value)} />
+          </Field>
+          <Field label="Kết quả">
+            <select value={params.get('outcome') ?? ''} onChange={(e) => setParam('outcome', e.target.value)}>
               <option value="">Tất cả</option>
               <option value="SUCCEEDED">Thành công</option>
               <option value="FAILED">Thất bại</option>
               <option value="STARTED">Chưa hoàn tất</option>
             </select>
-          </label>
-          <label className="flex items-center gap-2">
+          </Field>
+          <label className="admin-audit-check">
             <input
               type="checkbox"
               checked={params.get('activity_only') === 'true'}
-              onChange={(e) => {
-                const next = new URLSearchParams(params)
-                e.target.checked ? next.set('activity_only', 'true') : next.delete('activity_only')
-                setParams(next)
-              }}
+              onChange={(e) => setParam('activity_only', e.target.checked ? 'true' : '')}
             />
             Chỉ hoạt động thay đổi thành công
           </label>
+          <Field label="Action">
+            <input
+              value={params.get('action') ?? ''}
+              placeholder="ADMIN_ACTIVITY, UPDATE_ACCOUNT…"
+              onChange={(e) => setParam('action', e.target.value)}
+            />
+          </Field>
+          {(['from', 'to'] as const).map((key) => (
+            <DateTimeField
+              key={key}
+              label={key === 'from' ? 'Từ thời điểm (giờ VN)' : 'Đến trước thời điểm (giờ VN)'}
+              value={
+                params.get(key) ? new Date(Date.parse(params.get(key)!) + 7 * 3600000).toISOString().slice(0, 16) : ''
+              }
+              onChange={(v) => setParam(key, v ? new Date(`${v}:00+07:00`).toISOString() : '')}
+            />
+          ))}
         </div>
       </Panel>
       {filters.entity && (
@@ -112,40 +115,6 @@ export default function AuditLogsPage() {
           </button>
         </p>
       )}
-      <Panel className="mb-4">
-        <div className="grid gap-3 sm:grid-cols-3">
-          <label>
-            Action
-            <input
-              value={params.get('action') ?? ''}
-              placeholder="ADMIN_ACTIVITY, UPDATE_ACCOUNT…"
-              onChange={(e) => {
-                const next = new URLSearchParams(params)
-                e.target.value ? next.set('action', e.target.value) : next.delete('action')
-                setParams(next)
-              }}
-            />
-          </label>
-          {(['from', 'to'] as const).map((key) => (
-            <label key={key}>
-              {key === 'from' ? 'Từ thời điểm (giờ VN)' : 'Đến trước thời điểm (giờ VN)'}
-              <input
-                type="datetime-local"
-                value={
-                  params.get(key) ? new Date(Date.parse(params.get(key)!) + 7 * 3600000).toISOString().slice(0, 16) : ''
-                }
-                onChange={(e) => {
-                  const next = new URLSearchParams(params)
-                  e.target.value
-                    ? next.set(key, new Date(`${e.target.value}:00+07:00`).toISOString())
-                    : next.delete(key)
-                  setParams(next)
-                }}
-              />
-            </label>
-          ))}
-        </div>
-      </Panel>
       <div className="admin-audit-grid">
         <Panel className="admin-table-panel">
           <QueryState query={query} empty={!query.data?.data?.length}>
