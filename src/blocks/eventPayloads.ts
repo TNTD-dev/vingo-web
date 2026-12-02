@@ -191,3 +191,80 @@ export function eventOperation(block: ChatBlock) {
     (operation === 'CREATE_EVENT' || operation === 'PUBLISH_EVENT' ? str(result.id) : undefined)
   return { operation, eventId, title: str(display.title) ?? str(p.event_title) ?? str(p.title), display }
 }
+
+export function readPricingProposal(block: ChatBlock) {
+  const { operation, display, eventId: displayedId } = eventOperation(block)
+  if (block.type !== 'ConfirmAction' || operation !== 'UPDATE_EVENT_PRICING' || !isRecord(display.pricing)) return
+  const raw = display.pricing
+  const eventId = str(raw.event_id) ?? displayedId
+  const layoutId = str(raw.layout_id)
+  if (!eventId || !layoutId || !Array.isArray(raw.tiers) || !Array.isArray(raw.zones)) return
+  const tierChanges = recList(display.changes).find((change) => change.field === 'price_tiers')
+  const changedTierIds = new Map(recList(tierChanges?.after).map((tier) => [str(tier.name), str(tier.id)]))
+  const tiers = recList(raw.tiers).flatMap((tier, index) => {
+    const name = str(tier.name)
+    const price = integer(tier.price)
+    if (!name?.trim() || price === undefined || price <= 0) return []
+    return [
+      {
+        id: str(tier.price_tier_id) ?? str(tier.id) ?? changedTierIds.get(name),
+        name,
+        price,
+        color: tierColor(tier.color) ?? tierColors[index % tierColors.length],
+        suggested: false,
+        ruleSummary: undefined,
+      },
+    ]
+  })
+  const zones = recList(raw.zones).flatMap((zone) => {
+    const id = str(zone.zone_id)
+    const code = str(zone.code)
+    if (!id || !code) return []
+    return [
+      {
+        id,
+        code,
+        label: str(zone.label) ?? code,
+        kind: zone.kind === 'STANDING' ? ('STANDING' as const) : ('SEATED' as const),
+        capacity: integer(zone.capacity),
+        enabled: typeof zone.sales_enabled === 'boolean' ? zone.sales_enabled : zone.tier_name !== null,
+        tierName: str(zone.tier_name),
+        suggested: false,
+      },
+    ]
+  })
+  if (
+    tiers.length !== raw.tiers.length ||
+    zones.length !== raw.zones.length ||
+    new Set(zones.map(({ id }) => id)).size !== zones.length ||
+    new Set(zones.map(({ code }) => code)).size !== zones.length
+  )
+    return
+  return { eventId, layout: { id: layoutId }, tiers, zones }
+}
+
+export function readPricingSummary(block: ChatBlock, proposal = readPricingProposal(block)) {
+  const { display } = eventOperation(block)
+  const summary = recList(isRecord(display.summary) ? display.summary.tiers : display.summary)
+  const entries = summary.length ? summary : (proposal?.tiers ?? [])
+  return entries.flatMap((entry, index) => {
+    const name = str(entry.name)
+    const price = integer(entry.price)
+    if (!name || price === undefined) return []
+    const counts = summary[index]
+    return [
+      {
+        name,
+        price,
+        color:
+          tierColor(entry.color) ??
+          proposal?.tiers.find((tier) => tier.name === name)?.color ??
+          tierColors[index % tierColors.length],
+        zoneCount:
+          integer(counts?.zone_count) ??
+          proposal?.zones.filter((zone) => zone.enabled && zone.tierName === name).length,
+        seatCount: integer(counts?.seat_count),
+      },
+    ]
+  })
+}

@@ -1,3 +1,4 @@
+import { Plus, Zap } from 'lucide-react'
 import { zoneLevel, zoneStand } from '@/blocks/zoneTraits'
 import { useCallback, useId, useMemo, useState } from 'react'
 import type { SeatLayoutZone } from '@/api/generated/model/seatLayoutZone'
@@ -135,6 +136,7 @@ function PricingFields({
   const [tiers, setTiers] = useState<Tier[]>(startingDraft.tiers)
   const [assignments, setAssignments] = useState(startingDraft.assignments)
   const [activeTier, setActiveTier] = useState(() => (tiers.length ? 0 : undefined))
+  const quickTier = tiers[activeTier ?? -1]
   const [autoResult, setAutoResult] = useState<{ before: typeof assignments; summary: string }>()
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [selectedZone, selectZone] = useState<string>()
@@ -279,18 +281,16 @@ function PricingFields({
   const chips = (indices: number[]) => (
     <div className="flex flex-wrap gap-1">
       {indices.map((i) => (
-        <Button
+        <button
           type="button"
-          variant="outline"
-          size="sm"
           key={pricing.zones[i].id}
           aria-label={`Chọn khu ${pricing.zones[i].code}`}
           aria-pressed={selectedZone === pricing.zones[i].code}
-          className={pricing.zones[i].suggested ? 'border-[1.5px] border-agent' : undefined}
+          className="cursor-pointer rounded-sm bg-muted px-2 py-1 type-mono-small text-ink hover:bg-line aria-pressed:bg-agent-soft"
           onClick={() => selectZone(pricing.zones[i].code)}
         >
           {pricing.zones[i].code}
-        </Button>
+        </button>
       ))}
     </div>
   )
@@ -345,6 +345,7 @@ function PricingFields({
                 ))}
               </EventSelect>
             </EventField>
+            {quickTier && <p className="type-body-m-strong">Gán vào {quickTier.name || 'Hạng chưa đặt tên'}:</p>}
             <div className="flex flex-wrap gap-1">
               {quickGroups.map(({ label, indices }) => (
                 <Button
@@ -356,18 +357,22 @@ function PricingFields({
                     activeTier === undefined ||
                     !indices.some((i) => assignments[i] !== null && assignments[i] !== activeTier)
                   }
+                  className="disabled:bg-canvas disabled:opacity-100"
+                  style={{ borderColor: quickTier?.color }}
                   onClick={() => assignGroup(indices)}
                 >
+                  <Plus aria-hidden className="size-3.5" style={{ color: quickTier?.color }} />
                   {label} · {indices.length}
                 </Button>
               ))}
               <Button
                 type="button"
-                variant="outline"
                 size="sm"
+                className="bg-ink text-on-ink hover:bg-ink-raised disabled:opacity-100"
                 disabled={!tiers.length || invalidTiers || !enabled.length}
                 onClick={autoAssign}
               >
+                <Zap aria-hidden className="size-3.5" />
                 Tự gán
               </Button>
             </div>

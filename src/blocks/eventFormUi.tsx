@@ -72,10 +72,10 @@ export function EventSelect({ children, className, ...props }: ComponentProps<'s
   )
 }
 
-export function useEventPreview(id: string | undefined, preview: EventPreview) {
+export function useEventPreview(id: string | undefined, preview: EventPreview | undefined) {
   const update = useVenuePanel()?.setEventPreview
   useEffect(() => {
-    update?.(id, preview)
+    if (preview) update?.(id, preview)
   }, [id, preview, update])
 }
 

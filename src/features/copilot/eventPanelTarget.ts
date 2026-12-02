@@ -1,5 +1,12 @@
 import type { EventPanelTarget } from '@/blocks/eventPanelState'
-import { eventOperation, readChecks, readEventForm, readPricingForm, readShowtimeForm } from '@/blocks/eventPayloads'
+import {
+  eventOperation,
+  readChecks,
+  readEventForm,
+  readPricingForm,
+  readPricingProposal,
+  readShowtimeForm,
+} from '@/blocks/eventPayloads'
 import { root, str } from '@/blocks/payloads'
 import type { ChatBlock } from '@/features/chat/chatApi'
 import type { ChatItem } from '@/features/chat/chatReducer'
@@ -57,7 +64,10 @@ export function targetForEvent(block: ChatBlock, items: ChatItem[]): EventPanelT
         step: eventSteps[operation],
         block,
         title,
-        eventId: block.type === 'ActionResult' ? eventResultId(block, items) : eventId,
+        eventId:
+          block.type === 'ActionResult'
+            ? eventResultId(block, items)
+            : (readPricingProposal(block)?.eventId ?? eventId),
       }
     }
   }

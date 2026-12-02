@@ -5,7 +5,8 @@ import type { EventDetail, SeatLayoutOverview } from '@/api/generated/model'
 import type { EventPanelTarget, EventPreview, Pricing } from '@/blocks/eventPanelState'
 import { ZoneAssignment, zoneCapacity } from '@/blocks/EventPricingForm'
 import { eventVnd } from '@/blocks/eventFormUi'
-import { readPricingForm, readShowtimeForm, tierColor, tierColors } from '@/blocks/eventPayloads'
+import { readPricingForm, readPricingProposal, readShowtimeForm, tierColor, tierColors } from '@/blocks/eventPayloads'
+import { parseConfirmAction } from '@/blocks/payloads'
 import { useVenuePanel } from '@/blocks/venuePanelContext'
 import { Button } from '@/design/ui/button'
 import { cn } from '@/lib/cn'
@@ -39,7 +40,11 @@ export function EventPanelBody({ target }: { target: EventPanelTarget }) {
   const [now] = useState(Date.now)
   const event = usePanelEvent(target)
   const preview = usePreview(target)
-  const layoutId = event.data?.seat_layout_id ?? target.layout?.id
+  const panel = useVenuePanel()
+  const proposal = readPricingProposal(target.block)
+  const proposalId = proposal && parseConfirmAction(target.block).actionId
+  const proposalPreview = proposalId ? panel?.eventPreviews?.get(proposalId) : undefined
+  const layoutId = proposal?.layout.id ?? event.data?.seat_layout_id ?? target.layout?.id
   const layout = useGetSeatLayout(layoutId ?? '', {
     query: { enabled: !!layoutId && (!!target.eventId || target.step !== 1) },
   })
@@ -48,11 +53,32 @@ export function EventPanelBody({ target }: { target: EventPanelTarget }) {
     .sort((a, b) => Date.parse(a.starts_at!) - Date.parse(b.starts_at!))[0]?.starts_at
   const tiers = event.data?.price_tiers ?? event.data?.ticket_types ?? []
   const showtime = preview?.step === 2 ? preview.form : readShowtimeForm(target.block)
-  const pricing =
-    preview?.step === 3 && target.block.type !== 'ActionResult'
-      ? preview.pricing
-      : (readPricingForm(target.block) ?? savedPricing(target, event.data, layout.data))
   const zones = layout.data?.zones
+  const editingForm =
+    preview?.step === 3 &&
+    target.block.type !== 'ActionResult' &&
+    preview.pricing.eventId === target.eventId &&
+    !preview.proposal &&
+    (target.block.type === 'EventPricingForm' || (preview.unsentEdits && !preview.locked))
+      ? preview
+      : undefined
+  const editor = editingForm ?? (proposalPreview?.step === 3 ? proposalPreview : undefined)
+  const proposedPricing = proposalPreview?.step === 3 ? proposalPreview.pricing : proposal
+  const metadata = new Map(zones?.map((zone) => [zone.id, zone]))
+  const pricing =
+    editingForm?.pricing ??
+    (proposedPricing && {
+      ...proposedPricing,
+      eventStatus: event.data?.status,
+      zones: proposedPricing.zones.map((zone) => {
+        const details = metadata.get(zone.id)
+        return details ? { ...zone, label: details.label, kind: details.kind, capacity: details.capacity } : zone
+      }),
+    }) ??
+    readPricingForm(target.block) ??
+    savedPricing(target, event.data, layout.data)
+  const completeProposal =
+    !zones || (zones.length === proposal?.zones.length && proposal.zones.every((zone) => metadata.has(zone.id)))
   const enabled = zones?.filter((zone) => !event.data?.disabled_zone_ids?.includes(zone.id))
   const priced = new Set(
     event.data?.zone_prices?.filter((zone) => zone.ticket_type_id || zone.price_tier_id).map((zone) => zone.zone_id),
@@ -73,7 +99,6 @@ export function EventPanelBody({ target }: { target: EventPanelTarget }) {
     event.data?.poster_desktop_url ??
     event.data?.poster_mobile_url ??
     (preview?.step === 1 ? preview.poster : undefined)
-  const panel = useVenuePanel()
   return (
     <>
       <ol aria-label="Các bước tạo sự kiện" className="grid grid-cols-4 gap-1">
@@ -112,7 +137,8 @@ export function EventPanelBody({ target }: { target: EventPanelTarget }) {
       {target.step === 3 && pricing && (
         <PricingMap
           pricing={pricing}
-          preview={target.block.type === 'EventPricingForm' && preview?.step === 3 ? preview : undefined}
+          preview={editor}
+          canUpdate={completeProposal && event.data?.status !== 'CANCELLED'}
         />
       )}
       {target.step === 4 && (
@@ -336,9 +362,6 @@ function savedPricing(target: EventPanelTarget, event?: EventDetail, layout?: Se
     tiers,
     layout: {
       id: event.seat_layout_id ?? target.layout?.id ?? '',
-      name: layout.name,
-      type: layout.layout_type,
-      venue: event.venue?.name ?? target.layout?.venue ?? '',
     },
     zones: layout.zones.map((zone) => ({
       ...zone,
@@ -349,14 +372,23 @@ function savedPricing(target: EventPanelTarget, event?: EventDetail, layout?: Se
   }
 }
 
-function PricingMap({ pricing, preview }: { pricing: Pricing; preview?: Extract<EventPreview, { step: 3 }> }) {
+function PricingMap({
+  pricing,
+  preview,
+  canUpdate,
+}: {
+  pricing: Pricing
+  preview?: Extract<EventPreview, { step: 3 }>
+  canUpdate: boolean
+}) {
   const map = useEventMap(pricing.layout.id)
   const [viewZone, setViewZone] = useState<string>()
   const selectedCode = preview?.selectedZone ?? viewZone
   const selected = pricing.zones.find((zone) => zone.code === selectedCode)
   const select = preview?.selectZone ?? setViewZone
   const activeTier = preview?.activeTier
-  const assigning = preview && !preview.locked && activeTier !== undefined
+  const editable = preview && !preview.locked && (!preview.proposal || canUpdate)
+  const assigning = editable && activeTier !== undefined
   const clickZone = assigning ? preview.toggleZone : select
   const tones = useMemo(() => {
     const colors: Record<string, { fill: string }> = {}
@@ -405,20 +437,19 @@ function PricingMap({ pricing, preview }: { pricing: Pricing; preview?: Extract<
           />
         </div>
       )}
-      {preview && !preview.locked && (
-        <p className="type-caption text-ink-secondary">Chọn hạng vé rồi bấm khu trên sơ đồ để gán hoặc bỏ gán.</p>
-      )}
+      {editable && <p className="type-caption text-ink-secondary">Chọn hạng vé rồi bấm khu trên sơ đồ để đổi hạng.</p>}
       <ul aria-label="Chú giải hạng vé" className="flex flex-wrap gap-2">
         {pricing.tiers.map((tier, i) => {
           const label = (
             <>
               <span className="mr-1 inline-block size-2 rounded-full" style={{ background: tier.color }} />
-              {tier.name || 'Hạng chưa đặt tên'}
+              {tier.name || 'Hạng chưa đặt tên'} ·{' '}
+              {pricing.zones.filter((zone) => zone.enabled && zone.tierName === tier.name).length} khu
             </>
           )
           return (
             <li key={i}>
-              {preview && !preview.locked ? (
+              {editable ? (
                 <Button
                   type="button"
                   size="sm"
@@ -437,11 +468,34 @@ function PricingMap({ pricing, preview }: { pricing: Pricing; preview?: Extract<
       </ul>
       {selected &&
         preview &&
-        !preview.locked &&
+        !preview.proposal &&
+        editable &&
         !assigning &&
         (selected.enabled || pricing.eventStatus === 'DRAFT') && (
           <ZoneAssignment key={selected.code} zone={selected} pricing={pricing} assign={preview.assign} />
         )}
+      {preview?.proposal && preview.proposal.changed > 0 && (
+        <div className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-canvas p-2">
+          <output className="type-caption">Đã đổi {preview.proposal.changed} khu</output>
+          <Button
+            type="button"
+            size="sm"
+            disabled={preview.locked || !preview.proposal.valid || !canUpdate}
+            onClick={preview.proposal.update}
+          >
+            Cập nhật đề xuất
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={preview.locked}
+            onClick={preview.proposal.discard}
+          >
+            Bỏ thay đổi
+          </Button>
+        </div>
+      )}
     </section>
   )
 }

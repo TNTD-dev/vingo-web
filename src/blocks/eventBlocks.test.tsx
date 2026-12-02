@@ -246,9 +246,11 @@ it('gán nhanh theo khán đài, tầng, khu gần sân, mã VIP và các khu c�
   const group = (name: string) => screen.getByRole('button', { name })
   expectMissing(1, 4)
   expect(tier).toHaveValue('0')
+  expect(screen.getByText('Gán vào VIP:')).toBeInTheDocument()
   await user.click(group('Khán đài Đông · 2'))
   expectMissing(2, 3)
   await user.selectOptions(tier, '1')
+  expect(screen.getByText('Gán vào Phổ thông:')).toBeInTheDocument()
   await user.click(group('Tầng 3 · 2'))
   expectMissing(3, 2)
   await user.click(group('Gần sân · 2'))
@@ -439,7 +441,7 @@ it('hiện PASS, WARN và ghi chú trong xác nhận công bố', () => {
   expect(screen.getByText('Sau khi công bố, người mua thấy sự kiện ngay.')).toBeInTheDocument()
 })
 
-it('hiện các bước và bảng trước/sau trong xác nhận lưu giá', () => {
+it('thu gọn bảng trước/sau của đề xuất giá cũ', async () => {
   render(
     <BlockView
       block={{
@@ -453,6 +455,9 @@ it('hiện các bước và bảng trước/sau trong xác nhận lưu giá', ()
     />,
   )
   expect(screen.getByRole('heading', { name: 'Lưu hạng vé & giá' })).toBeInTheDocument()
+  const details = screen.getByText('Xem chi tiết khu')
+  expect(details.closest('details')).not.toHaveAttribute('open')
+  await userEvent.click(details)
   expect(screen.getByRole('list', { name: 'Các bước sẽ chạy' })).toHaveTextContent('Gán giá theo khu')
   const table = within(screen.getByRole('table'))
   expect(table.getByRole('cell', { name: '450.000 đ' })).toBeInTheDocument()
@@ -484,4 +489,21 @@ it('lấy khán đài và tầng từ mã khu khi sơ đồ không trả các tr
   expect(zoneLevel('A-T2-Z05-VIP')).toBe(2)
   expect(zoneLevel('B-T5-Z09')).toBe(5)
   expect(zoneLevel('GA')).toBeUndefined()
+})
+
+it('hiển thị tóm tắt dạng mảng khi đề xuất thiếu sơ đồ và số ghế', () => {
+  render(
+    <BlockView
+      block={{
+        type: 'ConfirmAction',
+        payload: {
+          operation: 'UPDATE_EVENT_PRICING',
+          display: { summary: [{ name: 'VIP', price: 800000, zone_count: 2 }] },
+        },
+      }}
+    />,
+  )
+  const summary = screen.getByRole('list', { name: 'Tóm tắt hạng vé' })
+  expect(summary).toHaveTextContent('VIP')
+  expect(summary).toHaveTextContent('2 khu · — ghế')
 })

@@ -1,6 +1,10 @@
-import { eventOperation, readChecks } from '@/blocks/eventPayloads'
+import { eventOperation, readChecks, readPricingProposal, readPricingSummary } from '@/blocks/eventPayloads'
 import { PublishChecks } from '@/blocks/PublishCheck'
 import { isRecord, recList, root, str, strList } from '@/blocks/payloads'
+import { eventVnd } from '@/blocks/eventFormUi'
+import { useVenuePanel } from '@/blocks/venuePanelContext'
+import { Button } from '@/design/ui/button'
+import { targetForEvent } from '@/features/copilot/eventPanelTarget'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
 const steps: Record<string, string> = {
@@ -32,6 +36,7 @@ function displayValue(value: unknown): string {
 }
 
 export function EventConfirmation({ block }: { block: ChatBlock }) {
+  const panel = useVenuePanel()
   const { operation, display } = eventOperation(block)
   if (operation === 'PUBLISH_EVENT') {
     const checks = readChecks(display.checks)
@@ -64,38 +69,89 @@ export function EventConfirmation({ block }: { block: ChatBlock }) {
           },
         ]
       })
+  const proposal = readPricingProposal(block)
+  const summary = readPricingSummary(block, proposal)
+  const disabledCount =
+    proposal?.zones.filter((zone) => !zone.enabled).length ??
+    recList(display.changes).find((change) => change.field === 'disabled_zone_ids')?.after
+  const off = Array.isArray(disabledCount) ? disabledCount.length : disabledCount
+  const target = targetForEvent(block, [])
   return (
     <div className="mt-4 space-y-3">
       {str(display.title) && <p className="type-body-m-strong">{str(display.title)}</p>}
-      {runs.length > 0 && (
-        <ol aria-label="Các bước sẽ chạy" className="list-decimal space-y-1 pl-5 type-body-m">
-          {runs.map((step) => (
-            <li key={step}>{steps[step]}</li>
+      {summary.length > 0 && (
+        <ul aria-label="Tóm tắt hạng vé" className="space-y-2">
+          {summary.map(({ name, price, color, zoneCount, seatCount }, i) => (
+            <li key={i} className="flex flex-wrap items-baseline gap-x-2 type-caption">
+              <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: color }} />
+              <span className="font-semibold">{name}</span>
+              <span>{eventVnd(price)}</span>
+              <span className="text-ink-secondary">
+                {zoneCount ?? '—'} khu · {seatCount?.toLocaleString('vi-VN') ?? '—'} ghế
+              </span>
+            </li>
           ))}
-        </ol>
+        </ul>
       )}
-      {rows.length > 0 && (
-        <table className="w-full table-fixed text-left type-caption">
-          <thead>
-            <tr>
-              <th>Thay đổi</th>
-              <th>Trước</th>
-              <th>Sau</th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map(({ label, before, after }, index) => (
-              <tr key={index} className="border-t border-line align-top wrap-anywhere">
-                <th scope="row" className="py-2 pr-2">
-                  {label}
-                </th>
-                <td className="py-2 pr-2">{before}</td>
-                <td className="py-2">{after}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {typeof off === 'number' && off > 0 && <p className="type-caption">Không bán: {off} khu</p>}
+      {panel && target && (
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          onClick={() =>
+            panel.open(panel.target?.mode === 'event' && panel.target.block === block ? panel.target : target)
+          }
+        >
+          Xem trên sơ đồ
+        </Button>
       )}
+      {proposal?.zones.length || runs.length || rows.length ? (
+        <details className="space-y-2">
+          <summary className="w-fit cursor-pointer type-caption text-ink-secondary">Xem chi tiết khu</summary>
+          {proposal?.zones.length ? (
+            <ul className="divide-y divide-line type-caption">
+              {proposal.zones.map((zone) => (
+                <li key={zone.id} className="py-1">
+                  {zone.code} · {zone.enabled ? (zone.tierName ?? 'Chưa có hạng') : 'Không bán'}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              {runs.length > 0 && (
+                <ol aria-label="Các bước sẽ chạy" className="list-decimal space-y-1 pl-5 type-body-m">
+                  {runs.map((step) => (
+                    <li key={step}>{steps[step]}</li>
+                  ))}
+                </ol>
+              )}
+              {rows.length > 0 && (
+                <table className="w-full table-fixed text-left type-caption">
+                  <thead>
+                    <tr>
+                      <th>Thay đổi</th>
+                      <th>Trước</th>
+                      <th>Sau</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map(({ label, before, after }, index) => (
+                      <tr key={index} className="border-t border-line align-top wrap-anywhere">
+                        <th scope="row" className="py-2 pr-2">
+                          {label}
+                        </th>
+                        <td className="py-2 pr-2">{before}</td>
+                        <td className="py-2">{after}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              )}
+            </>
+          )}
+        </details>
+      ) : null}
     </div>
   )
 }

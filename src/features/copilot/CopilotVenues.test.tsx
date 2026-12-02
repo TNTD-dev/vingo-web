@@ -526,7 +526,7 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   expect(eventPanel.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
   const zone = eventPanel.querySelector('[data-map-zone="A"]')!
   expect(zone).toBeInTheDocument()
-  expect(panel().getByRole('button', { name: 'VIP' })).toHaveAttribute('aria-pressed', 'true')
+  expect(panel().getByRole('button', { name: 'VIP · 1 khu' })).toHaveAttribute('aria-pressed', 'true')
   fireEvent.click(zone)
   expect(screen.getByRole('button', { name: 'Xem lại & lưu' })).toBeDisabled()
   expect(screen.getByText('Còn 1 khu bật bán chưa được gán hạng vé.')).toBeInTheDocument()
@@ -644,4 +644,125 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   await user.click(await screen.findByRole('button', { name: 'Đồng ý' }))
   expect(await screen.findByRole('link', { name: 'Mở trang sự kiện' })).toHaveAttribute('href', '/events/event-1')
   expect(await screen.findByRole('button', { name: 'Xem doanh thu của sự kiện' })).toBeInTheDocument()
+})
+
+it('tô SVG ghép theo đề xuất, khoá Đồng ý khi đổi khu và gửi đầy đủ pricing_draft', async () => {
+  const code = 'A-T2-Z01'
+  const complexZoneId = `ZONE__${code}__SEATED`
+  const zones = [
+    { id: 'zone-a', code, kind: 'SEATED' },
+    { id: 'zone-b', code: 'B-T2-Z01', kind: 'SEATED' },
+  ]
+  vi.mocked(useGetSeatLayout).mockReturnValue({
+    data: { overview_id: 'overview-id', zones },
+  } as ReturnType<typeof useGetSeatLayout>)
+  vi.mocked(getSeatLayoutSvg).mockResolvedValue(
+    new Blob([
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+      <g id="${complexZoneId}"><path d="M 10 10 H 70 V 60 H 10 Z"/></g>
+      <g id="CONTENT__${code}"><circle id="SEAT__${code}__A__01" cx="15" cy="16" r="2"/></g>
+      <rect id="ZONE__B-T2-Z01__SEATED" x="100" y="100" width="50" height="50"/>
+    </svg>`,
+    ]),
+  )
+  const tiers = [
+    { name: 'VIP', price: 800000, color: '#E4572E' },
+    { name: 'Phổ thông', price: 450000, color: '#4EA8DE' },
+  ]
+  const display = {
+    changes: [{ field: 'price_tiers', after: [{ ...tiers[0], id: 'existing-tier' }, tiers[1]] }],
+    pricing: {
+      event_id: 'event-1',
+      layout_id: 'layout-event',
+      tiers,
+      zones: [
+        { zone_id: 'zone-a', code, tier_name: 'VIP', sales_enabled: true },
+        { zone_id: 'zone-b', code: 'B-T2-Z01', tier_name: null, sales_enabled: false },
+      ],
+    },
+    summary: {
+      enabled_zones: 1,
+      total_zones: 2,
+      tiers: [
+        { ...tiers[0], zone_count: 1, seat_count: 1 },
+        { ...tiers[1], zone_count: 0, seat_count: 0 },
+      ],
+    },
+  }
+  const user = showCopilot(
+    [
+      {
+        id: 'proposal',
+        type: 'ConfirmAction',
+        payload: { action_id: 'proposal-1', version: 1, operation: 'UPDATE_EVENT_PRICING', display },
+      },
+    ],
+    'proposal-1',
+  )
+
+  const panel = await screen.findByRole('complementary', { name: 'Sự kiện' })
+  const withinPanel = within(panel)
+  await withinPanel.findByRole('button', { name: 'Phóng to' })
+  const surface = panel.querySelector<SVGElement>(`[id="${complexZoneId}"]`)!
+  expect(panel.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
+  expect(surface).toHaveAttribute('data-map-colored')
+  expect(surface.style.getPropertyValue('--zone-custom-fill')).toBe('#E4572E')
+  expect(panel.querySelector('[id="ZONE__B-T2-Z01__SEATED"]')).toHaveAttribute('data-map-status', 'off')
+  const card = within(screen.getByRole('region', { name: 'Cần bạn xác nhận' }))
+  expect(card.getByRole('list', { name: 'Tóm tắt hạng vé' })).toHaveTextContent('1 khu · 1 ghế')
+  expect(card.getByText('Không bán: 1 khu')).toBeInTheDocument()
+  expect(card.getByText('Xem chi tiết khu').closest('details')).not.toHaveAttribute('open')
+  await user.click(withinPanel.getByRole('button', { name: 'Đóng panel sự kiện' }))
+  await user.click(card.getByRole('button', { name: 'Xem trên sơ đồ' }))
+
+  const newPanel = await screen.findByRole('complementary', { name: 'Sự kiện' })
+  const editPanel = within(newPanel)
+  await editPanel.findByRole('button', { name: 'Phóng to' })
+  const editableZone = newPanel.querySelector<SVGElement>(`[id="${complexZoneId}"]`)!
+  const agree = card.getByRole('button', { name: 'Đồng ý' })
+  expect(agree).toBeEnabled()
+  await user.click(editPanel.getByRole('button', { name: 'Phổ thông · 0 khu' }))
+  fireEvent.click(editableZone)
+  expect(editableZone.style.getPropertyValue('--zone-custom-fill')).toBe('#4EA8DE')
+  expect(editPanel.getByText('Đã đổi 1 khu')).toBeInTheDocument()
+  expect(agree).toBeDisabled()
+  expect(card.getByText(/Cập nhật đề xuất hoặc bỏ thay đổi/)).toBeInTheDocument()
+  await user.click(editPanel.getByRole('button', { name: 'Bỏ thay đổi' }))
+  expect(editableZone.style.getPropertyValue('--zone-custom-fill')).toBe('#E4572E')
+  expect(agree).toBeEnabled()
+
+  fireEvent.click(editableZone)
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'ConfirmAction',
+      action_id: 'proposal-2',
+      operation: 'UPDATE_EVENT_PRICING',
+      display: {
+        ...display,
+        pricing: {
+          ...display.pricing,
+          zones: [{ ...display.pricing.zones[0], tier_name: 'Phổ thông' }, display.pricing.zones[1]],
+        },
+      },
+    },
+  })
+  await user.click(editPanel.getByRole('button', { name: 'Cập nhật đề xuất' }))
+  expect(streamAdminChat).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      pricing_draft: {
+        event_id: 'event-1',
+        tiers: [{ ...tiers[0], price_tier_id: 'existing-tier' }, tiers[1]],
+        zones: [
+          { zone_id: 'zone-a', tier_name: 'Phổ thông' },
+          { zone_id: 'zone-b', tier_name: null },
+        ],
+      },
+    }),
+    expect.any(Function),
+    expect.anything(),
+  )
+  await waitFor(() => expect(screen.getAllByRole('region', { name: 'Cần bạn xác nhận' })).toHaveLength(2))
+  expect(card.queryByRole('button', { name: 'Đồng ý' })).not.toBeInTheDocument()
 })
