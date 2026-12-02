@@ -3,20 +3,23 @@ import { parseSeatId } from '@/seatmap/svg'
 /** SVG từ ngưỡng này mới tách ghế: bản đồ nhỏ giữ đường dựng cũ cho đơn giản. */
 export const LAZY_SEAT_MIN_LENGTH = 200_000
 
+/** Class của nhóm giữ chỗ; còn sau sanitizeSvg và mergeLayers (data-* thì không). */
+export const SEAT_RUN_CLASS = 'vg-seat-run-'
+
 const SEAT_TAG = /<(?:circle|rect|ellipse|path|polygon|use)\b[^>]*?\sid="(SEAT__[^"]+)"[^>]*\/>/g
 const HAS_FILL = /\sfill="(?!none")[^"]+"/
 
 export type SeatSplit = {
   /** SVG đã thay mỗi cụm ghế liền nhau bằng một nhóm giữ chỗ chứa đúng ghế đầu tiên. */
   svg: string
-  /** Phần ghế còn lại của từng nhóm giữ chỗ (chỉ số trùng `data-map-seat-run`), chưa tạo node DOM. */
+  /** Phần ghế còn lại của từng nhóm giữ chỗ (chỉ số trùng class `vg-seat-run-K`), chưa tạo node DOM. */
   runs: string[]
 }
 
 /**
  * Tách ghế khỏi chuỗi SVG trước khi trình duyệt parse: ghế chiếm gần hết dung lượng và số node,
  * nhưng chỉ cần khi người dùng zoom vào khu. Mỗi cụm ghế liền nhau cùng khu (đúng cách `VenueMapView` đã gom
- * nhóm) được thay bằng `<g data-map-seat-layer data-map-seat-run>` đặt đúng chỗ cũ, nên thứ tự vẽ và `transform` của
+ * nhóm) được thay bằng `<g class="vg-seat-run-K">` đặt đúng chỗ cũ, nên thứ tự vẽ và `transform` của
  * nhóm cha không đổi. Ghế không khớp mẫu (có phần tử con, không có fill, mã lạ) được giữ nguyên trong SVG.
  * `drop` bỏ hẳn ghế, dùng cho chế độ chỉ xem khu.
  */
@@ -30,7 +33,7 @@ export function splitSeatRuns(svg: string, mode: 'lazy' | 'drop'): SeatSplit {
     if (!run) return
     out += svg.slice(emitted, run.start)
     if (mode === 'lazy') {
-      out += `<g data-map-seat-layer="${run.zone}" data-map-seat-run="${runs.length}">${run.first}</g>`
+      out += `<g class="${SEAT_RUN_CLASS}${runs.length}">${run.first}</g>`
       runs.push(run.rest.join(''))
     }
     emitted = run.end

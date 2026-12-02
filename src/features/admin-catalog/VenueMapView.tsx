@@ -20,7 +20,7 @@ import {
   zoomVenueView,
 } from './venueMapGeometry'
 import { SeatMapMinimap } from '@/seatmap/SeatMapMinimap'
-import { LAZY_SEAT_MIN_LENGTH, splitSeatRuns } from './venueMapSeats'
+import { LAZY_SEAT_MIN_LENGTH, SEAT_RUN_CLASS, splitSeatRuns } from './venueMapSeats'
 import './venue-console.css'
 
 export type VenueGate = { id: string; zone?: string; number: string }
@@ -36,6 +36,8 @@ function parseMapGate(element: Element): VenueGate | undefined {
 }
 type Props = {
   svg: string
+  /** Phần ghế đã tách sẵn khỏi `svg` bằng `splitSeatRuns`; không truyền thì tự tách khi SVG lớn. */
+  seatRuns?: string[]
   minimap?: boolean
   zonesOnly?: boolean
   focus?: string
@@ -114,6 +116,7 @@ function fallbackSvgElementBox(el: Element): Box | null {
 /** Bộ xem cấu hình: giữ màu, nhãn và cổng từ SVG. Không có thao tác đặt/khóa ghế. */
 export function VenueMapView({
   svg,
+  seatRuns,
   minimap = false,
   zonesOnly = false,
   focus,
@@ -329,8 +332,11 @@ export function VenueMapView({
     const activePointers = pointers.current
     const camera = document.createElement('div')
     camera.className = 'venue-map-camera'
-    const split =
-      zonesOnly || svg.length >= LAZY_SEAT_MIN_LENGTH ? splitSeatRuns(svg, zonesOnly ? 'drop' : 'lazy') : null
+    const split = seatRuns
+      ? { svg, runs: seatRuns }
+      : zonesOnly || svg.length >= LAZY_SEAT_MIN_LENGTH
+        ? splitSeatRuns(svg, zonesOnly ? 'drop' : 'lazy')
+        : null
     camera.innerHTML = split ? split.svg : svg
     host.replaceChildren(camera)
     cameraRef.current = camera
@@ -423,11 +429,17 @@ export function VenueMapView({
     }
     root.appendChild(dynamicGroup)
     // Cụm ghế tách sẵn: giữ ghế đầu để đo cỡ ghế, phần còn lại nạp khi zoom vào khu.
-    for (const layer of Array.from(root.querySelectorAll<SVGGElement>('g[data-map-seat-run]'))) {
-      const code = layer.getAttribute('data-map-seat-layer') ?? '',
-        markup = split?.runs[Number(layer.getAttribute('data-map-seat-run'))] ?? '',
-        zone = zonesRef.current.get(code),
-        first = layer.firstElementChild as SVGGraphicsElement | null
+    for (const layer of Array.from(root.querySelectorAll<SVGGElement>(`g[class^="${SEAT_RUN_CLASS}"]`))) {
+      const first = layer.firstElementChild as SVGGraphicsElement | null,
+        code = (first && parseSeatId(first.id)?.zone) || '',
+        markup = split?.runs[Number(layer.getAttribute('class')?.slice(SEAT_RUN_CLASS.length))] ?? '',
+        zone = zonesRef.current.get(code)
+      layer.removeAttribute('class')
+      layer.setAttribute('data-map-seat-run', '')
+      layer.setAttribute('data-map-seat-layer', code)
+      // Thuộc tính data-* của ghế đầu không sống qua sanitizeSvg, đặt lại ở đây.
+      first?.setAttribute('data-map-seat', '')
+      first?.setAttribute('data-map-zone', code)
       if (!zone || !first) {
         // Ghế không thuộc khu nào: giữ hiện như đường dựng cũ.
         layer.insertAdjacentHTML('beforeend', markup)
@@ -496,7 +508,7 @@ export function VenueMapView({
       rootRef.current = null
       host.replaceChildren()
     }
-  }, [svg, stopFly, zonesOnly])
+  }, [svg, seatRuns, stopFly, zonesOnly])
 
   useEffect(() => {
     const host = frameRef.current

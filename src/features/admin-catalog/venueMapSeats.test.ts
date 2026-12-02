@@ -9,10 +9,10 @@ describe('splitSeatRuns', () => {
     const svg = `<svg><g id="CONTENT__A1">${seat('A1', 1)}${seat('A1', 2)}\n${seat('A1', 3)}</g></svg>`
     const { svg: out, runs } = splitSeatRuns(svg, 'lazy')
     expect(out.match(/<circle/g)).toHaveLength(1)
-    expect(out).toContain('data-map-seat-layer="A1" data-map-seat-run="0"')
+    expect(out).toContain('<g class="vg-seat-run-0">')
     expect(out).toContain('id="SEAT__A1__A__01"')
     expect(out).toContain('data-map-seat="" data-map-zone="A1"')
-    expect(out.startsWith('<svg><g id="CONTENT__A1"><g ')).toBe(true)
+    expect(out.startsWith('<svg><g id="CONTENT__A1"><g class="vg-seat-run-0">')).toBe(true)
     expect(runs).toHaveLength(1)
     expect(runs[0].match(/<circle/g)).toHaveLength(2)
     expect(runs[0]).toContain('id="SEAT__A1__A__03"')
@@ -22,7 +22,7 @@ describe('splitSeatRuns', () => {
     const svg = `<g>${seat('A1', 1)}${seat('B1', 1)}<rect id="x" width="1" height="1"/>${seat('B1', 2)}</g>`
     const { svg: out, runs } = splitSeatRuns(svg, 'lazy')
     expect(runs).toHaveLength(3)
-    expect(out.match(/data-map-seat-run/g)).toHaveLength(3)
+    expect(out.match(/vg-seat-run-/g)).toHaveLength(3)
     expect(out).toContain('<rect id="x"')
   })
 
