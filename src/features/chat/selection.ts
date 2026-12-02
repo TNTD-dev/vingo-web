@@ -1,12 +1,12 @@
-// Dạng selection của luồng V2.3, chưa có trong client sinh từ contract đang ghim.
-type Selection = {
-  type: 'EVENT' | 'SHOWTIME' | 'ZONE' | 'SEATS'
-  ids: string[]
-}
+import type {
+  ChatMessageRequestSelection as Selection,
+  ChatMessageRequestSelectionLinesItem,
+} from '@/api/generated/model'
+import { isRecord } from '@/blocks/payloads'
 
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/i
 
-export function selectionFor(type: string, payload: Record<string, unknown>): Selection | undefined {
+export function selectionFor(type: string, payload: Record<string, unknown>) {
   switch (type) {
     case 'eventlist.select':
       return validated('EVENT', [payload.event_id])
@@ -15,6 +15,7 @@ export function selectionFor(type: string, payload: Record<string, unknown>): Se
     case 'zonelist.select':
       return validated('ZONE', [payload.zone_id])
     case 'seatmap.select':
+      if ('lines' in payload) return validatedLines(payload.lines)
       if (
         typeof payload.quantity === 'number' &&
         Number.isInteger(payload.quantity) &&
@@ -36,4 +37,30 @@ function validated(type: Selection['type'], values: unknown): Selection | undefi
     ids.add(id.toLowerCase())
   }
   return { type, ids: [...ids] }
+}
+
+function validatedLines(value: unknown) {
+  if (!Array.isArray(value) || !value.length || value.length > 10) return undefined
+  const lines: ChatMessageRequestSelectionLinesItem[] = []
+  for (const item of value) {
+    if (!isRecord(item) || typeof item.zone_id !== 'string' || !UUID.test(item.zone_id)) return undefined
+    const zone_id = item.zone_id.toLowerCase()
+    if (lines.some((line) => line.zone_id === zone_id) || 'seat_ids' in item === 'quantity' in item) return undefined
+    if ('seat_ids' in item) {
+      const seats = validated('SEATS', item.seat_ids)
+      if (
+        !seats ||
+        !Array.isArray(item.seat_ids) ||
+        item.seat_ids.length > 20 ||
+        seats.ids.length !== item.seat_ids.length
+      )
+        return undefined
+      lines.push({ zone_id, seat_ids: seats.ids })
+    } else {
+      const quantity = item.quantity
+      if (typeof quantity !== 'number' || !Number.isInteger(quantity) || quantity < 1 || quantity > 20) return undefined
+      lines.push({ zone_id, quantity })
+    }
+  }
+  return { selection_lines: lines }
 }

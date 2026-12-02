@@ -14,13 +14,23 @@ type Props = {
   onBlockEvent?: BlockProps['onBlockEvent']
   readOnly?: boolean
   legacy?: boolean
+  maxTickets?: number
   selection?: string[]
   onSelection?: (ids: string[]) => void
 }
 
-export function SeatMapGrid({ payload: p, onBlockEvent, readOnly, legacy, selection, onSelection }: Props) {
+export function SeatMapGrid({
+  payload: p,
+  onBlockEvent,
+  readOnly,
+  legacy,
+  selection,
+  onSelection,
+  maxTickets = DEFAULT_MAX_TICKETS,
+}: Props) {
   const [local, setLocal] = useState(p.selected)
   const selected = selection ?? local
+  const [notice, setNotice] = useState('')
   const changed = selected.length !== p.selected.length || selected.some((s) => !p.selected.includes(s))
   const labelOf = new Map(p.rows.flat().map((s) => [s.id, s.label]))
   const header = [p.zoneLabel, p.rowLabel, p.priceLabel].filter(Boolean).join(' · ')
@@ -28,7 +38,11 @@ export function SeatMapGrid({ payload: p, onBlockEvent, readOnly, legacy, select
   const toggle = (seat: SeatCell) => {
     if (seat.state !== 'available' || readOnly) return
     const next = selected.includes(seat.id) ? selected.filter((s) => s !== seat.id) : [...selected, seat.id]
-    if (!legacy && next.length > DEFAULT_MAX_TICKETS) return
+    if (!legacy && next.length > maxTickets) {
+      setNotice(`Chọn tối đa ${maxTickets} vé.`)
+      return
+    }
+    setNotice('')
     if (onSelection) onSelection(next)
     else setLocal(next)
   }
@@ -93,10 +107,11 @@ export function SeatMapGrid({ payload: p, onBlockEvent, readOnly, legacy, select
           )}
         </div>
       </div>
+      {notice && <p role="alert">{notice}</p>}
       {(legacy ? changed : selected.length > 0) && !readOnly && (
         <button
           type="button"
-          disabled={!legacy && !onBlockEvent}
+          disabled={!legacy && (!onBlockEvent || selected.length > maxTickets)}
           onClick={() =>
             onBlockEvent?.(
               'seatmap.select',

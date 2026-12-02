@@ -37,8 +37,8 @@ export function indexSeatPicks(
   return picks
 }
 
-export function suggestedPicks(ids: string[], available: ReadonlyMap<string, PickedSeat>) {
-  return [...new Set(ids)].flatMap((id) => available.get(id) ?? []).slice(0, DEFAULT_MAX_TICKETS)
+export function suggestedPicks(ids: string[], available: ReadonlyMap<string, PickedSeat>, max = DEFAULT_MAX_TICKETS) {
+  return [...new Set(ids)].flatMap((id) => available.get(id) ?? []).slice(0, max)
 }
 
 export function pickedSeatLabel(seat: PickedSeat) {

@@ -18,7 +18,7 @@ vi.mock('@/seatmap/svgSource', () => ({
   loadSeatLayoutSvg: vi
     .fn()
     .mockResolvedValue(
-      '<svg xmlns="http://www.w3.org/2000/svg"><g id="ZONE__A-T2-Z06-VIP__SEATED"></g><path id="ZONE__VIP-L__STANDING__350"/><path id="ZONE__VIP-R__STANDING__350"/><path id="ZONE__FLOOR__STANDING__100"/></svg>',
+      '<svg xmlns="http://www.w3.org/2000/svg"><g id="ZONE__A-T2-Z06-VIP__SEATED"></g><g id="ZONE__B__SEATED"></g><path id="ZONE__VIP-L__STANDING__350"/><path id="ZONE__VIP-R__STANDING__350"/><path id="ZONE__FLOOR__STANDING__100"/></svg>',
     ),
 }))
 vi.mock('@/api/generated/endpoints/search/search', () => ({
@@ -41,6 +41,7 @@ vi.mock('@/api/generated/endpoints/search/search', () => ({
           seats_left: 2,
           tier: { name: 'Hạng 1', price: 1200000 },
         },
+        { zone_id: 'zone-b', code: 'B', name: 'B', seats_left: 1, tier: { name: 'Hạng 2', price: 200000 } },
         { zone_id: standingZone, code: 'VIP-L', name: 'VIP-L', seats_left: 9, tier: { name: 'VIP', price: 4500000 } },
         { zone_id: 'right', code: 'VIP-R', name: 'VIP-R', seats_left: 2, tier: { name: 'VIP', price: 4500000 } },
         { zone_id: 'floor', code: 'FLOOR', name: 'Sàn', seats_left: 0, tier: { name: 'Sàn', price: 1000000 } },
@@ -50,6 +51,7 @@ vi.mock('@/api/generated/endpoints/search/search', () => ({
   useGetSeatmap: () => ({
     data: {
       zones: [
+        { zone_id: 'zone-b', seats: [{ seat_id: 'seat-b', row: 'R02', number: 1, status: 'AVAILABLE' }] },
         {
           zone_id: 'zone',
           seats: [
@@ -73,7 +75,9 @@ vi.mock('@/seatmap/SeatMapView', () => ({
     selected: ReadonlySet<string>
     focus?: string
   }) =>
-    focus === 'A-T2-Z06-VIP' ? (
+    focus === 'B' ? (
+      <button onClick={() => onSeatClick('SEAT__B__R02__01')}>R02-1</button>
+    ) : focus === 'A-T2-Z06-VIP' ? (
       <button
         type="button"
         onClick={() => onSeatClick('SEAT__A-T2-Z06-VIP__R01__02')}
@@ -84,7 +88,7 @@ vi.mock('@/seatmap/SeatMapView', () => ({
     ) : (
       <>
         <p>Đang xem {focus ?? 'toàn cảnh'}</p>
-        {['A-T2-Z06-VIP', 'VIP-L', 'VIP-R', 'FLOOR'].map((code) => (
+        {['A-T2-Z06-VIP', 'B', 'VIP-L', 'VIP-R', 'FLOOR'].map((code) => (
           <button key={code} type="button" onClick={() => onZoneClick(code)}>
             Mở khu {code}
           </button>
@@ -178,7 +182,7 @@ it.each([true, false])('gửi và khóa thẻ khi agent_seats là %s', async (al
       .map((chip) => chip.textContent),
   ).toEqual(['R01-1', 'R01-2'])
   expect(panel.getAllByText('Khu VIP Z06')).toHaveLength(1)
-  expect(panel.getByText('2 / 6 ghế')).toBeInTheDocument()
+  expect(panel.getByText('2 vé')).toBeInTheDocument()
   expect(panel.getByText(/Tạm tính/)).toHaveTextContent(/2\.400\.000/)
   await userEvent.click(panel.getByRole('button', { name: 'Toàn cảnh' }))
   expect(screen.getByRole('heading', { name: 'Sơ đồ ghế · VIP Z06' })).toBeVisible()
@@ -231,7 +235,7 @@ it('mở khu đứng, giới hạn theo sự kiện, tính tiền và gửi số
   expect(screen.getByText(/Đã chọn 3 vé đứng · 13\.500\.000/)).toBeVisible()
 })
 
-it('giới hạn theo chỗ còn lại và bỏ lựa chọn khi đổi loại vé', async () => {
+it('giới hạn theo chỗ còn lại và giữ lựa chọn khi đổi loại vé', async () => {
   const { panel } = renderStandingPanel()
   await userEvent.click(await panel.findByRole('button', { name: 'Mở khu FLOOR' }))
   expect(panel.getByRole('button', { name: 'Dùng chỗ này' })).toBeDisabled()
@@ -241,12 +245,12 @@ it('giới hạn theo chỗ còn lại và bỏ lựa chọn khi đổi loại v
   expect(plus).toBeDisabled()
   await userEvent.click(panel.getByRole('button', { name: 'Mở khu A-T2-Z06-VIP' }))
   await userEvent.click(panel.getByRole('button', { name: 'R01-2' }))
-  expect(panel.getByRole('alert')).toHaveTextContent('Đã bỏ vé đứng')
+  expect(panel.getByText('3 vé')).toBeVisible()
   expect(panel.getByRole('list', { name: 'Ghế đã chọn' })).toHaveTextContent('R01-2')
   await userEvent.click(panel.getByRole('button', { name: 'Toàn cảnh' }))
   await userEvent.click(panel.getByRole('button', { name: 'Mở khu VIP-L' }))
-  expect(panel.getByRole('alert')).toHaveTextContent('Đã bỏ ghế đang chọn')
-  expect(panel.queryByRole('list', { name: 'Ghế đã chọn' })).not.toBeInTheDocument()
+  expect(panel.getByText('4 vé')).toBeVisible()
+  expect(panel.getByRole('list', { name: 'Ghế đã chọn' })).toHaveTextContent('R01-2')
 })
 
 it('dùng giới hạn sáu vé khi thiếu giới hạn từ sự kiện', async () => {
@@ -440,4 +444,35 @@ it('đồng bộ đề xuất từ chat với panel đang mở, cập nhật và
   expect(panel.getByRole('button', { name: 'Tăng số vé đứng' })).toBeDisabled()
   expect(panel.getByRole('button', { name: 'Giảm số vé đứng' })).toBeDisabled()
   expect(panel.getByRole('button', { name: 'Dùng chỗ này' })).toBeDisabled()
+})
+
+it('gửi ghế hai khu và vé đứng một lần, áp giới hạn chung của sự kiện', async () => {
+  const { panel, send } = renderStandingPanel()
+  const click = async (name: string) => userEvent.click(await panel.findByRole('button', { name }))
+  await click('Mở khu A-T2-Z06-VIP')
+  await click('R01-2')
+  await click('Toàn cảnh')
+  await click('Mở khu B')
+  await click('R02-1')
+  await click('Toàn cảnh')
+  await click('Mở khu VIP-L')
+  await click('Tăng số vé đứng')
+  expect(panel.getByText('4 vé')).toBeVisible()
+  expect(panel.getByText(/Tạm tính/)).toHaveTextContent('10.400.000')
+  await click('Mở khu VIP-R')
+  expect(panel.getByRole('alert')).toHaveTextContent('Chọn tối đa 4 vé')
+  await click('Dùng lựa chọn này')
+  expect(send).toHaveBeenCalledExactlyOnceWith(
+    'seatmap.select',
+    {
+      showtime_id: 'showtime',
+      lines: [
+        { zone_id: 'zone', seat_ids: [second] },
+        { zone_id: 'zone-b', seat_ids: ['seat-b'] },
+        { zone_id: standingZone, quantity: 2 },
+      ],
+    },
+    'Mình chọn: VIP Z06 R01-2; B R02-1; VIP-L 2 vé đứng',
+  )
+  expect(screen.queryByRole('button', { name: 'Mở sơ đồ' })).not.toBeInTheDocument()
 })

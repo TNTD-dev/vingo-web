@@ -1,5 +1,6 @@
 import { http, HttpResponse } from 'msw'
 
+import { selectionFor } from '@/features/chat/selection'
 import { API_BASE } from '@/api/config'
 import type { ChatBlock, ChatMessage } from '@/features/chat/chatApi'
 
@@ -130,7 +131,11 @@ async function reply(text: string, blocks: ChatBlock[] = [], quickReplies?: stri
 
 let step: 'search' | 'seats' | 'hold' = 'search'
 
-async function onUserTurn(text: string | undefined, blockType: string | undefined) {
+async function onUserTurn(
+  text: string | undefined,
+  blockType: string | undefined,
+  payload: Record<string, unknown> = {},
+) {
   if (blockType === 'eventlist.select') {
     step = 'seats'
     await reply(
@@ -140,6 +145,38 @@ async function onUserTurn(text: string | undefined, blockType: string | undefine
     return
   }
   if (blockType === 'seatmap.select') {
+    const choice = selectionFor(blockType, payload)
+    if (choice && 'selection_lines' in choice) {
+      const lines = choice.selection_lines.map((line) => {
+        const quantity = line.quantity ?? line.seat_ids?.length ?? 0
+        return {
+          ...line,
+          zone: line.zone_id,
+          seating: line.seat_ids ? 'SEATED' : 'STANDING',
+          quantity,
+          unit_price: 600000,
+          subtotal: quantity * 600000,
+          seats: line.seat_ids,
+        }
+      })
+      await reply('Bạn xác nhận giữ vé ở các khu đã chọn nhé.', [
+        {
+          id: `b-${++seq}`,
+          type: 'ConfirmAction',
+          payload: {
+            action_id: `act-${++seq}`,
+            kind: 'HOLD_SEATS',
+            display: {
+              showtime_id: payload.showtime_id,
+              lines,
+              quantity: lines.reduce((sum, line) => sum + line.quantity, 0),
+              total: lines.reduce((sum, line) => sum + line.subtotal, 0),
+            },
+          },
+        },
+      ])
+      return
+    }
     await reply('Mình cập nhật theo ghế bạn chọn, bạn xác nhận giúp mình nhé.', [confirmBlock(`act-${++seq}`)])
     return
   }
@@ -226,9 +263,12 @@ export const agentHandlers = [
   ),
   http.post(`*${API_BASE}/chat/conversations/:id/messages`, async ({ request, params }) => {
     activeConv = String(params.id)
-    const body = (await request.json()) as { text?: string; block_event?: { type?: string } }
+    const body = (await request.json()) as {
+      text?: string
+      block_event?: { type?: string; payload?: Record<string, unknown> }
+    }
     if (body.text) remember('user', body.text)
-    void onUserTurn(body.text, body.block_event?.type)
+    void onUserTurn(body.text, body.block_event?.type, body.block_event?.payload)
     return HttpResponse.json({ message_id: crypto.randomUUID() }, { status: 202 })
   }),
   http.post(`*${API_BASE}/chat/actions/:id/confirm`, () => {

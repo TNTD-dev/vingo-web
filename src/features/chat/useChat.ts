@@ -251,7 +251,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
             command_id: body.command_id ?? crypto.randomUUID(),
             text,
             visible_action: visibleAction.current,
-            ...(selection && { selection }),
+            ...(selection && ('selection_lines' in selection ? selection : { selection })),
             ...(body.upload_ids || uploadIds.length ? { upload_ids: uploadIds } : {}),
             ...(body.event_draft ? { event_draft: body.event_draft } : {}),
             ...(body.showtime_draft ? { showtime_draft: body.showtime_draft } : {}),
