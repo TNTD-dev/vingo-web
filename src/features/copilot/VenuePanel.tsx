@@ -5,6 +5,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { getAdminVenue } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { getAdminLayoutTree } from '@/api/generated/endpoints/admin-workspace/admin-workspace'
 import { getVenueOverview } from '@/api/generated/endpoints/venue-imports/venue-imports'
+import { useLayoutSvg } from '@/features/admin-catalog/catalog'
+import { mergeLayers } from '@/features/admin-catalog/LayoutPreview'
 import type { AdminLayoutTreeVersion, LayoutType } from '@/api/generated/model'
 import { useVenuePanel, type VenuePanelTarget } from '@/blocks/venuePanelContext'
 import { layoutTypeLabel, previewIssues, type VenueIssue } from '@/blocks/venuePayloads'
@@ -143,6 +145,15 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
     queryFn: ({ signal }) => getVenueOverview(overviewId ?? '', { signal }),
     enabled: !!overviewId,
   })
+  // Sơ đồ khu nằm ở SVG chi tiết của từng phiên bản; ghép lên nền tổng quan như trang Quản trị.
+  const detail = useLayoutSvg(version?.id ?? '')
+  const overviewSvg = overview.data?.svg_content
+  const diagram = useMemo(() => {
+    if (!detail.data) return overviewSvg
+    if (!overviewSvg) return detail.data
+    const merged = mergeLayers(overviewSvg, [detail.data], `copilot-${version?.id ?? ''}`)
+    return merged.svg && !merged.skipped ? merged.svg : detail.data
+  }, [overviewSvg, detail.data, version?.id])
   const areas = overview.data?.areas
   const zones = useMemo(
     () =>
@@ -158,7 +169,7 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
       })) ?? [],
     [version, areas],
   )
-  const pending = tree.isPending || (!!overviewId && overview.isPending)
+  const pending = tree.isPending || (!!overviewId && overview.isPending) || (!!version?.id && detail.isPending)
   return (
     <>
       <div>
@@ -228,12 +239,7 @@ function VenueView({ target }: { target: Extract<VenuePanelTarget, { mode: 'venu
             <Metric value={overview.data?.gates?.length}>Cổng</Metric>
           </dl>
           {!pending && !overview.isError && (
-            <VenueDiagram
-              source={overview.data?.svg_content}
-              zones={zones}
-              selected={selected}
-              onSelect={setSelected}
-            />
+            <VenueDiagram source={diagram} zones={zones} selected={selected} onSelect={setSelected} />
           )}
           <ul aria-label="Danh sách khu" className="divide-y divide-line">
             {zones.map((zone, index) => (
