@@ -133,7 +133,6 @@ export function AskBar({
         )}
       </div>
       <div className="flex shrink-0 items-center gap-2">
-        <kbd className="hidden rounded-[8px] bg-canvas px-2 py-1 type-mono-small text-ink-tertiary md:block">⌘K</kbd>
         {attachButton}
         <button
           type="button"

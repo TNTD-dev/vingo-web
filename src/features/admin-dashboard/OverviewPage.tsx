@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
 import { getAdminDashboard } from '@/api/generated/endpoints/admin-reports/admin-reports'
+import { AdminLinkAction } from '@/design/admin/AdminAction'
 import { AdminPage, Panel, Field, QueryState, Table } from '@/design/admin/AdminUi'
 import { ActivityFeed } from '@/design/admin/ActivityFeed'
 import { dateBounds, dateText, daysAgo, vnToday } from '@/design/admin/data'
-import { formatVnd } from '@/lib/money'
 import { OverviewSalesChart } from './OverviewSalesChart'
+import { metricValue } from './metricFormat'
 
 function change(current: number, previous: number) {
   if (!previous) return current ? 'Kỳ trước chưa có số liệu để so sánh' : 'Không thay đổi so với kỳ trước'
@@ -36,8 +37,8 @@ export default function OverviewPage() {
   return (
     <AdminPage
       title="Tổng quan"
-      caption="Số liệu theo giờ Việt Nam · Doanh thu và vé theo ngày thanh toán"
-      actions={<Link to="/admin/events/new">Tạo sự kiện</Link>}
+      caption="// VẬN HÀNH · SỐ LIỆU THEO GIỜ VIỆT NAM, NGÀY THANH TOÁN"
+      actions={<AdminLinkAction to="/admin/events/new">Tạo sự kiện</AdminLinkAction>}
     >
       <Panel className="mb-4">
         <div className="grid gap-3 sm:grid-cols-3">
@@ -63,7 +64,7 @@ export default function OverviewPage() {
               {[
                 [
                   'Tổng doanh thu',
-                  formatVnd(current?.revenue ?? 0),
+                  metricValue('revenue', current?.revenue ?? 0, true),
                   change(current?.revenue ?? 0, previous?.revenue ?? 0),
                 ],
                 [
@@ -78,7 +79,7 @@ export default function OverviewPage() {
                 ],
                 [
                   'Suất đang mở bán',
-                  String(data.on_sale_showtimes ?? 0),
+                  (data.on_sale_showtimes ?? 0).toLocaleString('vi-VN'),
                   'Tại thời điểm cập nhật, không theo khoảng lọc',
                 ],
               ].map(([label, value, note]) => (

@@ -772,7 +772,7 @@
   .venue-workspace-catalog .venue-structure-panel {
     grid-row: span 2;
   }
-  .venue-workspace-catalog .venue-zone-panel {
+  .venue-workspace-catalog .venue-zone-column {
     grid-column: 2;
   }
   .venue-summary-counts {
@@ -797,7 +797,7 @@
     grid-row: auto;
     max-height: 480px;
   }
-  .venue-workspace-catalog .venue-zone-panel {
+  .venue-workspace-catalog .venue-zone-column {
     grid-column: auto;
   }
   .venue-workspace-catalog .venue-canvas-card {

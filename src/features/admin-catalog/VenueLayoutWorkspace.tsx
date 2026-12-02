@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useState, type ReactNode } from 'react'
 import { filterVenueMapLayers, type VenueMapLayers } from './venueMapLayers'
 import { useQuery } from '@tanstack/react-query'
 import { LockKeyhole, Search, Shuffle } from 'lucide-react'
@@ -30,6 +30,7 @@ export function VenueLayoutWorkspace({
   catalogOnly = false,
   onViewOverview,
   overviewName,
+  footer,
 }: {
   layout: SeatLayoutOverview
   onExport: (kind: 'zones' | 'seats') => void
@@ -38,6 +39,7 @@ export function VenueLayoutWorkspace({
   catalogOnly?: boolean
   onViewOverview?: () => void
   overviewName?: string
+  footer?: ReactNode
 }) {
   const [focus, setFocus] = useState<string>(),
     [search, setSearch] = useState(''),
@@ -319,258 +321,261 @@ export function VenueLayoutWorkspace({
           Sơ đồ sau khi nhập được khóa hình học. Nhập SVG xuất từ Figma để tạo phiên bản mới.
         </footer>
       </section>
-      <aside className="venue-card venue-zone-panel" aria-label="Danh sách khu và thông tin chi tiết">
-        <h2>{catalogOnly ? 'Thông tin cấu hình' : `Danh sách khu (${layout.zones.length})`}</h2>
-        {catalogOnly ? (
-          <>
-            {onViewOverview && (
-              <div className="venue-linked-overview">
-                <span>Nền đang sử dụng</span>
-                <strong>{overviewName || 'Overview sân'}</strong>
-                <button type="button" onClick={onViewOverview}>
-                  Xem overview →
-                </button>
-              </div>
-            )}
-            <p className="venue-setup-hint">
-              Phiên bản này đã khóa. Để thay đổi cấu trúc ghế, chỉnh SVG và tạo phiên bản mới.
-            </p>
-            <dl className="venue-configuration-values">
-              <div>
-                <dt>Phiên bản</dt>
-                <dd>v{layout.version}</dd>
-              </div>
-              <div>
-                <dt>Trạng thái</dt>
-                <dd>Đã khóa</dd>
-              </div>
-              <div>
-                <dt>Số khu</dt>
-                <dd>{layout.zones.length}</dd>
-              </div>
-              <div>
-                <dt>Ghế ngồi</dt>
-                <dd>
-                  {layout.zones
-                    .filter((item) => item.kind === 'SEATED')
-                    .reduce((total, item) => total + item.capacity, 0)
-                    .toLocaleString('vi-VN')}
-                </dd>
-              </div>
-              <div>
-                <dt>Chỗ đứng</dt>
-                <dd>
-                  {layout.zones
-                    .filter((item) => item.kind === 'STANDING')
-                    .reduce((total, item) => total + item.capacity, 0)
-                    .toLocaleString('vi-VN')}
-                </dd>
-              </div>
-            </dl>
-          </>
-        ) : (
-          <section className="venue-pricing-box" aria-label="Cấu hình giá vé theo khu">
-            <div className="venue-pricing-head">
-              <strong>Cấu hình giá vé chung</strong>
-              <button
-                type="button"
-                className="venue-pricing-toggle"
-                aria-pressed={pickOnMap}
-                onClick={() => setPickOnMap((v) => !v)}
-              >
-                {pickOnMap ? 'Đang chọn trên sơ đồ' : 'Chọn nhiều khu trên sơ đồ'}
-              </button>
-            </div>
-            <div className="venue-pricing-quick">
-              <button type="button" onClick={() => setPickedZones(rows.map((z) => z.code))} disabled={!rows.length}>
-                Chọn tất cả ({rows.length})
-              </button>
-              {!!pickedZones.length && (
-                <button type="button" onClick={() => setPickedZones([])}>
-                  Bỏ chọn ({pickedZones.length})
-                </button>
+      <div className="venue-zone-column">
+        <aside className="venue-card venue-zone-panel" aria-label="Danh sách khu và thông tin chi tiết">
+          <h2>{catalogOnly ? 'Thông tin cấu hình' : `Danh sách khu (${layout.zones.length})`}</h2>
+          {catalogOnly ? (
+            <>
+              {onViewOverview && (
+                <div className="venue-linked-overview">
+                  <span>Nền đang sử dụng</span>
+                  <strong>{overviewName || 'Overview sân'}</strong>
+                  <button type="button" onClick={onViewOverview}>
+                    Xem overview →
+                  </button>
+                </div>
               )}
-            </div>
-            <form
-              className="venue-pricing-form"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (!canAssign) return
-                updatePricing(assignPriceToZones(pricing, pickedZones, parsedPrice))
-                setPickedZones([])
-              }}
-            >
-              <input
-                aria-label="Giá vé chung cho các khu đã chọn"
-                type="number"
-                min={0}
-                step={1000}
-                placeholder="Giá vé VNĐ (VD: 500000)"
-                value={priceInput}
-                onChange={(e) => setPriceInput(e.target.value)}
-              />
-              <Button type="submit" disabled={!canAssign}>
-                Gán giá ({pickedZones.length} khu)
-              </Button>
-              {anyPickedPriced && (
-                <Button
+              <p className="venue-setup-hint">
+                Phiên bản này đã khóa. Để thay đổi cấu trúc ghế, chỉnh SVG và tạo phiên bản mới.
+              </p>
+              <dl className="venue-configuration-values">
+                <div>
+                  <dt>Phiên bản</dt>
+                  <dd>v{layout.version}</dd>
+                </div>
+                <div>
+                  <dt>Trạng thái</dt>
+                  <dd>Đã khóa</dd>
+                </div>
+                <div>
+                  <dt>Số khu</dt>
+                  <dd>{layout.zones.length}</dd>
+                </div>
+                <div>
+                  <dt>Ghế ngồi</dt>
+                  <dd>
+                    {layout.zones
+                      .filter((item) => item.kind === 'SEATED')
+                      .reduce((total, item) => total + item.capacity, 0)
+                      .toLocaleString('vi-VN')}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Chỗ đứng</dt>
+                  <dd>
+                    {layout.zones
+                      .filter((item) => item.kind === 'STANDING')
+                      .reduce((total, item) => total + item.capacity, 0)
+                      .toLocaleString('vi-VN')}
+                  </dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <section className="venue-pricing-box" aria-label="Cấu hình giá vé theo khu">
+              <div className="venue-pricing-head">
+                <strong>Cấu hình giá vé chung</strong>
+                <button
                   type="button"
+                  className="venue-pricing-toggle"
+                  aria-pressed={pickOnMap}
+                  onClick={() => setPickOnMap((v) => !v)}
+                >
+                  {pickOnMap ? 'Đang chọn trên sơ đồ' : 'Chọn nhiều khu trên sơ đồ'}
+                </button>
+              </div>
+              <div className="venue-pricing-quick">
+                <button type="button" onClick={() => setPickedZones(rows.map((z) => z.code))} disabled={!rows.length}>
+                  Chọn tất cả ({rows.length})
+                </button>
+                {!!pickedZones.length && (
+                  <button type="button" onClick={() => setPickedZones([])}>
+                    Bỏ chọn ({pickedZones.length})
+                  </button>
+                )}
+              </div>
+              <form
+                className="venue-pricing-form"
+                onSubmit={(e) => {
+                  e.preventDefault()
+                  if (!canAssign) return
+                  updatePricing(assignPriceToZones(pricing, pickedZones, parsedPrice))
+                  setPickedZones([])
+                }}
+              >
+                <input
+                  aria-label="Giá vé chung cho các khu đã chọn"
+                  type="number"
+                  min={0}
+                  step={1000}
+                  placeholder="Giá vé VNĐ (VD: 500000)"
+                  value={priceInput}
+                  onChange={(e) => setPriceInput(e.target.value)}
+                />
+                <Button type="submit" disabled={!canAssign}>
+                  Gán giá ({pickedZones.length} khu)
+                </Button>
+                {anyPickedPriced && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      updatePricing(removeZonePrices(pricing, pickedZones))
+                      setPickedZones([])
+                    }}
+                  >
+                    Xóa giá
+                  </Button>
+                )}
+              </form>
+              {!!priceGroups.length && (
+                <div className="venue-price-groups" aria-label="Các mức giá đã cấu hình">
+                  {priceGroups.map((g) => (
+                    <div key={g.price} className="venue-price-chip">
+                      <button
+                        type="button"
+                        className="venue-price-select"
+                        onClick={() => {
+                          setPickedZones(g.zones)
+                          setPriceInput(String(g.price))
+                        }}
+                      >
+                        <span
+                          className="venue-color-dot"
+                          style={{ background: g.color.fill, borderColor: g.color.stroke }}
+                          aria-hidden="true"
+                        />
+                        <strong>{formatVnd(g.price)}</strong>
+                        <span>{g.zones.length} khu</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="venue-price-reroll"
+                        aria-label={`Đổi màu mức giá ${formatVnd(g.price)}`}
+                        title="Đổi màu ngẫu nhiên"
+                        onClick={() => updatePricing(rerandomizePriceColor(pricing, g.price))}
+                      >
+                        <Shuffle size={12} aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+          {!catalogOnly && (
+            <>
+              <div className="venue-zone-filters">
+                <label className="venue-search">
+                  <Search size={14} />
+                  <input
+                    aria-label="Tìm mã hoặc tên khu"
+                    placeholder="Tìm mã khu…"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </label>
+                <select aria-label="Lọc loại khu" value={kind} onChange={(e) => setKind(e.target.value)}>
+                  <option value="">Tất cả loại</option>
+                  <option value="SEATED">Ghế ngồi</option>
+                  <option value="STANDING">Chỗ đứng</option>
+                </select>
+              </div>
+              <Table
+                label="Khu trong sơ đồ"
+                headings={catalogOnly ? ['Mã khu', 'Loại', 'Sức chứa'] : ['Mã khu', 'Loại', 'Giá vé', 'Sức chứa']}
+              >
+                {rows.map((z) => {
+                  const active = !!focus && (z.code === focus || z.code === zone?.code)
+                  const picked = pickedSet.has(z.code)
+                  const price = pricing.zonePrices[z.code]
+                  const color = !catalogOnly && price !== undefined ? pricing.priceColors[String(price)] : undefined
+                  return (
+                    <tr key={z.id} className={active ? 'venue-zone-active' : undefined}>
+                      <td>
+                        <span className="venue-zone-check">
+                          {!catalogOnly && (
+                            <input
+                              type="checkbox"
+                              aria-label={`Chọn khu ${z.code}`}
+                              checked={picked}
+                              onChange={() => togglePickZone(z.code)}
+                            />
+                          )}
+                          {color && (
+                            <span
+                              className="venue-color-dot"
+                              style={{ background: color.fill, borderColor: color.stroke }}
+                              aria-hidden="true"
+                            />
+                          )}
+                          <button aria-pressed={active} onClick={() => openZone(z.code)} title={z.label}>
+                            {z.label || z.code}
+                          </button>
+                        </span>
+                      </td>
+                      <td>{z.kind === 'SEATED' ? 'Ghế ngồi' : 'Chỗ đứng'}</td>
+                      {!catalogOnly && <td>{price !== undefined ? formatVnd(price) : '—'}</td>}
+                      <td>{z.capacity.toLocaleString('vi-VN')}</td>
+                    </tr>
+                  )
+                })}
+              </Table>
+              {!rows.length && <p className="venue-empty">Không có khu phù hợp với bộ lọc.</p>}
+              <p className="venue-table-count">
+                {rows.length} / {layout.zones.length} khu
+              </p>
+            </>
+          )}
+          <section className="venue-zone-detail" aria-label="Thông tin khu đang chọn">
+            <h3>{zone ? `Khu ${zone.label || zone.code}` : 'Chọn một khu'}</h3>
+            {zone ? (
+              <>
+                <p>
+                  {zone.capacity.toLocaleString('vi-VN')} {zone.kind === 'SEATED' ? 'ghế ngồi' : 'chỗ đứng'}
+                  {!catalogOnly && selectedZonePrice !== undefined ? ` · ${formatVnd(selectedZonePrice)}` : ''}
+                </p>
+                {!catalogOnly && <p className="venue-svg-id">{zone.svg_id}</p>}
+                {zone.kind === 'SEATED' && (
+                  <QueryState query={detail}>
+                    <p>{detail.data?.rows?.length ?? 0} hàng ghế</p>
+                    {seat && (
+                      <div className="venue-selection">
+                        <strong>
+                          Hàng {seat.row} · Ghế {seat.number}
+                        </strong>
+                        <p>{seatData ? `Mã ghế: ${seatData.id}` : 'Chưa tìm thấy dữ liệu ghế tương ứng trong API.'}</p>
+                        <small>Chỉ xem cấu hình, không thay đổi trạng thái vé.</small>
+                      </div>
+                    )}
+                  </QueryState>
+                )}
+                <Button
                   variant="outline"
                   onClick={() => {
-                    updatePricing(removeZonePrices(pricing, pickedZones))
-                    setPickedZones([])
+                    setFocus(undefined)
+                    setSeatId(undefined)
+                    setGate(undefined)
                   }}
                 >
-                  Xóa giá
+                  Về toàn cảnh
                 </Button>
-              )}
-            </form>
-            {!!priceGroups.length && (
-              <div className="venue-price-groups" aria-label="Các mức giá đã cấu hình">
-                {priceGroups.map((g) => (
-                  <div key={g.price} className="venue-price-chip">
-                    <button
-                      type="button"
-                      className="venue-price-select"
-                      onClick={() => {
-                        setPickedZones(g.zones)
-                        setPriceInput(String(g.price))
-                      }}
-                    >
-                      <span
-                        className="venue-color-dot"
-                        style={{ background: g.color.fill, borderColor: g.color.stroke }}
-                        aria-hidden="true"
-                      />
-                      <strong>{formatVnd(g.price)}</strong>
-                      <span>{g.zones.length} khu</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="venue-price-reroll"
-                      aria-label={`Đổi màu mức giá ${formatVnd(g.price)}`}
-                      title="Đổi màu ngẫu nhiên"
-                      onClick={() => updatePricing(rerandomizePriceColor(pricing, g.price))}
-                    >
-                      <Shuffle size={12} aria-hidden="true" />
-                    </button>
-                  </div>
-                ))}
+              </>
+            ) : (
+              <p>Bấm một khu trên sơ đồ hoặc trong bảng để xem chi tiết.</p>
+            )}
+            {gate && (
+              <div className="venue-selection">
+                <strong>Cổng {gate.number}</strong>
+                <p className="venue-svg-id">{gate.id}</p>
+                {gate.zone && <p>Khu {gate.zone}</p>}
+                <small>Định danh từ SVG; không suy đoán hướng hoặc tình trạng mở cổng.</small>
               </div>
             )}
           </section>
-        )}
-        {!catalogOnly && (
-          <>
-            <div className="venue-zone-filters">
-              <label className="venue-search">
-                <Search size={14} />
-                <input
-                  aria-label="Tìm mã hoặc tên khu"
-                  placeholder="Tìm mã khu…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              <select aria-label="Lọc loại khu" value={kind} onChange={(e) => setKind(e.target.value)}>
-                <option value="">Tất cả loại</option>
-                <option value="SEATED">Ghế ngồi</option>
-                <option value="STANDING">Chỗ đứng</option>
-              </select>
-            </div>
-            <Table
-              label="Khu trong sơ đồ"
-              headings={catalogOnly ? ['Mã khu', 'Loại', 'Sức chứa'] : ['Mã khu', 'Loại', 'Giá vé', 'Sức chứa']}
-            >
-              {rows.map((z) => {
-                const active = !!focus && (z.code === focus || z.code === zone?.code)
-                const picked = pickedSet.has(z.code)
-                const price = pricing.zonePrices[z.code]
-                const color = !catalogOnly && price !== undefined ? pricing.priceColors[String(price)] : undefined
-                return (
-                  <tr key={z.id} className={active ? 'venue-zone-active' : undefined}>
-                    <td>
-                      <span className="venue-zone-check">
-                        {!catalogOnly && (
-                          <input
-                            type="checkbox"
-                            aria-label={`Chọn khu ${z.code}`}
-                            checked={picked}
-                            onChange={() => togglePickZone(z.code)}
-                          />
-                        )}
-                        {color && (
-                          <span
-                            className="venue-color-dot"
-                            style={{ background: color.fill, borderColor: color.stroke }}
-                            aria-hidden="true"
-                          />
-                        )}
-                        <button aria-pressed={active} onClick={() => openZone(z.code)} title={z.label}>
-                          {z.label || z.code}
-                        </button>
-                      </span>
-                    </td>
-                    <td>{z.kind === 'SEATED' ? 'Ghế ngồi' : 'Chỗ đứng'}</td>
-                    {!catalogOnly && <td>{price !== undefined ? formatVnd(price) : '—'}</td>}
-                    <td>{z.capacity.toLocaleString('vi-VN')}</td>
-                  </tr>
-                )
-              })}
-            </Table>
-            {!rows.length && <p className="venue-empty">Không có khu phù hợp với bộ lọc.</p>}
-            <p className="venue-table-count">
-              {rows.length} / {layout.zones.length} khu
-            </p>
-          </>
-        )}
-        <section className="venue-zone-detail" aria-label="Thông tin khu đang chọn">
-          <h3>{zone ? `Khu ${zone.label || zone.code}` : 'Chọn một khu'}</h3>
-          {zone ? (
-            <>
-              <p>
-                {zone.capacity.toLocaleString('vi-VN')} {zone.kind === 'SEATED' ? 'ghế ngồi' : 'chỗ đứng'}
-                {!catalogOnly && selectedZonePrice !== undefined ? ` · ${formatVnd(selectedZonePrice)}` : ''}
-              </p>
-              {!catalogOnly && <p className="venue-svg-id">{zone.svg_id}</p>}
-              {zone.kind === 'SEATED' && (
-                <QueryState query={detail}>
-                  <p>{detail.data?.rows?.length ?? 0} hàng ghế</p>
-                  {seat && (
-                    <div className="venue-selection">
-                      <strong>
-                        Hàng {seat.row} · Ghế {seat.number}
-                      </strong>
-                      <p>{seatData ? `Mã ghế: ${seatData.id}` : 'Chưa tìm thấy dữ liệu ghế tương ứng trong API.'}</p>
-                      <small>Chỉ xem cấu hình, không thay đổi trạng thái vé.</small>
-                    </div>
-                  )}
-                </QueryState>
-              )}
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setFocus(undefined)
-                  setSeatId(undefined)
-                  setGate(undefined)
-                }}
-              >
-                Về toàn cảnh
-              </Button>
-            </>
-          ) : (
-            <p>Bấm một khu trên sơ đồ hoặc trong bảng để xem chi tiết.</p>
-          )}
-          {gate && (
-            <div className="venue-selection">
-              <strong>Cổng {gate.number}</strong>
-              <p className="venue-svg-id">{gate.id}</p>
-              {gate.zone && <p>Khu {gate.zone}</p>}
-              <small>Định danh từ SVG; không suy đoán hướng hoặc tình trạng mở cổng.</small>
-            </div>
-          )}
-        </section>
-      </aside>
+        </aside>
+        {footer}
+      </div>
     </div>
   )
 }

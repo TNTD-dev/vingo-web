@@ -205,7 +205,7 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
     >
       <Link
         to="/admin/copilot"
-        aria-label="Mở Copilot (⌘J)"
+        aria-label="Mở Copilot"
         aria-description="Kéo hoặc dùng phím mũi tên để di chuyển. Nhấn Home để về góc mặc định."
         className={cn(
           'flex cursor-grab touch-none items-center rounded-lg select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
@@ -228,13 +228,12 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
         }}
       >
         {compact && !labelHidden ? (
-          'Mở Copilot ⌘J'
+          'Mở Copilot'
         ) : (
           <>
             {!labelHidden && (
               <span className="mr-1 hidden items-center gap-2 rounded-[16px] border border-line bg-surface py-2.5 pr-2.5 pl-3.5 shadow-float sm:flex">
                 <span className="type-body-m-strong">Mở Copilot</span>
-                <kbd className="rounded-[6px] bg-canvas px-1.5 py-0.5 type-mono-small text-ink-tertiary">⌘J</kbd>
               </span>
             )}
             <MascotLive
