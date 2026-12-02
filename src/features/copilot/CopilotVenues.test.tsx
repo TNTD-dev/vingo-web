@@ -5,7 +5,11 @@ import { useEffect } from 'react'
 import { MemoryRouter } from 'react-router'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-import { getAdminVenue } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
+import {
+  getAdminVenue,
+  useGetAdminEvent,
+  useGetSeatLayout,
+} from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { getAdminLayoutTree } from '@/api/generated/endpoints/admin-workspace/admin-workspace'
 import {
   getVenueImport,
@@ -28,7 +32,13 @@ vi.mock('@/features/chat/adminChatTransport', async (original) => ({
   uploadAdminSvg: vi.fn(),
 }))
 vi.mock('@/api/generated/endpoints/venue-setup/venue-setup', () => ({ suggestVenueLocations: vi.fn() }))
-vi.mock('@/api/generated/endpoints/admin-catalog/admin-catalog', () => ({ getAdminVenue: vi.fn() }))
+vi.mock('@/api/generated/endpoints/admin-catalog/admin-catalog', () => ({
+  getAdminVenue: vi.fn(),
+  getGetAdminEventQueryKey: (id: string) => ['event', id],
+  useGetAdminEvent: vi.fn(() => ({})),
+  useGetSeatLayout: vi.fn(() => ({})),
+  getSeatLayoutSvg: vi.fn(async () => ''),
+}))
 vi.mock('@/api/generated/endpoints/admin-workspace/admin-workspace', () => ({ getAdminLayoutTree: vi.fn() }))
 vi.mock('@/api/generated/endpoints/venue-imports/venue-imports', () => ({
   previewVenueImport: vi.fn(),
@@ -98,8 +108,9 @@ function showCopilot(blocks: ChatBlock[], pendingId?: string) {
 
 function replyWith(...frames: Omit<AdminFrame, 'turnId' | 'seq'>[]) {
   vi.mocked(streamAdminChat).mockImplementationOnce(async (_url, _body, onFrame) => {
-    frames.forEach((frame, seq) => onFrame({ ...frame, turnId: 'live-turn', seq }))
-    onFrame({ turnId: 'live-turn', seq: frames.length, type: 'turn.completed', payload: {} })
+    const turnId = crypto.randomUUID()
+    frames.forEach((frame, seq) => onFrame({ ...frame, turnId, seq }))
+    onFrame({ turnId, seq: frames.length, type: 'turn.completed', payload: {} })
   })
 }
 
@@ -331,4 +342,164 @@ it('hiện thẻ xác nhận SEAT_LAYOUT, giữ API xác nhận cũ và mở đ�
   const panel = within(await screen.findByRole('complementary', { name: 'Sân & sơ đồ' }))
   expect(await panel.findByRole('button', { name: 'Sân chính · v2 · Nháp', pressed: true })).toBeInTheDocument()
   expect(panel.getByText(/Suất đang bán vẫn dùng bản cũ/)).toBeInTheDocument()
+})
+
+it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và gửi các bản soạn qua chat', async () => {
+  const user = showCopilot([{ type: 'StatCards', payload: {} }])
+  const layout = {
+    layout_id: 'layout-event',
+    layout_type: 'FOOTBALL',
+    layout_name: 'Sân chính',
+    venue_name: 'Hàng Đẫy',
+    venue_id: 'venue-1',
+    zone_count: 1,
+  }
+  const input = await screen.findByRole('textbox', { name: 'Nhắn Vingo' })
+  async function send(text: string) {
+    await user.type(input, text)
+    await user.keyboard('{Enter}')
+  }
+  const panel = () => within(screen.getByRole('complementary', { name: 'Sự kiện' }))
+  const step = (name: string) => expect(panel().getByText(name).closest('li')).toHaveAttribute('aria-current', 'step')
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'EventForm',
+      layout,
+      prefill: { category: 'FOOTBALL', home_team: 'Hà Nội', away_team: 'CAHN' },
+    },
+  })
+  await send('Tạo sự kiện')
+  await screen.findByRole('complementary', { name: 'Sự kiện' })
+  step('Thông tin')
+  expect(panel().getByText('Để công bố cần')).toBeInTheDocument()
+  await user.type(screen.getByRole('textbox', { name: 'Vòng' }), '8')
+  expect(panel().getByRole('heading', { level: 2 })).toHaveTextContent('Hà Nội vs CAHN · Vòng 8')
+  await user.click(panel().getByRole('button', { name: 'Đóng panel sự kiện' }))
+
+  replyWith(
+    {
+      type: 'block',
+      payload: { type: 'ActionResult', operation: 'CREATE_EVENT', status: 'SUCCEEDED', event_id: 'event-1' },
+    },
+    {
+      type: 'block',
+      payload: {
+        type: 'ShowtimeDraftForm',
+        layout,
+        event_id: 'event-1',
+        event_title: 'Derby',
+        event_status: 'DRAFT',
+        showtimes: [],
+        prefill: {
+          starts_at: '2026-12-12T12:00:00Z',
+          ends_at: '2026-12-12T14:00:00Z',
+          sale_opens_at: '2026-12-07T02:00:00Z',
+          sale_closes_at: '2026-12-12T10:00:00Z',
+        },
+      },
+    },
+  )
+  await user.click(screen.getByRole('button', { name: 'Xem lại & tạo' }))
+  await waitFor(() => step('Suất diễn'))
+  expect(panel().getByText('Đang soạn · 19:00 12/12/2026')).toBeInTheDocument()
+  expect(streamAdminChat).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      command_id: expect.any(String),
+      event_draft: expect.objectContaining({ title: 'Hà Nội vs CAHN · Vòng 8', seat_layout_id: 'layout-event' }),
+    }),
+    expect.any(Function),
+    expect.anything(),
+  )
+
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'EventPricingForm',
+      layout,
+      event_id: 'event-1',
+      event_status: 'DRAFT',
+      tiers: [{ price_tier_id: null, name: 'VIP', price: 800000, color: '#E4572E', suggested: true }],
+      zones: [
+        {
+          zone_id: 'zone-a',
+          code: 'A',
+          label: 'Khu A',
+          kind: 'STANDING',
+          capacity: 100,
+          tier_name: 'VIP',
+          sales_enabled: true,
+          suggested: true,
+        },
+      ],
+    },
+  })
+  await user.click(screen.getByRole('button', { name: 'Xem lại & tạo suất' }))
+  await waitFor(() => step('Giá'))
+  expect(streamAdminChat).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      showtime_draft: expect.objectContaining({ event_id: 'event-1', starts_at: '2026-12-12T12:00:00.000Z' }),
+    }),
+    expect.any(Function),
+    expect.anything(),
+  )
+
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'PublishCheck',
+      event_id: 'event-1',
+      title: 'Derby',
+      checks: [{ key: 'PRICES', state: 'FAIL', label: 'Giá', detail: 'Khu A thiếu giá' }],
+    },
+  })
+  await user.click(screen.getByRole('button', { name: 'Xem lại 2 thay đổi' }))
+  await waitFor(() => step('Công bố'))
+  expect(useGetAdminEvent).toHaveBeenCalledWith('event-1', expect.objectContaining({ query: { enabled: true } }))
+  expect(useGetSeatLayout).toHaveBeenCalledWith('layout-event', expect.anything())
+  expect(streamAdminChat).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      pricing_draft: expect.objectContaining({ event_id: 'event-1', zones: [{ zone_id: 'zone-a', tier_name: 'VIP' }] }),
+    }),
+    expect.any(Function),
+    expect.anything(),
+  )
+  expect(screen.getAllByRole('complementary')).toHaveLength(1)
+
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'ConfirmAction',
+      operation: 'PUBLISH_EVENT',
+      action_id: 'publish-1',
+      version: 1,
+      display: { event_id: 'event-1', checks: [{ key: 'PRICES', state: 'PASS', label: 'Giá', detail: 'Đủ giá' }] },
+    },
+  })
+  await user.click(screen.getByRole('button', { name: 'Cấu hình hạng vé và giá cho sự kiện này' }))
+  expect(streamAdminChat).toHaveBeenLastCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      text: 'Cấu hình hạng vé và giá cho sự kiện này',
+    }),
+    expect.any(Function),
+    expect.anything(),
+  )
+
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'ActionResult',
+      action_id: 'publish-1',
+      operation: 'PUBLISH_EVENT',
+      status: 'SUCCEEDED',
+      message: 'Thao tác thành công.',
+    },
+  })
+  await user.click(await screen.findByRole('button', { name: 'Đồng ý' }))
+  expect(await screen.findByRole('link', { name: 'Mở trang sự kiện' })).toHaveAttribute('href', '/events/event-1')
+  expect(await screen.findByRole('button', { name: 'Xem doanh thu của sự kiện' })).toBeInTheDocument()
 })

@@ -1,4 +1,7 @@
-import { useQuery } from '@tanstack/react-query'
+import { getGetAdminEventQueryKey } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
+import { targetForEvent } from '@/features/copilot/eventPanelTarget'
+import type { EventPanelTarget } from '@/blocks/eventPanelState'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef } from 'react'
 
 import type { VenuePanelTarget } from '@/blocks/venuePanelContext'
@@ -23,24 +26,56 @@ export function CopilotVenueBridge({
   setFormPreview: (preview: FormPreview) => void
   consumeSubmittedForm: () => string | undefined
 }) {
+  const client = useQueryClient()
   const latest = useMemo(() => {
     let preview: FormPreview | undefined
     let event: ChatBlock | undefined
+    let eventTarget: EventPanelTarget | undefined
+    let lastEvent: EventPanelTarget | undefined
+    let result: EventPanelTarget | undefined
     for (const item of state.items) {
-      if (item.kind !== 'assistant' || !item.live) continue
+      if (item.kind !== 'assistant') continue
       for (const block of item.blocks) {
+        const target = targetForEvent(block, state.items)
+        if (target) {
+          const previous =
+            lastEvent && (!target.eventId || !lastEvent.eventId || target.eventId === lastEvent.eventId)
+              ? lastEvent
+              : undefined
+          const newEvent =
+            block.type === 'EventForm' ||
+            (block.type === 'ConfirmAction' && !target.eventId && target.step === 1) ||
+            (block.type === 'ActionResult' && block.payload?.operation === 'CREATE_EVENT')
+          eventTarget =
+            target.block.type === 'EventForm'
+              ? target
+              : {
+                  ...target,
+                  eventId: target.eventId ?? (newEvent ? undefined : previous?.eventId),
+                  title: target.title ?? previous?.title,
+                  layout: target.layout ?? previous?.layout,
+                  previewId: previous?.step === target.step ? (previous.previewId ?? previous.block.id) : undefined,
+                }
+          if (item.live && block.type === 'ActionResult' && eventTarget.eventId) result = eventTarget
+          lastEvent = eventTarget
+          event = block
+          continue
+        }
+        if (!item.live) continue
         if (block.type === 'VenueImportPreview') {
           preview = { block, preview: readPreview(block) }
           event = block
+          eventTarget = undefined
         } else if (
           block.type === 'ActionResult' &&
           (savedVenue(block) || seatLayoutResultContext(block, state.items)?.sessionId)
         ) {
           event = block
+          eventTarget = undefined
         }
       }
     }
-    return { event, preview }
+    return { event, preview, eventTarget, result }
   }, [state.items])
   const resultContext =
     latest.event?.type === 'ActionResult' ? seatLayoutResultContext(latest.event, state.items) : undefined
@@ -59,9 +94,17 @@ export function CopilotVenueBridge({
     }
     lastConversation.current = state.conversationId
   }, [empty, reset, state.conversationId])
+  const resultId = latest.result?.eventId
+  const resultBlock = latest.result?.block
+  useEffect(() => {
+    if (resultBlock && resultId) void client.invalidateQueries({ queryKey: getGetAdminEventQueryKey(resultId) })
+  }, [client, resultBlock, resultId])
   useEffect(() => {
     if (!latest.event || latest.event === seen.current) return
-    if (latest.event.type === 'VenueImportPreview' && latest.preview) {
+    if (latest.eventTarget) {
+      seen.current = latest.event
+      open(latest.eventTarget)
+    } else if (latest.event.type === 'VenueImportPreview' && latest.preview) {
       seen.current = latest.event
       const preview = latest.preview.preview
       const formId = consumeSubmittedForm()

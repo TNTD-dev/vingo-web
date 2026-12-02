@@ -9,6 +9,7 @@ import { cn } from '@/lib/cn'
 import { toE164Phone } from '@/lib/phone'
 import { isEmail, isVnPhone } from '@/lib/validate'
 
+import { EventConfirmation } from '@/blocks/EventConfirmation'
 import { SeatLayoutConfirmation } from '@/blocks/SeatLayoutConfirmation'
 import { parseConfirmAction } from '@/blocks/payloads'
 import type { BlockProps } from '@/blocks/types'
@@ -118,6 +119,7 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
         )}
       </header>
       <h3 className="mt-3 type-h4">{p.title}</h3>
+      {(p.kind === 'PUBLISH_EVENT' || p.kind === 'UPDATE_EVENT_PRICING') && <EventConfirmation block={block} />}
       {buyerCard && p.order && (
         <div className="mt-4 space-y-2">
           <div className="flex items-center gap-3">
@@ -145,7 +147,7 @@ export function ConfirmAction({ block, actionState, onDecide, readOnly, stale }:
         </div>
       )}
       {p.kind === 'SEAT_LAYOUT' && <SeatLayoutConfirmation block={block} />}
-      {p.rows.length > 0 && (
+      {p.kind !== 'UPDATE_EVENT_PRICING' && p.rows.length > 0 && (
         <dl className="mt-4 space-y-2 rounded-md bg-canvas p-4 text-sm">
           {p.rows.map((r) => (
             <div key={r.label} className="grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-6">

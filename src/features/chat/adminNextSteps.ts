@@ -15,6 +15,7 @@ const AFTER_OPERATION: Record<string, string[]> = {
   UPDATE_SHOWTIME: ['Xem lại suất vừa sửa', 'Kiểm tra sự kiện đã đủ điều kiện công bố chưa'],
   UPDATE_PRICE_TIERS: ['Gán hạng vé cho từng khu', 'Xem lại bảng giá'],
   ADD_TIER_PRICE: ['Xem lại bảng giá', 'Gán hạng vé cho từng khu'],
+  UPDATE_EVENT_PRICING: ['Kiểm tra sự kiện đã đủ điều kiện công bố chưa', 'Công bố sự kiện'],
   UPDATE_ZONE_PRICES: ['Kiểm tra sự kiện đã đủ điều kiện công bố chưa', 'Công bố sự kiện'],
   UPDATE_EVENT_VISIBILITY: ['Xem lại sự kiện vừa đổi', 'Xem sự kiện đang hiển thị'],
   PUBLISH_EVENT: ['Xem doanh thu của sự kiện', 'Xem các suất đang mở bán', 'Tạo sự kiện mới'],

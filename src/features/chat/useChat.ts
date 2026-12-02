@@ -1,3 +1,5 @@
+import { keepsEventResult } from '@/features/chat/eventResult'
+import type { EventSubmission } from '@/blocks/eventPayloads'
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 
 import {
@@ -100,7 +102,8 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       const block = adminBlock(payload, `${turnId}-${seq}`)
       if (!block) return
       if (String(block.type) === 'ActionResult') {
-        if (block.payload?.operation === 'SEAT_LAYOUT') emit('chat.block', { block })
+        if (block.payload?.operation === 'SEAT_LAYOUT' || (adminSuggestions && keepsEventResult(block)))
+          emit('chat.block', { block })
         else emit('chat.delta', { text: str(block.payload?.message) ?? '', non_model: true })
         if (block.payload?.status === 'SUCCEEDED') turnInfo.current.successOperation = str(block.payload?.operation)
         const id = str(block.payload?.action_id)
@@ -250,6 +253,9 @@ export function useChat(agent: string, options: ChatOptions = {}) {
             visible_action: visibleAction.current,
             ...(selection && { selection }),
             ...(body.upload_ids || uploadIds.length ? { upload_ids: uploadIds } : {}),
+            ...(body.event_draft ? { event_draft: body.event_draft } : {}),
+            ...(body.showtime_draft ? { showtime_draft: body.showtime_draft } : {}),
+            ...(body.pricing_draft ? { pricing_draft: body.pricing_draft } : {}),
             ...(body.venue_draft ? { venue_draft: body.venue_draft } : {}),
           },
           receiveAdminFrame,
@@ -272,6 +278,17 @@ export function useChat(agent: string, options: ChatOptions = {}) {
       void post({ text: t }, files)
     },
     [streamProtocol, user, post],
+  )
+
+  const sendEventDraft = useCallback(
+    (text: string, draft: EventSubmission) => {
+      if (!user || !adminSuggestions || state.awaiting || activeStream.current) return false
+      dispatch({ type: 'supersede' })
+      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text })
+      void post({ text, ...draft, command_id: crypto.randomUUID() })
+      return true
+    },
+    [user, adminSuggestions, state.awaiting, post],
   )
 
   const sendVenueDraft = useCallback(
@@ -377,12 +394,12 @@ export function useChat(agent: string, options: ChatOptions = {}) {
           const { messages, pendingId } = await getAdminHistory(id)
           if (convRef.current !== current) return
           dispatch({ type: 'history', messages })
-          const confirmedLayouts = new Set(
+          const confirmedActions = new Set(
             messages.flatMap((message) =>
               (message.blocks ?? []).flatMap((block) => {
                 if (
                   block.type !== 'ActionResult' ||
-                  block.payload?.operation !== 'SEAT_LAYOUT' ||
+                  (block.payload?.operation !== 'SEAT_LAYOUT' && !keepsEventResult(block)) ||
                   block.payload?.status !== 'SUCCEEDED'
                 )
                   return []
@@ -401,7 +418,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
                 dispatch({
                   type: 'actionState',
                   actionId,
-                  state: confirmedLayouts.has(actionId) ? 'confirmed' : 'expired',
+                  state: confirmedActions.has(actionId) ? 'confirmed' : 'expired',
                 })
             }
           }
@@ -454,6 +471,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
     send,
     sendHidden,
     sendVenueDraft,
+    sendEventDraft,
     sendBlockEvent,
     showContext,
     decide,

@@ -6,6 +6,7 @@ import { getAdminVenue } from '@/api/generated/endpoints/admin-catalog/admin-cat
 import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
 import { parseSeatId, sanitizeSvg, zoneCodeOfPart } from '@/seatmap/svg'
 import type { LayoutType } from '@/api/generated/model'
+import { EventPanelBody, EventPanelTitle } from '@/features/copilot/EventPanel'
 import { useVenuePanel, type VenuePanelTarget } from '@/blocks/venuePanelContext'
 import { layoutTypeLabel, previewIssues, type VenueIssue } from '@/blocks/venuePayloads'
 import { venuePreviewQuery } from '@/blocks/venuePreviewQuery'
@@ -32,6 +33,8 @@ function PanelState({ pending, error, retry }: { pending: boolean; error: boolea
 
 function PanelBody({ target }: { target: VenuePanelTarget }) {
   switch (target.mode) {
+    case 'event':
+      return <EventPanelBody key={target.block.id} target={target} />
     case 'venue':
       return <VenueView key={`${target.venueId}:${target.saved?.layoutId ?? ''}`} target={target} />
     case 'location':
@@ -72,15 +75,29 @@ export function VenuePanel() {
   }, [panel, target])
   if (!target || !panel) return null
   const title =
-    target.mode === 'location' ? 'Chọn vị trí sân' : target.mode === 'preview' ? 'Xem trước sơ đồ' : 'Sân & sơ đồ'
+    target.mode === 'event'
+      ? 'Sự kiện'
+      : target.mode === 'location'
+        ? 'Chọn vị trí sân'
+        : target.mode === 'preview'
+          ? 'Xem trước sơ đồ'
+          : 'Sân & sơ đồ'
   return (
     <aside
       aria-label={title}
       className="absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-surface lg:relative lg:inset-auto lg:mr-4 lg:mb-6 lg:w-[min(50%,600px)] lg:shrink-0"
     >
       <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
-        <h2 className="type-h4">{title}</h2>
-        <Button type="button" variant="ghost" size="sm" aria-label="Đóng panel sân" onClick={panel.close}>
+        <h2 className="min-w-0 type-h4 wrap-anywhere">
+          {target.mode === 'event' ? <EventPanelTitle target={target} /> : title}
+        </h2>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={target.mode === 'event' ? 'Đóng panel sự kiện' : 'Đóng panel sân'}
+          onClick={panel.close}
+        >
           <X aria-hidden size={18} />
         </Button>
       </header>

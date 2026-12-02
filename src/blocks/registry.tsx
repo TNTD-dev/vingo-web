@@ -2,6 +2,11 @@ import { lazy, Suspense, type ComponentType } from 'react'
 
 import { normalizeBlock, type ChatBlockType } from '@/features/chat/chatApi'
 
+import { EventForm } from '@/blocks/EventForm'
+import { ShowtimeDraftForm } from '@/blocks/ShowtimeDraftForm'
+import { EventPricingForm } from '@/blocks/EventPricingForm'
+import { PublishCheck } from '@/blocks/PublishCheck'
+
 import { ActionResult } from './ActionResult'
 import { blockView } from './adminPayloads'
 import { AdminTable } from './AdminTable'
@@ -49,6 +54,10 @@ const registry: Record<ChatBlockType, ComponentType<BlockProps>> = {
   TicketList,
   AdminTable,
   ActionResult,
+  EventForm,
+  ShowtimeDraftForm,
+  EventPricingForm,
+  PublishCheck,
   VenueForm,
   VenueImportPreview,
 }

@@ -1,6 +1,7 @@
 import { Check, CornerDownRight, Paperclip } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 
+import { eventResultId } from '@/features/chat/eventResult'
 import type { ChatBlock } from '@/features/chat/chatApi'
 import { BlockView } from '@/blocks/registry'
 import type { BlockProps } from '@/blocks/types'
@@ -21,6 +22,7 @@ type Props = {
   state: ChatState
   readOnly: boolean
   onBlockEvent: (blockId: string | undefined, type: string, payload: Record<string, unknown>, label?: string) => void
+  onEventDraft?: BlockProps['onEventDraft']
   onVenueDraft?: BlockProps['onVenueDraft']
   onDecide: NonNullable<BlockProps['onDecide']>
   onQuickReply: (text: string) => void
@@ -40,6 +42,7 @@ export function MessageList({
   onDecide,
   onQuickReply,
   friendlySteps,
+  onEventDraft,
   onVenueDraft,
   narrow,
 }: Props) {
@@ -83,6 +86,7 @@ export function MessageList({
             readOnly={readOnly}
             onBlockEvent={onBlockEvent}
             onDecide={onDecide}
+            onEventDraft={onEventDraft}
             onVenueDraft={onVenueDraft}
             onQuickReply={onQuickReply}
             friendlySteps={friendlySteps}
@@ -111,6 +115,7 @@ function Row({
   onQuickReply,
   friendlySteps,
   onGrow,
+  onEventDraft,
   onVenueDraft,
 }: RowProps) {
   // Admin Copilot: block đang có chỉnh sửa chưa gửi thì ConfirmAction cùng tin bị khoá.
@@ -177,6 +182,7 @@ function Row({
     friendlySteps && isLast && item.live ? item.blocks.findLast((entry) => entry.type === 'SeatMap') : undefined
   const blockProps = (b: ChatBlock) => ({
     block: b,
+    eventResultId: b.type === 'ActionResult' ? eventResultId(b, state.items) : undefined,
     seatLayoutResultContext: b.type === 'ActionResult' ? seatLayoutResultContext(b, state.items) : undefined,
     autoOpenSeatMap: b === autoSeatMap,
     adminSeatMap: !friendlySteps,
@@ -184,7 +190,9 @@ function Row({
     orderPaid,
     actionState: state.actions,
     onDecide,
+    onEventDraft,
     onVenueDraft,
+    onQuickReply,
     awaiting: state.awaiting,
     onDirtyChange: setDirty,
     stale: dirty,

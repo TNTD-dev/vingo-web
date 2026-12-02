@@ -226,6 +226,7 @@ const OPERATION_TITLES: Record<string, string> = {
   UPDATE_SHOWTIME: 'Sửa suất diễn',
   UPDATE_PRICE_TIERS: 'Sửa hạng vé',
   ADD_TIER_PRICE: 'Thêm giá hạng vé',
+  UPDATE_EVENT_PRICING: 'Lưu hạng vé & giá',
   UPDATE_ZONE_PRICES: 'Sửa giá theo khu',
   CANCEL_EVENT: 'Hủy sự kiện',
   CANCEL_SHOWTIME: 'Hủy suất diễn',
@@ -294,7 +295,12 @@ export function parseConfirmAction(block: ChatBlock): ConfirmPayload {
     form: (str(p.form) ?? str(display.form)) === 'BUYER' ? 'BUYER' : undefined,
     kind: operation,
     title:
-      str(p.title) ?? str(display.title) ?? (operation ? OPERATION_TITLES[operation] : undefined) ?? 'Cần bạn xác nhận',
+      operation === 'UPDATE_EVENT_PRICING'
+        ? OPERATION_TITLES.UPDATE_EVENT_PRICING
+        : (str(p.title) ??
+          str(display.title) ??
+          (operation ? OPERATION_TITLES[operation] : undefined) ??
+          'Cần bạn xác nhận'),
     rows: rows.length > 0 ? rows : displayRows(display),
     confirmLabel: str(p.confirm_label) ?? 'Đồng ý',
     rejectLabel: str(p.reject_label) ?? 'Từ chối',

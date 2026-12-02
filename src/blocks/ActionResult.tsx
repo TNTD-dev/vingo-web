@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
 
 import type { LayoutType } from '@/api/generated/model'
+import { eventOperation } from '@/blocks/eventPayloads'
 import { completedVenueQuery } from '@/blocks/venuePreviewQuery'
 import { savedVenue } from '@/blocks/venuePayloads'
 import { Button } from '@/design/ui/button'
@@ -17,10 +18,14 @@ const VIEW: Record<string, { label: string; tone: PillTone }> = {
 }
 
 /** Block `ActionResult`: kết quả sau khi người dùng bấm Đồng ý trên một ConfirmAction. Chỉ hiển thị. */
-export function ActionResult({ block, seatLayoutResultContext }: BlockProps) {
+export function ActionResult({ block, seatLayoutResultContext, eventResultId }: BlockProps) {
   const r = parseActionResult(block)
   const saved = savedVenue(block)
-  if (!r.message && !saved) return null
+  const event = eventOperation(block)
+  const published = r.status === 'SUCCEEDED' && event.operation === 'PUBLISH_EVENT'
+  const eventId = event.eventId ?? eventResultId
+  const eventPath = eventId ? `/events/${encodeURIComponent(eventId)}` : undefined
+  if (!r.message && !saved && !published) return null
   const view = VIEW[r.status] ?? { label: r.status || '—', tone: 'neutral' as const }
   return (
     <section
@@ -31,7 +36,19 @@ export function ActionResult({ block, seatLayoutResultContext }: BlockProps) {
         <span className="type-mono-small text-ink-tertiary">KẾT QUẢ THAO TÁC</span>
         <StatusPill label={view.label} tone={view.tone} />
       </div>
-      <p className="mt-2 type-body-m text-ink">{r.message ?? 'Đã lưu sơ đồ nháp.'}</p>
+      <p className="mt-2 type-body-m text-ink">
+        {r.message ?? (published ? 'Đã công bố sự kiện.' : 'Đã lưu sơ đồ nháp.')}
+      </p>
+      {published && eventPath && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button asChild variant="outline">
+            <Link to={eventPath}>Mở trang sự kiện</Link>
+          </Button>
+          <Button asChild variant="outline">
+            <Link to={`/admin${eventPath}`}>Mở trong Quản trị</Link>
+          </Button>
+        </div>
+      )}
       {saved ? (
         <VenueLink {...saved} layoutType={saved.layoutType ?? seatLayoutResultContext?.layoutType} />
       ) : seatLayoutResultContext?.sessionId ? (
