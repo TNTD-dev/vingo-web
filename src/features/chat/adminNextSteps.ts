@@ -51,8 +51,12 @@ export type AdminTurnInfo = {
   confirming?: boolean
 }
 
+/** Form của bước kế tiếp đã mở sẵn trong lượt: gợi ý thêm chỉ làm rối đường đi tiếp. */
+const NEXT_FORM_BLOCKS = new Set(['EventForm', 'ShowtimeDraftForm', 'EventPricingForm', 'PublishCheck'])
+
 export function adminNextSteps(info: AdminTurnInfo): string[] {
   if (info.confirming || info.lastBlockType === 'ConfirmAction') return []
+  if (info.lastBlockType && NEXT_FORM_BLOCKS.has(info.lastBlockType)) return []
   if (info.successOperation) return AFTER_OPERATION[info.successOperation] ?? []
   if (info.lastBlockType === 'AdminTable') return (info.tableKind && AFTER_TABLE[info.tableKind]) || []
   if (info.lastBlockType === 'StatCards') return AFTER_STATS

@@ -30,4 +30,9 @@ describe('adminNextSteps', () => {
     expect(adminNextSteps({ successOperation: 'KHONG_CO' })).toEqual([])
     expect(adminNextSteps({})).toEqual([])
   })
+  it('form bước kế tiếp đã tự mở thì không gợi ý thêm', () => {
+    expect(adminNextSteps({ successOperation: 'CREATE_EVENT', lastBlockType: 'ShowtimeDraftForm' })).toEqual([])
+    expect(adminNextSteps({ successOperation: 'CREATE_SHOWTIME', lastBlockType: 'EventPricingForm' })).toEqual([])
+    expect(adminNextSteps({ successOperation: 'UPDATE_EVENT_PRICING', lastBlockType: 'PublishCheck' })).toEqual([])
+  })
 })
