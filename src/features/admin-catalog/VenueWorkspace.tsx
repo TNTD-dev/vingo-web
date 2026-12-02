@@ -49,6 +49,7 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
   const layouts = useQuery({
     queryKey: ['admin-layout-tree', venueId, type],
     enabled: tab === 'layout',
+    staleTime: 60_000,
     queryFn: async ({ signal }) => {
       const result: SeatLayout[] = []
       const seen = new Set<string>()
@@ -73,7 +74,9 @@ export function VenueWorkspace({ venueId }: { venueId: string }) {
   const newLayoutParams = new URLSearchParams({ import: 'new', type })
   if (linkedOverview?.id) newLayoutParams.set('overview', linkedOverview.id)
   const newLayoutLink = `?${newLayoutParams}`
-  const detail = useGetSeatLayout(selected?.id ?? '', { query: { enabled: tab === 'layout' && !!selected?.id } })
+  const detail = useGetSeatLayout(selected?.id ?? '', {
+    query: { enabled: tab === 'layout' && !!selected?.id, staleTime: 5 * 60_000 },
+  })
   const venue = venues.data
   const csv = useMutation({
     mutationFn: async (kind: 'zones' | 'seats') => {

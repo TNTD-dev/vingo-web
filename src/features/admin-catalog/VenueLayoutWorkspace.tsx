@@ -57,6 +57,9 @@ export function VenueLayoutWorkspace({
     queryKey: ['venue-overview', overviewId],
     queryFn: () => getVenueOverview(overviewId!),
     enabled: !!overviewId,
+    // Nền theo id phiên bản không đổi.
+    staleTime: Infinity,
+    gcTime: 10 * 60_000,
   })
   const mapId = useId().replace(/[^a-zA-Z0-9_-]/g, '')
   const filteredDetail = useMemo(
