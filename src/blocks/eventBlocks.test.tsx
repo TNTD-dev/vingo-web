@@ -5,10 +5,6 @@ import { expect, it, vi } from 'vitest'
 import { BlockView } from '@/blocks/registry'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
-vi.mock('@/features/admin-catalog/catalog', async (original) => ({
-  ...(await original<typeof import('@/features/admin-catalog/catalog')>()),
-  useLayoutSvg: () => ({}),
-}))
 vi.mock('@/features/copilot/eventMap', () => ({ useEventMap: () => ({ data: { seatCounts: { A: 10 } } }) }))
 
 const layout = {
@@ -39,7 +35,10 @@ it('đánh dấu ô được điền sẵn, ghép tên bóng đá đến khi s�
   render(<BlockView block={draftEvent} onEventDraft={submit} />)
   const home = screen.getByRole('textbox', { name: 'Đội nhà *' })
   expect(home.closest('label')).toHaveClass('[&_:is(input,select,textarea)]:border-agent')
-  expect(within(home.closest('label')!).getByText('✦')).toBeInTheDocument()
+  expect(home.closest('label')).toHaveClass('[&_:is(input,select,textarea)]:border-[1.5px]')
+  const form = screen.getByRole('form', { name: 'Thông tin sự kiện' })
+  expect(form).not.toHaveTextContent('✦')
+  expect(within(form).getByRole('button', { name: 'Tăng vé tối đa' })).toBeEnabled()
   const title = screen.getByRole('textbox', { name: 'Tên hiển thị *' })
   await user.type(screen.getByRole('textbox', { name: 'Vòng' }), '14')
   expect(title).toHaveValue('HAGL vs Nam Định · Vòng 14')
@@ -67,6 +66,7 @@ it('đánh dấu ô được điền sẵn, ghép tên bóng đá đến khi s�
     },
   })
   expect(title).toBeDisabled()
+  expect(screen.getByText('Đã gửi để xem lại.')).toBeInTheDocument()
 })
 
 it('khoá tạo sự kiện khi chưa có sơ đồ dù đã điền đủ hai đội', () => {
@@ -100,6 +100,11 @@ it('chặn giờ sai thứ tự và gửi giờ Việt Nam dưới dạng ISO UT
     />,
   )
   expect(screen.getByLabelText(/Giờ bắt đầu/)).toHaveValue('19:00')
+  expect(
+    within(screen.getByRole('list', { name: 'Trục thời gian' }))
+      .getAllByRole('listitem')
+      .map((item) => item.textContent),
+  ).toEqual(['Mở bán07/12, 09:00', 'Đóng bán12/12, 17:00', 'Bắt đầu12/12, 19:00', 'Kết thúc12/12, 18:00'])
   expect(screen.getByRole('alert')).toHaveTextContent('Giờ không đúng thứ tự')
   const button = screen.getByRole('button', { name: 'Xem lại & tạo suất' })
   expect(button).toBeDisabled()

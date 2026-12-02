@@ -7,6 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
 import {
   getAdminVenue,
+  getSeatLayoutSvg,
   useGetAdminEvent,
   useGetSeatLayout,
 } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
@@ -17,6 +18,7 @@ import {
   previewVenueImport,
 } from '@/api/generated/endpoints/venue-imports/venue-imports'
 import { suggestVenueLocations } from '@/api/generated/endpoints/venue-setup/venue-setup'
+import { API_BASE } from '@/api/config'
 import { AuthContext, type AuthState } from '@/auth/auth-context'
 import CopilotPage from '@/features/copilot/CopilotPage'
 import { getAdminHistory, streamAdminChat, uploadAdminSvg, type AdminFrame } from '@/features/chat/adminChatTransport'
@@ -344,7 +346,75 @@ it('hiện thẻ xác nhận SEAT_LAYOUT, giữ API xác nhận cũ và mở đ�
   expect(panel.getByText(/Suất đang bán vẫn dùng bản cũ/)).toBeInTheDocument()
 })
 
+it('gửi đúng JSON event_draft từ EventForm đến API tin nhắn', async () => {
+  const layoutId = '9569917d-7288-4916-83e4-95c5419725d4'
+  const { streamAdminChat: realStream } = await vi.importActual<typeof import('@/features/chat/adminChatTransport')>(
+    '@/features/chat/adminChatTransport',
+  )
+  vi.mocked(streamAdminChat).mockImplementationOnce(realStream)
+  const response =
+    'data: ' + JSON.stringify({ turn_id: crypto.randomUUID(), seq: 1, type: 'turn.completed', payload: {} }) + '\n\n'
+  const fetchMessage = vi.fn(async (input: RequestInfo | URL, _init?: RequestInit) =>
+    String(input).endsWith('/messages')
+      ? new Response(response, { headers: { 'Content-Type': 'text/event-stream' } })
+      : Response.json({ data: [] }),
+  )
+  vi.stubGlobal('fetch', fetchMessage)
+  const user = showCopilot([
+    {
+      id: 'event-form',
+      type: 'EventForm',
+      payload: {
+        layout: { layout_id: layoutId, layout_type: 'FOOTBALL', layout_name: 'Sân chính', venue_name: 'Hàng Đẫy' },
+        prefill: { category: 'FOOTBALL', home_team: 'Hà Nội', away_team: 'CAHN' },
+      },
+    },
+  ])
+
+  const form = within(await screen.findByRole('form', { name: 'Thông tin sự kiện' }))
+  await user.type(form.getByRole('textbox', { name: 'Vòng' }), '8')
+  await user.type(form.getByRole('textbox', { name: 'Poster desktop (URL)' }), 'https://example.com/poster.jpg')
+  await user.click(form.getByRole('button', { name: 'Xem lại & tạo' }))
+
+  expect(await form.findByText('Đã gửi để xem lại.')).toBeInTheDocument()
+  const messages = fetchMessage.mock.calls.filter(([, init]) => init?.method === 'POST')
+  expect(messages).toHaveLength(1)
+  const [[url, init]] = messages
+  expect(url).toBe(`${API_BASE}/chat/conversations/copilot-1/messages`)
+  expect(init?.method).toBe('POST')
+  expect(typeof init?.body).toBe('string')
+  expect(JSON.parse(String(init?.body))).toStrictEqual({
+    command_id: expect.stringMatching(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i),
+    text: 'Tạo sự kiện Hà Nội vs CAHN · Vòng 8',
+    event_draft: {
+      category: 'FOOTBALL',
+      title: 'Hà Nội vs CAHN · Vòng 8',
+      description: null,
+      home_team: 'Hà Nội',
+      away_team: 'CAHN',
+      league: null,
+      round: '8',
+      max_tickets_per_order: 6,
+      seat_layout_id: layoutId,
+      poster_mobile_url: null,
+      poster_desktop_url: 'https://example.com/poster.jpg',
+    },
+  })
+})
+
 it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và gửi các bản soạn qua chat', async () => {
+  const seatId = 'SEAT__A__A__01'
+  vi.mocked(useGetSeatLayout).mockReturnValue({
+    data: { name: 'Sân chính', overview_id: 'overview-id' },
+  } as ReturnType<typeof useGetSeatLayout>)
+  vi.mocked(getSeatLayoutSvg).mockResolvedValue(
+    new Blob([
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+      <rect id="ZONE__A__SEATED" width="50" height="60"/>
+      <g id="CONTENT__A"><circle id="${seatId}" cx="10" cy="10" r="2"/></g>
+    </svg>`,
+    ]),
+  )
   const user = showCopilot([{ type: 'StatCards', payload: {} }])
   const layout = {
     layout_id: 'layout-event',
@@ -372,6 +442,10 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   await send('Tạo sự kiện')
   await screen.findByRole('complementary', { name: 'Sự kiện' })
   step('Thông tin')
+  const eventForm = await screen.findByRole('form', { name: 'Thông tin sự kiện' })
+  await within(eventForm).findByRole('button', { name: 'Phóng to' })
+  expect(eventForm.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
+  expect(eventForm.querySelector(`[id="${seatId}"]`)).toBeInTheDocument()
   expect(panel().getByText('Để công bố cần')).toBeInTheDocument()
   await user.type(screen.getByRole('textbox', { name: 'Vòng' }), '8')
   expect(panel().getByRole('heading', { level: 2 })).toHaveTextContent('Hà Nội vs CAHN · Vòng 8')
@@ -437,6 +511,10 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   })
   await user.click(screen.getByRole('button', { name: 'Xem lại & tạo suất' }))
   await waitFor(() => step('Giá'))
+  await panel().findByRole('button', { name: 'Phóng to' })
+  const eventPanel = screen.getByRole('complementary', { name: 'Sự kiện' })
+  expect(eventPanel.querySelector(`[id="${areaId}"]`)).toBeInTheDocument()
+  expect(eventPanel.querySelector(`[id="${seatId}"]`)).toBeInTheDocument()
   expect(streamAdminChat).toHaveBeenLastCalledWith(
     expect.any(String),
     expect.objectContaining({

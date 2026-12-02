@@ -1,11 +1,25 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { useVenueDirectory, useLayoutSvg } from '@/features/admin-catalog/catalog'
+import { useVenueDirectory } from '@/features/admin-catalog/catalog'
 import { layoutTreeQuery } from '@/features/copilot/venueMapSource'
+import { useEventMap } from '@/features/copilot/eventMap'
+import { parseSeatId } from '@/seatmap/svg'
+import { cn } from '@/lib/cn'
 import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
 import { Button } from '@/design/ui/button'
 import { type Category, type EventDraft, type EventLayout, readEventForm } from '@/blocks/eventPayloads'
-import { EventField, eventInputClass, useEventPreview, OpenEventPanel } from '@/blocks/eventFormUi'
+import {
+  EventField,
+  EventFormHeading,
+  EventSelect,
+  eventCardClass,
+  eventInputClass,
+  eventLabelClass,
+  eventPrimaryClass,
+  eventSecondaryClass,
+  useEventPreview,
+  OpenEventPanel,
+} from '@/blocks/eventFormUi'
 import type { BlockProps } from '@/blocks/types'
 
 const nullable = (value: string) => value.trim() || null
@@ -18,15 +32,30 @@ function posterUrl(value: string) {
   }
 }
 
-function LayoutThumbnail({ id }: { id: string }) {
-  const svg = useLayoutSvg(id)
-  return svg.data ? (
-    <div aria-hidden className="pointer-events-none h-20 overflow-hidden rounded-md bg-canvas">
-      <VenueMapView svg={svg.data} zonesOnly onZoneClick={() => {}} />
-    </div>
-  ) : (
-    <div aria-hidden className="grid h-16 place-items-center rounded-md bg-canvas text-ink-secondary">
-      Sơ đồ sân
+function EventLayoutMap({ id, suggested }: { id: string; suggested: boolean }) {
+  const map = useEventMap(id)
+  const [focus, setFocus] = useState<string>()
+  return (
+    <div
+      className={cn(
+        'h-[260px] overflow-hidden rounded-xl border border-line bg-surface',
+        suggested && 'border-[1.5px] border-agent',
+      )}
+    >
+      {map.data?.svg ? (
+        <VenueMapView
+          svg={map.data.svg}
+          minimap
+          focus={focus}
+          onZoneClick={setFocus}
+          onSeatClick={(id) => setFocus(parseSeatId(id)?.zone)}
+          onOverview={() => setFocus(undefined)}
+        />
+      ) : (
+        <div className="grid h-full place-items-center type-caption text-ink-secondary">
+          {map.pending ? <output>Đang tải sơ đồ…</output> : <output>Chưa tải được sơ đồ sân.</output>}
+        </div>
+      )}
     </div>
   )
 }
@@ -47,7 +76,7 @@ function LayoutPicker({
   return (
     <div className="space-y-2 rounded-md border border-line p-3">
       <EventField label="Sân">
-        <select className={eventInputClass} value={venueId} onChange={(e) => setVenueId(e.target.value)}>
+        <EventSelect value={venueId} onChange={(e) => setVenueId(e.target.value)}>
           <option value="">Chọn sân</option>
           {venues.data
             ?.filter((entry) => entry.id)
@@ -56,7 +85,7 @@ function LayoutPicker({
                 {entry.name}
               </option>
             ))}
-        </select>
+        </EventSelect>
       </EventField>
       {(venues.isError || options.isError) && <p role="alert">Chưa tải được danh sách sơ đồ.</p>}
       {venueId && options.isPending && <output>Đang tải sơ đồ…</output>}
@@ -132,10 +161,10 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
     title.trim().length <= 200 &&
     (!football || (!!nullable(fields.home_team) && !!nullable(fields.away_team))) &&
     !invalidPoster
-  const textField = (key: keyof typeof fields, label: string, maxLength?: number) => {
+  const textField = (key: keyof typeof fields, label: string, maxLength?: number, hint?: string) => {
     const value = key === 'title' ? title : fields[key]
     return (
-      <EventField label={label} suggested={key in f && value !== '' && f[key as keyof typeof f] === value}>
+      <EventField label={label} hint={hint} suggested={key in f && value !== '' && f[key as keyof typeof f] === value}>
         <input
           className={eventInputClass}
           value={value}
@@ -152,7 +181,7 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
   return (
     <form
       aria-label="Thông tin sự kiện"
-      className="w-full max-w-lg rounded-lg border border-line bg-surface p-4"
+      className={eventCardClass}
       onSubmit={(e) => {
         e.preventDefault()
         if (!valid || !layout || locked || awaiting) return
@@ -175,89 +204,111 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
         }
       }}
     >
-      <h3 className="mb-3 type-h4">Thông tin sự kiện</h3>
+      <EventFormHeading title="Thông tin sự kiện" step={1} />
       <OpenEventPanel block={block} />
-      <fieldset disabled={locked} className="min-w-0 space-y-3">
-        <EventField label="Loại sự kiện" suggested={category === f.category}>
-          <select
-            className={eventInputClass}
-            value={category}
-            onChange={(e) => {
-              setCategory(e.target.value === 'CONCERT' ? 'CONCERT' : 'FOOTBALL')
-              setPicking(false)
-            }}
-          >
-            <option value="FOOTBALL">Bóng đá</option>
-            <option value="CONCERT">Concert</option>
-          </select>
-        </EventField>
+      <fieldset disabled={locked} className="min-w-0 space-y-3.5">
+        <fieldset className="min-w-0 space-y-1">
+          <legend className={eventLabelClass}>Loại sự kiện *</legend>
+          <div className="grid grid-cols-2 gap-2">
+            {(['FOOTBALL', 'CONCERT'] as const).map((option) => (
+              <Button
+                key={option}
+                type="button"
+                variant="outline"
+                aria-pressed={category === option}
+                className={cn(
+                  eventSecondaryClass,
+                  category === option && (category === f.category ? 'border-[1.5px] border-agent' : 'border-ink'),
+                )}
+                onClick={() => {
+                  setCategory(option)
+                  setPicking(false)
+                }}
+              >
+                {option === 'FOOTBALL' ? 'Bóng đá' : 'Concert'}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
         {football && (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 gap-3.5">
             {textField('home_team', 'Đội nhà *')}
             {textField('away_team', 'Đội khách *')}
-            {textField('league', 'Giải')}
-            {textField('round', 'Vòng')}
           </div>
         )}
-        {textField('title', football ? 'Tên hiển thị *' : 'Tên sự kiện *', 200)}
+        <div className={cn('grid gap-2', football && 'grid-cols-[minmax(0,1fr)_minmax(0,0.6fr)_minmax(100px,0.9fr)]')}>
+          {football && textField('league', 'Giải')}
+          {football && textField('round', 'Vòng')}
+          <fieldset className="min-w-0 space-y-1">
+            <legend className={eventLabelClass}>Vé tối đa/đơn</legend>
+            <div
+              className={cn(
+                'flex h-11 items-center justify-between rounded-xl border border-line bg-surface text-sm text-ink',
+                limit === f.max_tickets_per_order && 'border-[1.5px] border-agent',
+              )}
+            >
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Giảm vé tối đa"
+                disabled={limit <= 1}
+                onClick={() => setLimit(limit - 1)}
+              >
+                −
+              </Button>
+              <output>{limit}</output>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                aria-label="Tăng vé tối đa"
+                disabled={limit >= 20}
+                onClick={() => setLimit(limit + 1)}
+              >
+                +
+              </Button>
+            </div>
+          </fieldset>
+        </div>
+        {textField(
+          'title',
+          football ? 'Tên hiển thị *' : 'Tên sự kiện *',
+          200,
+          'Tên này sẽ hiển thị trên trang sự kiện.',
+        )}
         {!football && (
           <EventField label="Mô tả">
             <textarea
-              className={eventInputClass}
+              className={cn(eventInputClass, 'h-auto min-h-22 py-2 whitespace-normal')}
               maxLength={2000}
               value={fields.description}
               onChange={(e) => setFields({ ...fields, description: e.target.value })}
             />
           </EventField>
         )}
-        <div>
-          <p className="type-caption">Vé tối đa/đơn {limit === f.max_tickets_per_order && '✦'}</p>
-          <div className="flex items-center gap-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label="Giảm vé tối đa"
-              disabled={limit <= 1}
-              onClick={() => setLimit(limit - 1)}
-            >
-              −
-            </Button>
-            <output
-              className={`rounded-md border px-3 py-1 ${limit === f.max_tickets_per_order ? 'border-agent' : 'border-line'}`}
-            >
-              {limit}
-            </output>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              aria-label="Tăng vé tối đa"
-              disabled={limit >= 20}
-              onClick={() => setLimit(limit + 1)}
-            >
-              +
-            </Button>
-          </div>
-        </div>
-        <div
-          className={`space-y-2 rounded-md border p-3 ${layout && layout.id === initial.layout?.id ? 'border-agent' : 'border-line'}`}
-        >
-          <p className="type-caption">Sơ đồ sân * {layout && layout.id === initial.layout?.id && '✦'}</p>
-          {layout && (
-            <>
-              <LayoutThumbnail id={layout.id} />
-              <p>
+        <div className="space-y-2">
+          <p className={eventLabelClass}>Sơ đồ sân *</p>
+          {layout && <EventLayoutMap key={layout.id} id={layout.id} suggested={layout.id === initial.layout?.id} />}
+          <div className="flex flex-wrap items-center gap-2">
+            {layout && (
+              <p className="min-w-0 flex-1 type-caption wrap-break-word text-ink-secondary">
                 {layout.venue} · {layout.name}
                 {layout.zoneCount !== undefined && ` · ${layout.zoneCount} khu`}
               </p>
-            </>
-          )}
-          {!locked && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setPicking(!picking)}>
-              {layout ? 'Đổi sơ đồ' : 'Chọn sơ đồ'}
-            </Button>
-          )}
+            )}
+            {!locked && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                aria-expanded={picking}
+                onClick={() => setPicking(!picking)}
+              >
+                {layout ? 'Đổi sơ đồ' : 'Chọn sơ đồ'}
+              </Button>
+            )}
+          </div>
         </div>
         {picking && (
           <LayoutPicker
@@ -269,8 +320,10 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
             }}
           />
         )}
-        {textField('poster_mobile_url', 'Poster mobile (URL)')}
-        {textField('poster_desktop_url', 'Poster desktop (URL)')}
+        <div className="grid grid-cols-2 gap-3.5">
+          {textField('poster_mobile_url', 'Poster mobile (URL)')}
+          {textField('poster_desktop_url', 'Poster desktop (URL)')}
+        </div>
         {invalidPoster && (
           <p role="alert" className="text-danger">
             Poster cần URL HTTP hoặc HTTPS.
@@ -278,10 +331,13 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
         )}
         {!locked && (
           <div className="flex flex-wrap gap-2">
-            <Button disabled={!valid || awaiting || !onEventDraft}>Xem lại &amp; tạo</Button>
+            <Button className={eventPrimaryClass} disabled={!valid || awaiting || !onEventDraft}>
+              Xem lại &amp; tạo
+            </Button>
             <Button
               type="button"
               variant="outline"
+              className={eventSecondaryClass}
               onClick={() => {
                 setCancelled(true)
                 setPicking(false)
@@ -292,7 +348,11 @@ export function EventForm({ block, onEventDraft, readOnly, awaiting }: BlockProp
           </div>
         )}
       </fieldset>
-      {(sent || cancelled) && <p className="mt-3 type-caption">{sent ? 'Đã gửi để xem lại.' : 'Đã huỷ bản soạn.'}</p>}
+      {(sent || cancelled) && (
+        <output className="block type-caption text-ink-secondary">
+          {sent ? 'Đã gửi để xem lại.' : 'Đã huỷ bản soạn.'}
+        </output>
+      )}
     </form>
   )
 }

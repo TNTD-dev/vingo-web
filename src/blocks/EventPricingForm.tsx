@@ -1,6 +1,17 @@
 import { useCallback, useMemo, useState } from 'react'
 import { Button } from '@/design/ui/button'
-import { eventInputClass, EventField, eventVnd, useEventPreview, OpenEventPanel } from '@/blocks/eventFormUi'
+import {
+  eventInputClass,
+  EventField,
+  EventSelect,
+  EventFormHeading,
+  eventCardClass,
+  eventPrimaryClass,
+  eventLabelClass,
+  eventVnd,
+  useEventPreview,
+  OpenEventPanel,
+} from '@/blocks/eventFormUi'
 import { readPricingForm, tierColors } from '@/blocks/eventPayloads'
 import type { Pricing } from '@/blocks/eventPanelState'
 import type { BlockProps } from '@/blocks/types'
@@ -29,8 +40,7 @@ export function ZoneAssignment({
   const current = pricing.tiers.findIndex((tier) => tier.name === zone.tierName)
   return (
     <EventField label={`Hạng vé khu ${zone.code}`}>
-      <select
-        className={eventInputClass}
+      <EventSelect
         value={zone.enabled ? current : 'off'}
         onChange={(e) => {
           assign(zone.code, e.target.value === 'off' ? null : Number(e.target.value))
@@ -47,7 +57,7 @@ export function ZoneAssignment({
           </option>
         ))}
         {pricing.eventStatus === 'DRAFT' && <option value="off">Không bán</option>}
-      </select>
+      </EventSelect>
     </EventField>
   )
 }
@@ -123,11 +133,10 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
           key={pricing.zones[i].id}
           aria-label={`Chọn khu ${pricing.zones[i].code}`}
           aria-pressed={selectedZone === pricing.zones[i].code}
-          className={pricing.zones[i].suggested ? 'border-agent' : undefined}
+          className={pricing.zones[i].suggested ? 'border-[1.5px] border-agent' : undefined}
           onClick={() => selectZone(pricing.zones[i].code)}
         >
           {pricing.zones[i].code}
-          {pricing.zones[i].suggested && ' ✦'}
         </Button>
       ))}
     </div>
@@ -136,7 +145,7 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
   return (
     <form
       aria-label="Hạng vé và giá theo khu"
-      className="w-full max-w-lg space-y-3 rounded-lg border border-line bg-surface p-4"
+      className={eventCardClass}
       onSubmit={(e) => {
         e.preventDefault()
         if (locked || awaiting || missing || invalidTiers) return
@@ -160,17 +169,25 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
           setSent(true)
       }}
     >
-      <h3 className="type-h4">Hạng vé &amp; giá theo khu</h3>
+      <EventFormHeading title="Hạng vé &amp; giá theo khu" step={3} />
       <OpenEventPanel block={block} />
       <fieldset disabled={locked} className="min-w-0 space-y-3">
         <div className="overflow-x-auto">
           <table className="w-full text-left type-caption">
             <thead>
               <tr>
-                <th>Hạng</th>
-                <th>Giá/vé</th>
-                <th>Khu</th>
-                <th>Ghế</th>
+                <th>
+                  <span className={eventLabelClass}>Hạng</span>
+                </th>
+                <th>
+                  <span className={eventLabelClass}>Giá/vé</span>
+                </th>
+                <th>
+                  <span className={eventLabelClass}>Khu</span>
+                </th>
+                <th>
+                  <span className={eventLabelClass}>Ghế</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -261,7 +278,7 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
         )}
         {selected && !locked && <ZoneAssignment zone={selected} pricing={pricing} assign={assign} />}
       </fieldset>
-      <p className="rounded-md bg-canvas p-2 type-caption">
+      <p className="rounded-md bg-surface p-2 type-caption">
         {enabled.length}/{pricing.zones.length} khu bật bán · {unknownCount ? '—' : total.toLocaleString('vi-VN')} ghế
         mở bán · Doanh thu tối đa {unknownCount ? '—' : eventVnd(revenue)}
       </p>
@@ -279,11 +296,11 @@ function PricingFields({ initial, block, onEventDraft, awaiting, readOnly }: Blo
         </p>
       )}
       {!locked && (
-        <Button disabled={missing || invalidTiers || awaiting || !onEventDraft}>
+        <Button className={eventPrimaryClass} disabled={missing || invalidTiers || awaiting || !onEventDraft}>
           Xem lại {changedTiers + changedZones} thay đổi
         </Button>
       )}
-      {sent && <p className="type-caption">Đã gửi để xem lại.</p>}
+      {sent && <output className="block type-caption text-ink-secondary">Đã gửi để xem lại.</output>}
     </form>
   )
 }

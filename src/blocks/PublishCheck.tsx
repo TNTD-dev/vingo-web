@@ -1,5 +1,5 @@
 import { Check, CircleAlert, X } from 'lucide-react'
-import { OpenEventPanel } from '@/blocks/eventFormUi'
+import { OpenEventPanel, EventFormHeading, eventCardClass } from '@/blocks/eventFormUi'
 import { readChecks } from '@/blocks/eventPayloads'
 import { root, str } from '@/blocks/payloads'
 import type { BlockProps } from '@/blocks/types'
@@ -56,8 +56,8 @@ export function PublishCheck({ block, onQuickReply, readOnly, awaiting }: BlockP
   const checks = readChecks(data.checks)
   if (!str(data.event_id) || !str(data.title) || !checks.length) return null
   return (
-    <section className="w-full max-w-lg space-y-3 rounded-lg border border-line bg-surface p-4">
-      <h3 className="type-h4">Chưa công bố được</h3>
+    <section className={eventCardClass}>
+      <EventFormHeading title="Chưa công bố được" step={4} />
       <p>{str(data.title)}</p>
       <OpenEventPanel block={block} />
       <StatusPill tone="warning" label={`${checks.filter((check) => check.state === 'FAIL').length} VIỆC CÒN THIẾU`} />
