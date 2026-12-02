@@ -110,25 +110,26 @@ export type Standing = {
   left: number
 }
 
-/** Thân yêu cầu giữ ghế: đúng một trong hai dạng (ghế hoặc khu đứng + số lượng). */
-export function holdBody(picks: PickedSeat[], standing: Standing | null): HoldRequest | null {
-  if (standing && standing.quantity > 0) return { zone_id: standing.zoneId, quantity: standing.quantity }
-  if (picks.length > 0) return { seat_ids: picks.map((p) => p.seatId) }
-  return null
+export function holdBody(picks: PickedSeat[], standings: Standing[]): HoldRequest | null {
+  const standing = standings
+    .filter((line) => line.quantity > 0)
+    .map(({ zoneId, quantity }) => ({ zone_id: zoneId, quantity }))
+  const seat_ids = picks.map((p) => p.seatId)
+  if (!standing.length) return seat_ids.length ? { seat_ids } : null
+  if (seat_ids.length) return { seat_ids, standing }
+  return standing.length === 1 ? standing[0] : { standing }
 }
-
-export function ticketCount(picks: PickedSeat[], standing: Standing | null): number {
-  return standing ? standing.quantity : picks.length
+export function ticketCount(picks: PickedSeat[], standings: Standing[]) {
+  return standings.reduce((sum, line) => sum + Math.max(0, line.quantity), picks.length)
 }
-
-/** Tạm tính chỉ để hiển thị; số tiền thật là `total_amount` của đơn do API trả sau khi giữ ghế. */
-export function previewTotal(picks: PickedSeat[], standing: Standing | null): number {
-  return standing ? standing.price * standing.quantity : picks.reduce((sum, p) => sum + p.price, 0)
+export function previewTotal(picks: PickedSeat[], standings: Standing[] | Standing | null) {
+  // Khung sơ đồ trong chat vẫn truyền một khu đứng riêng lẻ.
+  if (standings && !Array.isArray(standings)) return standings.price * standings.quantity
+  const seats = picks.reduce((sum, p) => sum + p.price, 0)
+  return (standings ?? []).reduce((sum, line) => sum + line.price * Math.max(0, line.quantity), seats)
 }
-
-/** Tối đa mua được ở khu đứng: giới hạn đơn và số chỗ còn. */
-export function standingLimit(max: number, left: number): number {
-  return Math.max(0, Math.min(max, left))
+export function standingLimit(max: number, left: number, otherTickets = 0) {
+  return Math.max(0, Math.min(left, max - otherTickets))
 }
 
 function idList(value: unknown): string[] {
