@@ -39,6 +39,7 @@ const availability: GetAvailability200 = {
       seats_left: 10,
       tier: { id: 'tier', name: 'Hạng A', price: 100000 },
     },
+    { zone_id: 'floor', name: 'Sân đứng', kind: 'STANDING', seats_left: 5, tier: { name: 'GA', price: 50000 } },
   ],
 }
 const seatmap: SeatMap = {
@@ -107,6 +108,20 @@ describe('SeatSelectionPage giữ ghế', () => {
       'showtime',
       { seat_ids: ['seat-1'] },
       { headers: { 'Idempotency-Key': expect.any(String) } },
+    )
+  })
+
+  it('giữ ghế ngồi và vé đứng trong cùng yêu cầu', async () => {
+    setup()
+    fireEvent.click(await screen.findByRole('button', { name: /Sân đứng.*Còn 5 chỗ/ }))
+    fireEvent.click(screen.getByRole('button', { name: 'Tăng' }))
+    await selectSeatAndHold()
+    await waitFor(() =>
+      expect(holdSeats).toHaveBeenCalledExactlyOnceWith(
+        'showtime',
+        { seat_ids: ['seat-1'], standing: [{ zone_id: 'floor', quantity: 2 }] },
+        { headers: { 'Idempotency-Key': expect.any(String) } },
+      ),
     )
   })
 
