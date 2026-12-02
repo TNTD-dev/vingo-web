@@ -1,231 +1,129 @@
-# vingo-web
+![Vingo Web](docs/assets/readme-banner.svg)
 
-Giao diện web của **Vingo** — đặt vé sự kiện bằng cách chat với AI. Người mua chat để tìm sự kiện, chọn ghế, thanh toán VNPay và nhận vé QR; admin dùng dashboard để quản lý sân, sự kiện, đơn và xem báo cáo; nhân viên soát vé quét QR tại cổng.
+# Vingo Web
 
-| Repo                                                       | Vai trò                                               |
-| ---------------------------------------------------------- | ----------------------------------------------------- |
-| [vingo-backend](https://github.com/TNTD-dev/vingo-backend) | REST API + SSE, giữ contract gốc `vingo-openapi.yaml` |
-| [vingo-agent](https://github.com/TNTD-dev/vingo-agent)     | AI agent cho buyer và admin                           |
-| **vingo-web** (repo này)                                   | Toàn bộ giao diện                                     |
+Giao diện **Vingo** cho người mua vé, Admin và luồng soát vé. Người mua có thể tìm sự kiện, chọn ghế, checkout hoặc đặt vé qua Buyer Chat. Admin có portal và Copilot để chuẩn bị sự kiện và vận hành ngày diễn.
 
-> Trạng thái: **khung dự án**. Đủ route, client API, auth, realtime, mock; các màn đang là placeholder chờ thiết kế.
+[Quickstart](#getting-started) · [App Routes](#app-routes) · [API Consumption](docs/appendix/API_CONSUMPTION.md) · [Architecture](docs/ARCHITECTURE.md) · [Deployment](docs/DEPLOYMENT.md)
 
-## Mục lục
+## App Routes
 
-- [Yêu cầu](#yêu-cầu)
-- [Chạy nhanh](#chạy-nhanh)
-- [Biến môi trường](#biến-môi-trường)
-- [Lệnh](#lệnh)
-- [Contract và client sinh tự động](#contract-và-client-sinh-tự-động)
-- [Cấu trúc thư mục](#cấu-trúc-thư-mục)
-- [Màn hình và route](#màn-hình-và-route)
-- [Đăng nhập và phiên](#đăng-nhập-và-phiên)
-- [Realtime (SSE)](#realtime-sse)
-- [Chat và block](#chat-và-block)
-- [Thiết kế giao diện](#thiết-kế-giao-diện)
-- [Test và CI](#test-và-ci)
-- [Quy ước](#quy-ước)
+| Audience      | Routes                                                      | What You Can Do                                                                                       |
+| ------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Visitor       | `/`, `/events`, `/events/:eventId`                          | Khám phá sự kiện, xem lịch diễn và sơ đồ.                                                             |
+| Buyer         | `/orders`, `/orders/:orderId/checkout`, `/tickets`          | Theo dõi đơn, thanh toán VNPay và xem vé QR.                                                          |
+| Buyer Chat    | `/vingo`                                                    | Tìm sự kiện và chọn vé qua hội thoại. Đăng nhập để gửi tin và xác nhận thao tác.                      |
+| Admin Portal  | `/admin`, `/admin/venues`, `/admin/events`, `/admin/orders` | Quản lý sân, sơ đồ SVG, event, showtime, giá, đơn và vé. Dashboard, report và audit nằm trong portal. |
+| Admin Copilot | `/admin/copilot`                                            | Tra cứu, điền draft và xác nhận đề xuất ngay trong hội thoại.                                         |
+| Gate staff    | `/checkin`, `/admin/checkin`                                | Soát mã QR bằng tài khoản có quyền `ADMIN`.                                                           |
 
-## Yêu cầu
+## Architecture at a Glance
 
-- Node.js ≥ 24 và npm
-- Để chạy với backend thật: repo `vingo-backend` chạy ở `localhost:8080` (xem README của backend)
+```mermaid
+flowchart LR
+    W["React SPA"] <-->|"REST and SSE"| B["Backend API"]
+    B <-->|"Internal chat"| A["Vingo Agent"]
+```
 
-## Chạy nhanh
+Web quản lý router, trạng thái hiển thị và React Query cache. Backend xác định session, role, giá, tồn kho và trạng thái đơn. Chat dùng SSE trả trên request gửi tin hoặc xác nhận. Business SSE của `/me/stream` dùng để cập nhật đơn/vé trong browser. [Web Architecture](docs/ARCHITECTURE.md)
 
-**Không cần backend** — toàn bộ API được giả bằng mock sinh từ contract:
+| Layer            | Technology                                       |
+| ---------------- | ------------------------------------------------ |
+| UI               | React 19, TypeScript, React Router, Tailwind CSS |
+| Data             | TanStack Query, Orval, Fetch và SSE              |
+| Build & runtime  | Vite, static Caddy image                         |
+| Test & telemetry | Vitest, Testing Library, MSW, Sentry             |
+
+## Getting Started
+
+Cần **Node.js 24**, npm và cổng `3000` còn trống. Chạy lệnh tại thư mục gốc của `vingo-web`.
+
+### Run Against Backend
 
 ```bash
 npm ci
-npm run dev:mock
-```
-
-Mở http://localhost:3000. Đã đăng nhập sẵn bằng user giả vai trò ADMIN (vào được mọi màn); muốn xem như người mua thì chạy `VITE_MOCK_ROLE=BUYER npm run dev:mock`. Dữ liệu còn lại là ngẫu nhiên theo schema, chỉ để dựng UI.
-
-**Với backend local:**
-
-```bash
-# trong vingo-backend
-docker compose -f deploy/compose.dev.yaml up -d
-./mvnw spring-boot:run -Dspring-boot.run.profiles=api,local
-
-# trong vingo-web
-cp .env.example .env
+cp -n .env.example .env.local
 npm run dev
 ```
 
-Vite proxy chuyển `/api/*` sang `http://localhost:8080`, nên trình duyệt chỉ thấy một origin (`localhost:3000`). Cổng 3000 khớp với `AUTH_FRONTEND_RETURN_URL` mặc định của backend (`http://localhost:3000/auth/google`) — đổi cổng thì phải đổi cả biến này bên backend, để Google chuyển hướng về đúng web.
+Mở [Vingo local](http://localhost:3000). Vite proxy `/api` đến `http://localhost:8080`. Dùng Backend đang chạy để đăng nhập, đặt vé và vào Admin Portal. Khởi động thêm Agent cho Buyer Chat và Admin Copilot. [System Local Integration](https://github.com/TNTD-dev/vingo-backend/blob/develop/docs/system/SYSTEM_DEPLOYMENT.md#local-integration)
 
-## Biến môi trường
+### Run with Mock Data
 
-| Biến               | Mặc định                | Ý nghĩa                                                        |
-| ------------------ | ----------------------- | -------------------------------------------------------------- |
-| `VITE_API_BASE`    | `/api/v1`               | Base path của API                                              |
-| `API_PROXY_TARGET` | `http://localhost:8080` | Backend mà Vite proxy tới khi `npm run dev` (không vào bundle) |
-| `VITE_USE_MOCK`    | `false`                 | `true` = dùng mock MSW thay backend                            |
-| `VITE_MOCK_ROLE`   | `ADMIN`                 | Vai trò user giả khi dùng mock (`ADMIN` hoặc `BUYER`)          |
-| `VITE_SENTRY_DSN`  | trống                   | Có giá trị thì bật Sentry                                      |
+Sau khi cài dependency, có thể mở app bằng dữ liệu MSW.
 
-Mọi biến `VITE_*` bị nhúng vào bundle gửi xuống trình duyệt — **không đặt bí mật vào đó**.
-
-## Lệnh
-
-| Lệnh                              | Việc                                                      |
-| --------------------------------- | --------------------------------------------------------- |
-| `npm run dev`                     | Dev server ở cổng 3000, proxy tới backend                 |
-| `npm run dev:mock`                | Dev server dùng mock, không cần backend                   |
-| `npm run contract:sync`           | Lấy `vingo-openapi.yaml` theo `CONTRACT_VERSION`          |
-| `npm run generate`                | Sinh lại client + mock từ contract (tự chạy sau `npm ci`) |
-| `npm run lint`                    | oxlint                                                    |
-| `npm run format` / `format:check` | Prettier (kèm sắp xếp class Tailwind)                     |
-| `npm run typecheck`               | `tsc -b`                                                  |
-| `npm test` / `test:watch`         | Vitest                                                    |
-| `npm run build`                   | Build production vào `dist/`                              |
-| `npm run check`                   | Chạy tất cả bước CI — chạy trước khi mở PR                |
-
-## Contract và client sinh tự động
-
-Backend giữ contract gốc. Repo này ghim một phiên bản và sinh client từ đó:
-
-```
-vingo-backend/contracts/vingo-openapi.yaml
-        │  npm run contract:sync  (theo CONTRACT_VERSION)
-        ▼
-contracts/vingo-openapi.yaml        ← commit trong repo này
-        │  npm run generate  (Orval)
-        ▼
-src/api/generated/
-  ├── model/                        ← type cho mọi schema
-  └── endpoints/<tag>/
-        ├── <tag>.ts                ← hàm fetch + hook TanStack Query
-        └── <tag>.msw.ts / .faker.ts← mock cho dev:mock
+```bash
+npm run dev:mock
 ```
 
-- `CONTRACT_VERSION` = `local` → copy từ `../vingo-backend` (đặt `BACKEND_DIR` nếu repo nằm chỗ khác). Khi backend bắt đầu gắn tag `contract-vX.Y.Z`, ghi tag vào file này; script sẽ tải từ GitHub Release (cần `gh` đã đăng nhập).
-- `src/api/generated` không commit và không sửa tay.
-- Mọi request đi qua `src/api/http.ts`: gửi cookie cùng origin, kết thúc phiên khi API cần đăng nhập trả 401, ném `ApiError` khi lỗi.
+Đặt `VITE_MOCK_ROLE=BUYER` trong `.env.local` để xem luồng Buyer, hoặc dùng `ADMIN` để xem portal.
 
-Gọi API trong component:
+## Local Configuration
 
-```tsx
-import { useListMyOrders } from '@/api/generated/endpoints/booking/booking'
-import { isApiError } from '@/api/problem'
+| Setting                                      | Default or Purpose                                          |
+| -------------------------------------------- | ----------------------------------------------------------- |
+| `VITE_API_BASE`                              | `/api/v1`. Dùng đường dẫn cùng origin để nhận cookie phiên. |
+| `API_PROXY_TARGET`                           | `http://localhost:8080` cho development proxy.              |
+| `VITE_USE_MOCK`                              | `npm run dev:mock` đặt `true` để bật MSW.                   |
+| `VITE_MOCK_ROLE`                             | `ADMIN` mặc định, có thể chọn `BUYER`.                      |
+| `VITE_SENTRY_DSN`, `VITE_SENTRY_ENVIRONMENT` | Telemetry browser khi được cấu hình.                        |
+| `VITE_GEOAPIFY_TILE_KEY`                     | Key public tùy chọn cho map tiles.                          |
 
-const orders = useListMyOrders({ limit: 20 })
+Các biến `VITE_*` có thể xuất hiện trong bundle, chỉ đặt giá trị public. Chi tiết build args và static hosting ở [Web Deployment](docs/DEPLOYMENT.md#environment-configuration).
 
-// lỗi xử lý theo code trong ProblemDetail, không theo chuỗi
-if (isApiError(err, 'SEAT_TAKEN')) {
-  /* gợi ý ghế khác */
-}
+## Main User Flows
+
+| Flow                              | What to Verify                                                                                          |
+| --------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Browse → Hold → Checkout          | Chọn suất và ghế hoặc vé đứng. Sau khi hold thành công, checkout hiển thị tổng và hạn giữ từ Backend.   |
+| VNPay return → Ticket             | Web đối chiếu lại đơn và payment. Mở vé nhận được khi Backend đã xác nhận trạng thái thanh toán.        |
+| Search → Chat proposal → Confirm  | Buyer mở `/vingo`, gửi tin và nhận text/blocks. Khi đồng ý, nút xác nhận gửi đúng action ID và version. |
+| Venue → Event → Pricing → Publish | Admin dùng portal hoặc Copilot để bổ sung cấu hình, đọc kết quả và kiểm trạng thái sự kiện.             |
+| Ticket QR → Check-in              | Admin chọn suất và scan. Backend xác nhận vé hợp lệ, đã dùng hoặc không thuộc suất.                     |
+
+## Project Structure
+
+| Path                                      | Responsibility                                       |
+| ----------------------------------------- | ---------------------------------------------------- |
+| `src/app/`, `src/auth/`                   | Router, app shell, providers, route guards và phiên. |
+| `src/features/`                           | Màn hình Buyer, Admin, Copilot và check-in.          |
+| `src/blocks/`, `src/seatmap/`             | UI block chat và sơ đồ tương tác.                    |
+| `src/design/`                             | Design tokens, brand assets và component dùng chung. |
+| `src/api/`, `src/realtime/`, `src/mocks/` | REST client, business SSE và MSW.                    |
+| `contracts/`, `orval.config.ts`           | OpenAPI snapshot và cấu hình sinh client.            |
+
+## Running Tests
+
+```bash
+npm run check
 ```
 
-Thao tác cần `Idempotency-Key` (giữ ghế, tạo thanh toán, resolve-review): tạo bằng `newIdempotencyKey()` trong `src/api/idempotency.ts`, một key cho một lần bấm, retry thì dùng lại.
+Lệnh chạy lint, format check, typecheck, Vitest và production build.
 
-## Cấu trúc thư mục
+| Task                          | Command                 |
+| ----------------------------- | ----------------------- |
+| Run tests                     | `npm test`              |
+| Watch tests                   | `npm run test:watch`    |
+| Build static assets           | `npm run build`         |
+| Sync API contract             | `npm run contract:sync` |
+| Generate client from snapshot | `npm run generate`      |
 
-```
-vingo-web/
-├── CONTRACT_VERSION
-├── contracts/vingo-openapi.yaml
-├── scripts/sync-contract.sh
-├── orval.config.ts
-├── components.json              cấu hình shadcn/ui
-├── public/mockServiceWorker.js  service worker của MSW
-└── src/
-    ├── main.tsx                 bật mock / Sentry rồi render App
-    ├── index.css                Tailwind + token thiết kế
-    ├── app/                     App (providers), router, layouts
-    ├── api/                     http.ts, problem.ts, idempotency.ts, generated/
-    ├── auth/                    token store, AuthProvider, RequireAuth
-    ├── realtime/                useMeStream (SSE), khử trùng sự kiện
-    ├── mocks/                   MSW: handler Orval + mock SSE
-    ├── design/                  ui/ (shadcn), brand/ (logo, mascot), Placeholder, spinner
-    ├── seatmap/                 SeatMapView: sơ đồ ghế vẽ từ SVG admin nhập
-    ├── lib/                     money (VND), time (giờ VN), cn
-    ├── features/
-    │   ├── landing/             trang giới thiệu
-    │   ├── auth/                đăng nhập, đăng ký, OTP, quên mật khẩu, callback Google
-    │   ├── booking/             sự kiện, chọn ghế, thanh toán, kết quả thanh toán
-    │   ├── account/             đơn, vé, hồ sơ, bảo mật tài khoản
-    │   ├── agent/               Vingo agent mode cho buyer
-    │   ├── checkin/             soát vé
-    │   ├── admin-dashboard/     tổng quan, báo cáo
-    │   ├── admin-catalog/       sân, sơ đồ ghế, sự kiện, suất, khoá ghế
-    │   ├── admin-ops/           đơn, xử lý đơn lỗi, vé, nhật ký
-    │   ├── copilot/             phần Copilot để tiếp tục phát triển
-    └── chat/                   khung chat dùng chung agent/Copilot
-    └── blocks/                  block hiển thị trong chat + registry
-```
+`npm ci` sinh Orval client từ snapshot đã commit. Sync hợp đồng khi chủ động nâng phiên bản API. [API Consumption](docs/appendix/API_CONSUMPTION.md)
 
-## Màn hình và route
+## Troubleshooting
 
-| Route                                                                   | Màn                               | Quyền                          | API chính                                    |
-| ----------------------------------------------------------------------- | --------------------------------- | ------------------------------ | -------------------------------------------- |
-| `/login` `/register` `/verify-otp` `/forgot-password` `/reset-password` | Đăng nhập, đăng ký                | public                         | `login`, `register`, `verifyOtp`…            |
-| `/auth/google`                                                          | Nhận kết quả Google login         | public                         | `getMe`                                      |
-| `/`                                                                     | Landing                           | public                         | —                                            |
-| `/vingo`                                                                | Vingo agent mode                  | public (gửi tin cần đăng nhập) | `sendMessage`, `/me/stream`                  |
-| `/events`, `/events/:eventId`                                           | Sự kiện                           | public                         | `searchEvents`, `getEvent`                   |
-| `/events/:eventId/showtimes/:showtimeId/seats`                          | Chọn ghế                          | public (giữ ghế cần đăng nhập) | `getSeatmap`, `getAvailability`, `holdSeats` |
-| `/orders`, `/orders/:orderId`                                           | Đơn của tôi                       | BUYER                          | `listMyOrders`, `getOrder`                   |
-| `/orders/:orderId/checkout`                                             | Thanh toán                        | BUYER                          | `getOrder`, `createPayment`, `cancelOrder`   |
-| `/payment/vnpay-return`                                                 | Kết quả thanh toán (chỉ hiển thị) | BUYER                          | `getOrder`                                   |
-| `/tickets`, `/tickets/:ticketId`                                        | Vé của tôi                        | BUYER                          | `listMyTickets`, `getTicketQr`               |
-| `/me`                                                                   | Hồ sơ                             | BUYER                          | `getMe`, `getBuyerProfile`                   |
-| `/me/security`                                                          | Bảo mật tài khoản                 | BUYER                          | `getMe`, `updateMe`, `deleteMe`, `logout`    |
-| `/checkin`                                                              | Soát vé                           | đăng nhập                      | `checkIn`                                    |
-| `/admin`                                                                | Tổng quan                         | ADMIN                          | `queryMetric`, `adminListOrders`             |
-| `/admin/reports`                                                        | Báo cáo                           | ADMIN                          | `queryMetric`                                |
-| `/admin/venues[/:venueId]`, `/admin/halls/:hallId/layouts`              | Sân, sơ đồ ghế                    | ADMIN                          | `listVenues`, `importSeatLayoutSvg`…         |
-| `/admin/events[/:eventId]`                                              | Sự kiện                           | ADMIN                          | `createEvent`, `putPriceTiers`…              |
-| `/admin/showtimes/:showtimeId/seats`                                    | Khoá/mở ghế                       | ADMIN                          | `getSeatmap`, `blockSeats`, `unblockSeats`   |
-| `/admin/orders[/:orderId]`                                              | Đơn, xử lý đơn lỗi                | ADMIN                          | `adminListOrders`, `resolveReview`           |
-| `/admin/tickets`                                                        | Vé                                | ADMIN                          | `adminListTickets`, `voidTicket`             |
-| `/admin/audit-logs`                                                     | Nhật ký thao tác                  | ADMIN                          | `listAuditLogs`                              |
+| Symptom                                     | First Check                                                                            |
+| ------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Web mở được, request API lỗi                | Kiểm `API_PROXY_TARGET`, Backend cổng `8080` và path `/api/v1`.                        |
+| Đăng nhập được nhưng thao tác ghi trả `403` | Dùng đúng origin local, kiểm `AUTH_FRONTEND_RETURN_URL` ở Backend và role của account. |
+| Chat không nhận frame                       | Kiểm POST chat có `text/event-stream` và Agent truy cập được từ Backend.               |
+| Refresh route sâu trả `404` sau deploy      | Kiểm Caddy SPA fallback và routing cho `/api/*`.                                       |
 
-Mỗi màn hiện dùng `<Placeholder>` ghi tên các operation sẽ gọi; các màn danh sách/chi tiết đã gọi API thật và in JSON thô để kiểm tra dây nối. Thay bằng UI thật khi có thiết kế. Thêm màn mới: tạo `features/<nhóm>/XxxPage.tsx` (export default) và khai báo trong `src/app/router.tsx`.
+## Documentation
 
-## Đăng nhập và phiên
-
-- Backend đặt cookie HttpOnly khi đăng nhập bằng mật khẩu, xác thực OTP hoặc đăng nhập Google. Web đọc `GET /me` khi tải trang và sau khi Google chuyển về.
-- Web chỉ giữ `user` trong bộ nhớ. Các tab gửi tín hiệu thay đổi phiên, đọc lại `/me` và dọn cache khi đổi tài khoản.
-- `RequireAuth` / `RequireAuth allow="ADMIN"` chỉ để điều hướng; backend mới là nơi chặn quyền.
-
-## Realtime (SSE)
-
-`useMeStream(handler)` mở `GET /me/stream`:
-
-- Dùng `@microsoft/fetch-event-source` với cookie cùng origin.
-- Nối lại kèm `Last-Event-ID`; server phát lại 5 phút gần nhất nên sự kiện có thể trùng → khử trùng theo `id`.
-- Khi server đóng stream sau tối đa 15 phút, web tự nối lại. Kết nối dừng khi nhận 401.
-- `order.*`, `payment.failed` → invalidate query đơn; `ticket.issued` → invalidate query vé; `chat.*` → chuyển cho handler.
-
-## Chat và block
-
-Gửi tin: `POST /chat/conversations/{id}/messages` trả 202; câu trả lời về qua `/me/stream` dưới dạng `chat.delta` (chữ), `chat.block` (block UI), `chat.done`.
-
-Mỗi `ChatBlockType` trong contract có một component trong `src/blocks/`, đăng ký ở `registry.tsx`: `SeatMap`, `OrderSummary`, `PaymentQR`, `Ticket`, `ConfirmAction`, `StatCards`, `Chart`, `EventList`. Contract thêm type mới thì TypeScript báo thiếu ở registry. Thao tác trên block (ví dụ chọn ghế) gửi lại agent qua `block_event` của `sendMessage`.
-
-## Thiết kế giao diện
-
-- Tailwind v4 + [shadcn/ui](https://ui.shadcn.com). Component nằm trong `src/design/ui`, là code của repo — sửa thoải mái.
-- Thêm component: `npx shadcn@latest add <tên>`. Sau khi thêm, kiểm tra dòng import `cn` trỏ `@/lib/cn`.
-- Thiết kế: Figma "Vingo Web — UI/UX" (https://www.figma.com/design/wLd7IVrkjHUi4EkEJgUEYf). Token màu, bo góc, font, bóng, kiểu chữ (`type-*`) đã nhập vào `src/index.css`; đổi ở Figma trước rồi cập nhật file này.
-- Logo và 7 trạng thái mascot Vingo ở `src/design/brand` (SVG xuất từ Figma).
-- Hỗ trợ màn hình từ 360px.
-
-## Test và CI
-
-- Vitest + Testing Library, file test nằm cạnh code (`*.test.ts(x)`).
-- Đã có test cho: mutator `http` (cookie cùng origin, xử lý 401, `ApiError` mang `code`), guard phân quyền, khử trùng SSE, format tiền/giờ, registry block.
-- GitHub Actions (`.github/workflows/ci.yml`) chạy `npm ci` → lint → format → typecheck → test → build cho mọi PR.
-
-## Quy ước
-
-Quy tắc chi tiết cho người và AI agent: [CLAUDE.md](CLAUDE.md). Tóm tắt:
-
-- Chỉ gọi API qua client sinh từ contract; đổi API thì PR vào `vingo-backend` trước.
-- Trang return VNPay chỉ hiển thị, không đổi trạng thái đơn.
-- Tiền là số nguyên VND, hiển thị bằng `formatVnd`; giờ API là UTC, hiển thị bằng `formatDateTime`.
-- Comment và commit message tiếng Việt; tên trong code tiếng Anh.
-- PR vào `develop`, nhánh ngắn, PR nhỏ. Chạy `npm run check` trước khi mở PR.
+| Need                                      | Start Here                                                                                                                                        |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Router, state, checkout và Chat rendering | [Web Architecture](docs/ARCHITECTURE.md)                                                                                                          |
+| Endpoint đang dùng và payload thực tế     | [API Consumption](docs/appendix/API_CONSUMPTION.md)                                                                                               |
+| Image, config và vận hành                 | [Web Deployment](docs/DEPLOYMENT.md)                                                                                                              |
+| Quy tắc sửa repo hoặc ranh giới hệ thống  | [Contributor Rules](AGENTS.md) · [System Architecture](https://github.com/TNTD-dev/vingo-backend/blob/develop/docs/system/SYSTEM_ARCHITECTURE.md) |
