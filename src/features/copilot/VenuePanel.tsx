@@ -92,15 +92,15 @@ export function VenuePanel() {
   return (
     <aside
       aria-label={title}
-      className="absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-surface lg:relative lg:inset-auto lg:mr-8 lg:mb-6 lg:w-[min(50%,600px)] lg:shrink-0"
+      className="absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-surface lg:relative lg:inset-auto lg:mr-4 lg:mb-6 lg:w-[min(50%,600px)] lg:shrink-0"
     >
-      <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-3 sm:px-5">
+      <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
         <h2 className="type-h4">{title}</h2>
         <Button type="button" variant="ghost" size="sm" aria-label="Đóng panel sân" onClick={panel.close}>
           <X aria-hidden size={18} />
         </Button>
       </header>
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-4 sm:p-5">
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3 sm:p-4">
         <PanelBody target={target} />
       </div>
     </aside>

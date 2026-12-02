@@ -355,7 +355,7 @@ function ChatPageContent({
         'relative mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl sm:mx-8 sm:mb-6',
         !bare && 'bg-surface',
         companion && 'min-w-0',
-        companionOpen && 'hidden lg:flex',
+        companionOpen && 'hidden lg:mr-3 lg:flex',
         mapOpen && 'lg:m-0',
         mapOpen && mapPanel.expanded && 'lg:hidden',
       )}
