@@ -100,7 +100,7 @@ export async function getAdminHistory(id: string) {
     const blocks = Array.isArray(content.blocks)
       ? content.blocks.map((block, i) => adminBlock(block, `h-${seq}-${i}`))
       : []
-    const result = blocks.find((block) => block?.type === ('ActionResult' as ChatBlock['type']))
+    const result = blocks.find((block) => block?.type === 'ActionResult' && block.payload?.operation !== 'SEAT_LAYOUT')
     return [
       {
         id: `h-${seq}`,

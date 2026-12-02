@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import './venue-location-picker.css'
 import type { LocationSuggestion, VenueInput } from '@/api/generated/model'
 import { reverseGeocodeVenueLocation, suggestVenueLocations } from '@/api/generated/endpoints/venue-setup/venue-setup'
 import { ErrorNotice, Field } from '@/design/admin/AdminUi'
@@ -11,14 +12,17 @@ type Props = {
   value?: VenueInput
   onChange: (location: LocationSuggestion) => void
   disabled?: boolean
+  mode?: 'both' | 'search' | 'map'
 }
 
-export function VenueLocationPicker({ label, value, onChange, disabled }: Props) {
+export function VenueLocationPicker({ label, value, onChange, disabled, mode = 'both' }: Props) {
   const host = useRef<HTMLDivElement>(null)
   const map = useRef<L.Map | null>(null)
   const layers = useRef<L.LayerGroup | null>(null)
   const latest = useRef({ value, onChange, disabled })
-  latest.current = { value, onChange, disabled }
+  useEffect(() => {
+    latest.current = { value, onChange, disabled }
+  }, [value, onChange, disabled])
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<LocationSuggestion[]>([])
   const [loading, setLoading] = useState(false)
@@ -99,16 +103,12 @@ export function VenueLocationPicker({ label, value, onChange, disabled }: Props)
     map.current.setView([value.lat, value.lng], 16)
   }, [value, disabled])
 
+  const searchQuery = query.trim()
   useEffect(() => {
-    setResults([])
-    if (query.trim().length < 3) {
-      setLoading(false)
-      return
-    }
+    if (searchQuery.length < 3) return
     const controller = new AbortController()
-    setLoading(true)
     const timer = setTimeout(() => {
-      void suggestVenueLocations({ q: query.trim(), limit: 5 }, { signal: controller.signal })
+      void suggestVenueLocations({ q: searchQuery, limit: 5 }, { signal: controller.signal })
         .then((response) => {
           if (!controller.signal.aborted) {
             setResults(response.data)
@@ -126,59 +126,81 @@ export function VenueLocationPicker({ label, value, onChange, disabled }: Props)
       clearTimeout(timer)
       controller.abort()
     }
-  }, [query, retry])
+  }, [searchQuery, retry])
 
   return (
     <section className="venue-location-picker">
-      <Field label={label}>
-        <input
-          value={query}
-          maxLength={200}
-          disabled={disabled}
-          placeholder="Tìm tên địa điểm hoặc địa chỉ (ít nhất 3 ký tự)"
-          onChange={(e) => setQuery(e.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') event.preventDefault()
-          }}
-          autoComplete="off"
-        />
-      </Field>
-      {loading && <p role="status">Đang tìm địa chỉ…</p>}
-      {!loading && query.trim().length >= 3 && results.length === 0 && !error && (
-        <p>Không có kết quả. Bạn có thể chọn trực tiếp trên bản đồ.</p>
+      {mode !== 'map' && (
+        <>
+          <Field label={label}>
+            <input
+              value={query}
+              maxLength={200}
+              disabled={disabled}
+              placeholder="Tìm tên địa điểm hoặc địa chỉ (ít nhất 3 ký tự)"
+              onChange={(event) => {
+                const next = event.target.value
+                setQuery(next)
+                if (next.trim() === searchQuery) return
+                setResults([])
+                setLoading(next.trim().length >= 3)
+              }}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.preventDefault()
+              }}
+              autoComplete="off"
+            />
+          </Field>
+          {loading && <output>Đang tìm địa chỉ…</output>}
+          {!loading && query.trim().length >= 3 && results.length === 0 && !error && (
+            <p>Không có kết quả. Bạn có thể chọn trực tiếp trên bản đồ.</p>
+          )}
+          {results.length > 0 && (
+            <ul className="venue-location-results" aria-label="Địa chỉ gợi ý">
+              {results.map((result) => (
+                <li key={`${result.lat},${result.lng}:${result.label}`}>
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      reverseRequest.current?.abort()
+                      setPinLoading(false)
+                      onChange(result)
+                      setResults([])
+                      setLoading(false)
+                      setQuery('')
+                    }}
+                  >
+                    {result.label}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
-      {results.length > 0 && (
-        <ul className="venue-location-results" aria-label="Địa chỉ gợi ý">
-          {results.map((result) => (
-            <li key={`${result.lat},${result.lng}:${result.label}`}>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => {
-                  reverseRequest.current?.abort()
-                  setPinLoading(false)
-                  onChange(result)
-                  setResults([])
-                  setQuery('')
-                }}
-              >
-                {result.label}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div ref={host} className="venue-geographic-map" aria-label={`${label} trên bản đồ`} />
-      <p>Bấm bản đồ hoặc kéo ghim để chọn vị trí.</p>
-      {pinLoading && <p role="status">Đang lấy địa chỉ của vị trí đã chọn…</p>}
-      {value?.address && (
-        <p className="venue-selected-address">
-          <strong>Đã chọn:</strong> {value.address}
-        </p>
+      {mode !== 'search' && (
+        <>
+          <div ref={host} className="venue-geographic-map" aria-label={`${label} trên bản đồ`} />
+          <p>Bấm bản đồ hoặc kéo ghim để chọn vị trí.</p>
+          {pinLoading && <output>Đang lấy địa chỉ của vị trí đã chọn…</output>}
+          {value?.address && (
+            <p className="venue-selected-address">
+              <strong>Đã chọn:</strong> {value.address}
+            </p>
+          )}
+        </>
       )}
       <ErrorNotice error={error} />
-      {!!error && (
-        <Button type="button" variant="outline" onClick={() => setRetry((n) => n + 1)}>
+      {mode !== 'map' && !!error && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            setLoading(searchQuery.length >= 3)
+            setRetry((n) => n + 1)
+          }}
+        >
           Thử tìm lại
         </Button>
       )}

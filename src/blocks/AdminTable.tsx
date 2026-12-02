@@ -3,6 +3,7 @@ import { formatVnd } from '@/lib/money'
 import { formatDateTime } from '@/lib/time'
 
 import { parseAdminTable } from './listPayloads'
+import { VenueCards } from '@/blocks/VenueCards'
 import type { BlockProps } from './types'
 
 /** Nhãn cột tiếng Việt cho các khóa API hay gặp; khóa lạ thì viết hoa nguyên khóa. */
@@ -67,7 +68,8 @@ function Cell({ column, value }: { column: string; value: unknown }) {
 
 /** Block `AdminTable` (Figma Block/AdminTable): kết quả các tool liệt kê của Admin Copilot. Chỉ đọc. */
 export function AdminTable({ block }: BlockProps) {
-  const { columns, rows } = parseAdminTable(block)
+  const { kind, columns, rows } = parseAdminTable(block)
+  if (kind === 'VENUES') return <VenueCards columns={columns} rows={rows} />
   const shown = columns.map((key, index) => ({ key, index })).filter((c) => !isIdColumn(c.key))
   if (shown.length === 0 || rows.length === 0) return null
   return (
