@@ -6,7 +6,12 @@ import { useGetAvailability, useGetEvent, useGetSeatmap } from '@/api/generated/
 import type { GetAvailability200ZonesItem } from '@/api/generated/model'
 import type { SeatMapPayload } from '@/blocks/payloads'
 import { SeatMapGrid } from '@/blocks/SeatMapGrid'
-import { indexSeatPicks, pickedSeatLabel, seatSelectionMessage, suggestedPicks } from '@/blocks/seatMapSelection'
+import {
+  indexSeatPicks,
+  pickedSeatLabel,
+  seatSelectionMessage,
+  suggestedPicks,
+} from '@/blocks/seatMapSelection'
 import type { BlockProps } from '@/blocks/types'
 import { Skeleton } from '@/design/ui/skeleton'
 import {
@@ -16,7 +21,11 @@ import {
   type Standing,
   type PickedSeat,
 } from '@/features/booking/seatSelection'
-import { sameSeatChoice, type ChatSeatSelection, type SeatSelectionLine } from '@/features/chat/seatSelectionSync'
+import {
+  sameSeatChoice,
+  type ChatSeatSelection,
+  type SeatSelectionLine,
+} from '@/features/chat/seatSelectionSync'
 import { useChatSidePanel } from '@/features/chat/sidePanel'
 import { formatCountdown, useCountdown } from '@/lib/countdown'
 import { cn } from '@/lib/cn'
@@ -81,9 +90,7 @@ export function SeatMapPanel(props: Props) {
   )
 
   return (
-    <div
-      className={cn('flex flex-col overflow-y-auto bg-surface', onClose ? 'h-full' : 'rounded-lg border border-line')}
-    >
+    <div className={cn('flex flex-col overflow-y-auto bg-surface', 'min-w-0 rounded-lg border border-line')}>
       {showtimeId ? (
         <LiveMap {...props} showtimeId={showtimeId} header={chrome} />
       ) : (
@@ -155,6 +162,7 @@ function LiveMap({
   const setFocus = (code: string | null) => setFocusChoice({ code, selection })
   const [tierFilter, setTierFilter] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
+  const [seatDetailVisible, setSeatDetailVisible] = useState(false)
   const [submitted, setSubmitted] = useState<ChatSeatSelection>()
   const eventId = showtimeId === payload.showtimeId ? payload.eventId : undefined
   const event = useGetEvent(eventId ?? '', { query: { enabled: !!eventId } })
@@ -186,29 +194,44 @@ function LiveMap({
     index?.zones.find((entry) => entry.code === focus)?.kind === 'STANDING' ||
     zone?.kind === 'STANDING' ||
     (!index && selection?.lines[0]?.kind === 'STANDING')
-  const seatmap = useGetSeatmap(showtimeId, { zone_id: zoneId }, { query: { enabled: !!zoneId && !isStanding } })
-  const seatmapZone = seatmap.data?.zones?.find((entry) => entry.zone_id === zoneId)
-  const seats = useMemo(() => seatmapZone?.seats ?? [], [seatmapZone])
+  const seatmap = useGetSeatmap(showtimeId, undefined, {
+    query: { enabled: seatDetailVisible || (!!zoneId && !isStanding) },
+  })
   const allowedIds = useMemo(() => new Set(selection?.lines.flatMap((line) => line.seatIds)), [selection])
-  const tier = seatmapZone?.tier ?? zone?.tier
-  const available = useMemo(
-    () => (focus && zone ? indexSeatPicks(focus, { ...zone, tier }, seats, allowedIds) : new Map<string, PickedSeat>()),
-    [focus, zone, tier, seats, allowedIds],
-  )
+  const available = useMemo(() => {
+    const result = new Map<string, PickedSeat>()
+    for (const apiZone of seatmap.data?.zones ?? []) {
+      const entry = Object.entries(model?.byCode ?? {}).find(([, value]) => value.zone_id === apiZone.zone_id)
+      if (!entry) continue
+      const [code, metadata] = entry
+      for (const [id, pick] of indexSeatPicks(
+        code,
+        { ...metadata, tier: apiZone.tier ?? metadata.tier },
+        apiZone.seats ?? [],
+        allowedIds,
+      ))
+        result.set(id, pick)
+    }
+    return result
+  }, [seatmap.data, model, allowedIds])
   const seatStates = useMemo(() => {
     const result: Record<string, SeatState> = {}
-    if (focus)
-      for (const seat of seats) {
+    for (const apiZone of seatmap.data?.zones ?? []) {
+      const entry = Object.entries(model?.byCode ?? {}).find(([, value]) => value.zone_id === apiZone.zone_id)
+      if (!entry) continue
+      for (const seat of apiZone.seats ?? [])
         if (seat.row && seat.number !== undefined && seat.status)
-          result[seatSvgId(focus, seat.row, seat.number)] = seat.status
-      }
+          result[seatSvgId(entry[0], seat.row, seat.number)] = seat.status
+    }
     return result
-  }, [focus, seats])
-  const startsAt = event.data?.showtimes?.find((show) => show.id === showtimeId)?.starts_at ?? payload.startsAt
+  }, [seatmap.data, model])
+  const startsAt =
+    event.data?.showtimes?.find((show) => show.id === showtimeId)?.starts_at ?? payload.startsAt
   const dispatch = sync?.dispatchSelection
   const lines = selection?.lines.filter((line) => line.quantity > 0) ?? []
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
-  const total = selection?.total ?? lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0)
+  const total =
+    selection?.total ?? lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0)
   const changedProposal = !!proposal && !sameSeatChoice(selection, proposal) && selection !== submitted
   const selectedIds = new Set(
     [...available.values()]
@@ -258,7 +281,8 @@ function LiveMap({
       lines: [line],
       total: line.quantity * (line.unitPrice ?? 0),
     }
-    if (dispatch) dispatch(selection ? { type: 'resolve', from: selection, value } : { type: 'choose', value })
+    if (dispatch)
+      dispatch(selection ? { type: 'resolve', from: selection, value } : { type: 'choose', value })
     else onChoice(value)
   }, [
     selection,
@@ -393,7 +417,7 @@ function LiveMap({
   const usableMap = !failed && model && svg.data
   return (
     <>
-      {header(event.data?.title ?? 'Sơ đồ ghế', startsAt)}
+      {header(payload.eventId ? 'Chọn ghế' : (event.data?.title ?? 'Sơ đồ ghế'), startsAt)}
       {failed ? (
         standing || lines.length > 1 ? (
           <p className="p-4 type-caption text-ink-secondary">Chưa tải được sơ đồ khu đã chọn.</p>
@@ -433,12 +457,7 @@ function LiveMap({
               </button>
             ))}
           </div>
-          <div
-            className={cn(
-              'relative mx-3 overflow-hidden rounded-md bg-canvas',
-              props.onClose ? 'min-h-[220px] flex-1' : 'h-[420px]',
-            )}
-          >
+          <div className={cn('relative mx-3 overflow-hidden rounded-md bg-canvas', 'h-[340px] sm:h-[440px]')}>
             <SeatMapView
               svg={usableMap}
               zones={model.zones}
@@ -447,6 +466,8 @@ function LiveMap({
               seats={seatStates}
               tierFilter={tierFilter}
               minimap={false}
+              revealSeatsOnZoom
+              onSeatDetailChange={setSeatDetailVisible}
               onZoneClick={focusZone}
               onSeatClick={(id) => {
                 const seat = [...available.values()].find((pick) => pick.svgId === id)
@@ -476,7 +497,6 @@ function LiveMap({
                 <ArrowLeft className="size-4" aria-hidden /> Toàn cảnh
               </button>
             )}
-            {!isStanding && <Legend />}
             {focus && !isStanding && seatmap.isPending && zoneId && (
               <Skeleton className="absolute inset-x-3 top-14 h-5" aria-label="Đang tải ghế" />
             )}
@@ -492,6 +512,7 @@ function LiveMap({
       )}
       {(usableMap || (failed && (standing || lines.length > 1 || proposal || held))) && (
         <footer className="shrink-0 space-y-2 p-4">
+          {!isStanding && <Legend />}
           {proposal && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-agent-soft p-3 type-caption">
               <p>
@@ -530,7 +551,9 @@ function LiveMap({
               onQuantity={(quantity) => update(standingLine({ ...standing, quantity }))}
             />
           ))}
-          {isStanding && !standing && <p className="type-caption text-ink-secondary">Chưa có thông tin vé khu đứng.</p>}
+          {isStanding && !standing && (
+            <p className="type-caption text-ink-secondary">Chưa có thông tin vé khu đứng.</p>
+          )}
           {lines
             .filter((line) => line.kind === 'SEATED')
             .map((line) => (
@@ -540,7 +563,10 @@ function LiveMap({
                 </p>
                 <ul className="flex flex-wrap gap-1.5" aria-label="Ghế đã chọn">
                   {line.seatIds.map((id) => (
-                    <li key={id} className="flex items-center gap-1 rounded-pill bg-canvas py-1 pl-2.5 type-caption">
+                    <li
+                      key={id}
+                      className="flex items-center gap-1 rounded-pill bg-canvas py-1 pl-2.5 type-caption"
+                    >
                       {labelFor(line, id)}
                       <button
                         type="button"
@@ -569,7 +595,9 @@ function LiveMap({
           </div>
           <button
             type="button"
-            disabled={readOnly || !onSubmit || (!!proposal && !changedProposal) || !count || count > maxTickets}
+            disabled={
+              readOnly || !onSubmit || (!!proposal && !changedProposal) || !count || count > maxTickets
+            }
             onClick={submit}
             className="w-full rounded-pill bg-ink px-4 py-2.5 type-body-m-strong text-on-ink disabled:opacity-40"
           >
@@ -581,7 +609,9 @@ function LiveMap({
                   ? 'Dùng chỗ này'
                   : 'Dùng ghế này'}
           </button>
-          {!held && <p className="text-center type-caption text-ink-secondary">Vingo hỏi lại trước khi giữ ghế</p>}
+          {!held && (
+            <p className="text-center type-caption text-ink-secondary">Vingo hỏi lại trước khi giữ ghế</p>
+          )}
         </footer>
       )}
     </>
@@ -706,7 +736,7 @@ const LEGEND = [
 
 function Legend() {
   return (
-    <ul className="pointer-events-none absolute bottom-3 left-3 flex max-w-[calc(100%-1.5rem)] flex-wrap gap-x-3 gap-y-1 rounded-md bg-surface px-3 py-2 type-caption shadow-float">
+    <ul className="flex flex-wrap gap-x-3 gap-y-1 rounded-md bg-canvas px-3 py-2 type-caption">
       {LEGEND.map(([swatch, label]) => (
         <li key={label} className="flex items-center gap-1.5">
           <span className={cn('size-2.5 rounded-full', swatch)} aria-hidden /> {label}

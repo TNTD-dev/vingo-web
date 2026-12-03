@@ -44,11 +44,6 @@
 .mv[data-mood='listening'] .mv-rig {
   transform: rotate(-4deg);
 }
-.mv .mv-rig,
-.mv .mv-arm-l,
-.mv .mv-arm-r {
-  transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
 
 /* chớp mắt: 120ms mỗi 2,4s, chạy cả khi giảm chuyển động */
 @keyframes mv-blink {
@@ -67,7 +62,214 @@
   animation: mv-blink 2.4s ease-in-out infinite;
 }
 
+.mv-brows,
+.mv-magnifier,
+.mv-think-dots,
+.mv-flat,
+.mv-o,
+.mv-frown {
+  opacity: 0;
+}
+.mv:is([data-mood='thinking'], [data-mood='working'], [data-mood='asking'], [data-mood='sorry']) .mv-smile {
+  opacity: 0;
+}
+.mv[data-mood='thinking'] .mv-eyes {
+  transform: translate(4px, -4px);
+}
+.mv[data-mood='thinking'] .mv-flat {
+  opacity: 1;
+}
+.mv[data-mood='thinking'] .mv-think-dots {
+  opacity: 1;
+}
+.mv[data-mood='thinking'] .mv-rig {
+  transform: rotate(-2deg);
+}
+.mv[data-mood='thinking'] .mv-spark {
+  transform: rotate(10deg);
+}
+.mv[data-mood='working'] .mv-eyes {
+  transform: translateY(2px);
+}
+.mv[data-mood='working'] .mv-flat {
+  opacity: 1;
+}
+.mv[data-mood='working'] .mv-brows {
+  opacity: 1;
+}
+.mv[data-mood='working'] .mv-magnifier {
+  opacity: 1;
+}
+.mv-grip {
+  transform: translate(24px, -41px);
+}
+.mv[data-mood='working'] .mv-arm-r {
+  transform: rotate(-38deg);
+}
+.mv[data-mood='asking'] .mv-eyes {
+  transform: translate(3px, -2px);
+}
+.mv[data-mood='asking'] .mv-arm-r {
+  transform: rotate(-100deg);
+}
+.mv[data-mood='asking'] .mv-o {
+  opacity: 1;
+}
+.mv[data-mood='asking'] .mv-spark {
+  transform: rotate(-8deg);
+}
+.mv[data-mood='sorry'] .mv-arm-l {
+  transform: rotate(8deg);
+}
+.mv[data-mood='sorry'] .mv-arm-r {
+  transform: rotate(-8deg);
+}
+.mv[data-mood='sorry'] .mv-eyes {
+  transform: translateY(3px);
+}
+.mv[data-mood='sorry'] .mv-cheek {
+  opacity: 0.85;
+}
+.mv[data-mood='sorry'] .mv-spark {
+  opacity: 0.55;
+  transform: rotate(-12deg);
+}
+.mv[data-mood='sorry'] .mv-rig {
+  transform: translateY(3px);
+}
+.mv[data-mood='sorry'] .mv-frown {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .mv .mv-rig,
+  .mv .mv-arm-l,
+  .mv .mv-arm-r {
+    transition: transform 280ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  @keyframes mv-ponder {
+    0%,
+    100% {
+      transform: rotate(-2deg);
+    }
+    50% {
+      transform: rotate(2deg);
+    }
+  }
+  .mv[data-mood='thinking'] .mv-rig {
+    animation: mv-ponder 3s ease-in-out infinite;
+  }
+  @keyframes mv-bubble {
+    0%,
+    100% {
+      opacity: 0.4;
+      transform: scale(0.8);
+    }
+    50% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+  .mv[data-mood='thinking'] .mv-think-dots circle {
+    animation: mv-bubble 1.6s ease-in-out infinite;
+  }
+  @keyframes mv-scan {
+    0%,
+    100% {
+      translate: -4px 0;
+    }
+    50% {
+      translate: 4px 0;
+    }
+  }
+  .mv[data-mood='working'] .mv-arm-r,
+  .mv[data-mood='working'] .mv-magnifier {
+    animation: mv-scan 1.2s ease-in-out infinite;
+  }
+  @keyframes mv-bob {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(2px);
+    }
+  }
+  .mv[data-mood='working'] .mv-rig {
+    animation: mv-bob 1.2s ease-in-out infinite;
+  }
+  @keyframes mv-raise {
+    0%,
+    100% {
+      transform: rotate(-100deg);
+    }
+    50% {
+      transform: rotate(-112deg);
+    }
+  }
+  .mv[data-mood='asking'] .mv-arm-r {
+    animation: mv-raise 1.4s ease-in-out infinite;
+  }
+  @keyframes mv-lookup {
+    0%,
+    100% {
+      transform: translate(3px, -2px);
+    }
+    50% {
+      transform: translate(3px, -3px);
+    }
+  }
+  .mv[data-mood='asking'] .mv-eyes {
+    animation: mv-lookup 1.4s ease-in-out infinite;
+  }
+  @keyframes mv-droop {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(3px);
+    }
+  }
+  .mv[data-mood='sorry'] .mv-rig {
+    animation: mv-droop 4s ease-in-out infinite;
+  }
+  @keyframes mv-lower {
+    0%,
+    100% {
+      transform: translateY(3px);
+    }
+    50% {
+      transform: translateY(5px);
+    }
+  }
+  .mv[data-mood='sorry'] .mv-eyes {
+    animation: mv-lower 4s ease-in-out infinite;
+  }
+  @keyframes mv-dim {
+    0%,
+    100% {
+      opacity: 0.55;
+      transform: rotate(-8deg);
+    }
+    50% {
+      opacity: 0.35;
+      transform: rotate(-18deg);
+    }
+  }
+  .mv[data-mood='sorry'] .mv-spark {
+    animation: mv-dim 4s ease-in-out infinite;
+  }
+  .mv[data-mood='thinking'] .mv-think-dots circle {
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .mv[data-mood='thinking'] .mv-think-dots circle:nth-child(2) {
+    animation-delay: 0.2s;
+  }
+  .mv[data-mood='thinking'] .mv-think-dots circle:nth-child(3) {
+    animation-delay: 0.4s;
+  }
   @keyframes mv-breathe {
     0%,
     100% {

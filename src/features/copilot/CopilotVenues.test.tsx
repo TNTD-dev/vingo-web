@@ -21,7 +21,13 @@ import { suggestVenueLocations } from '@/api/generated/endpoints/venue-setup/ven
 import { API_BASE } from '@/api/config'
 import { AuthContext, type AuthState } from '@/auth/auth-context'
 import CopilotPage from '@/features/copilot/CopilotPage'
-import { getAdminHistory, streamAdminChat, uploadAdminSvg, type AdminFrame } from '@/features/chat/adminChatTransport'
+import {
+  getAdminHistory,
+  streamAdminChat,
+  uploadAdminSvg,
+  rejectAdminAction,
+  type AdminFrame,
+} from '@/features/chat/adminChatTransport'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
 vi.mock('@/realtime/useMeStream', () => ({
@@ -32,6 +38,7 @@ vi.mock('@/features/chat/adminChatTransport', async (original) => ({
   getAdminHistory: vi.fn(),
   streamAdminChat: vi.fn(),
   uploadAdminSvg: vi.fn(),
+  rejectAdminAction: vi.fn(),
 }))
 vi.mock('@/api/generated/endpoints/venue-setup/venue-setup', () => ({ suggestVenueLocations: vi.fn() }))
 vi.mock('@/api/generated/endpoints/admin-catalog/admin-catalog', () => ({
@@ -119,7 +126,7 @@ function replyWith(...frames: Omit<AdminFrame, 'turnId' | 'seq'>[]) {
 async function chooseAddress(user: ReturnType<typeof userEvent.setup>) {
   const form = await screen.findByRole('region', { name: 'Tạo sân' })
   const search = within(form)
-  await user.type(search.getByRole('textbox', { name: 'Tìm địa điểm' }), 'Trịnh')
+  await user.type(search.getByRole('textbox', { name: 'Tìm địa chỉ sân' }), 'Trịnh')
   await user.click(await search.findByRole('button', { name: location.label }))
   return search
 }
@@ -212,84 +219,160 @@ it('hiện thẻ VENUES, mở đúng sân và bỏ nhãn ĐANG XEM khi đóng pa
   expect(card).not.toHaveTextContent('ĐANG XEM')
 })
 
-it('chặn bước tải tệp khi chưa chọn địa điểm, tự điền địa chỉ rồi gửi draft và thứ tự tệp qua API chat', async () => {
+it('chọn địa điểm, tự điền toạ độ và tự kiểm tra khi đủ hai tệp theo đúng thứ tự', async () => {
   const user = showCopilot([venueForm])
-  const useLocation = await screen.findByRole('button', { name: 'Dùng vị trí này' })
-  expect(useLocation).toBeDisabled()
-  expect(screen.queryByRole('button', { name: 'Xem trước sơ đồ' })).not.toBeInTheDocument()
-
+  expect(await screen.findByRole('textbox', { name: 'Tên sân' })).toHaveValue('Hàng Đẫy')
+  expect(screen.queryByLabelText('SVG nền sân (venue_map)')).not.toBeInTheDocument()
   const form = await chooseAddress(user)
   expect(form.getByRole('textbox', { name: /Thành phố/ })).toHaveValue('Hà Nội')
-  expect(form.getByRole('textbox', { name: 'Quận' })).toHaveValue('Đống Đa')
-  expect(screen.getByRole('complementary', { name: 'Chọn vị trí sân' })).toBeInTheDocument()
-  await user.click(useLocation)
-  expect(form.getByText('Tệp đính kèm 1')).toBeInTheDocument()
-  expect(form.getByText('Tệp đính kèm 2')).toBeInTheDocument()
-
+  expect(form.getByText(String(location.lat))).toBeInTheDocument()
+  expect(form.getByText(String(location.lng))).toBeInTheDocument()
+  await user.click(form.getByRole('button', { name: 'Xác nhận địa điểm' }))
+  const overview = new File([svg], 'overview.svg', { type: 'image/svg+xml' })
+  const seats = new File([svg], 'football.svg', { type: 'image/svg+xml' })
+  vi.mocked(uploadAdminSvg).mockImplementation(async (file) => file.name)
+  await user.upload(form.getByLabelText('SVG nền sân (venue_map)'), overview)
+  expect(streamAdminChat).not.toHaveBeenCalled()
   replyWith()
-  await user.click(form.getByRole('button', { name: 'Xem trước sơ đồ' }))
-  await waitFor(() =>
-    expect(streamAdminChat).toHaveBeenCalledExactlyOnceWith(
-      '/chat/conversations/copilot-1/messages',
-      expect.objectContaining({
-        command_id: expect.any(String),
-        text: `Tạo sân Hàng Đẫy (${location.address}), sơ đồ Sân chính · Bóng đá`,
-        upload_ids: ['upload-overview', 'upload-seats'],
-        venue_draft: {
-          name: 'Hàng Đẫy',
-          address: location.address,
-          city: 'Hà Nội',
-          district: 'Đống Đa',
-          lat: location.lat,
-          lng: location.lng,
-          layout_name: 'Sân chính',
-          layout_type: 'FOOTBALL',
-        },
-      }),
-      expect.any(Function),
-      expect.any(AbortSignal),
-    ),
-  )
-  expect(uploadAdminSvg).not.toHaveBeenCalled()
-})
-
-it('hiện lỗi theo đúng tệp, bấm lỗi chọn khu trong panel, thay tệp và gửi lại theo vị trí cũ', async () => {
-  const user = showCopilot([venueForm])
-  const form = await chooseAddress(user)
-  await user.click(form.getByRole('button', { name: 'Dùng vị trí này' }))
-  replyWith(invalidPreview)
-  await user.click(form.getByRole('button', { name: 'Xem trước sơ đồ' }))
-
-  const preview = within(await screen.findByRole('region', { name: 'Xem trước nhập sơ đồ' }))
-  expect(preview.getByRole('heading', { name: 'seats.svg' })).toBeInTheDocument()
-  expect(preview.getByText('Trùng mã khu A1')).toBeInTheDocument()
-  expect(form.getByText('Trùng mã khu A1')).toBeInTheDocument()
-  expect(form.getByText(zoneId)).toBeInTheDocument()
-  expect(form.getByRole('button', { name: 'Xem trước sơ đồ' })).toBeDisabled()
-
-  await user.click(screen.getByRole('button', { name: 'Đóng panel sân' }))
-  await user.click(preview.getByRole('button', { name: /Xem trên sơ đồ/ }))
-  const panel = within(screen.getByRole('complementary', { name: 'Xem trước sơ đồ' }))
-  // Sơ đồ ghép nền + chỗ ngồi: khu lỗi được chọn và tô màu lỗi, thông báo hiện ở khung cảnh báo của panel.
-  await waitFor(() => {
-    const zone = panel.getByRole('application').querySelector('[data-map-zone="A1-T1"][data-map-active]')
-    expect(zone).not.toBeNull()
-    expect(zone).toHaveAttribute('data-map-colored')
-  })
-  expect(panel.getByText('Trùng mã khu A1')).toBeInTheDocument()
-
-  const file = new File([svg], 'seats-fixed.svg', { type: 'image/svg+xml' })
-  await user.upload(form.getByLabelText('SVG chỗ ngồi'), file)
-  await waitFor(() => expect(form.getByRole('button', { name: 'Xem trước sơ đồ' })).toBeEnabled())
-  replyWith()
-  await user.click(form.getByRole('button', { name: 'Xem trước sơ đồ' }))
-  expect(uploadAdminSvg).toHaveBeenCalledExactlyOnceWith(file)
-  expect(streamAdminChat).toHaveBeenLastCalledWith(
+  await user.upload(form.getByLabelText('SVG sơ đồ chỗ ngồi (seat_map)'), seats)
+  await waitFor(() => expect(streamAdminChat).toHaveBeenCalledTimes(1))
+  expect(streamAdminChat).toHaveBeenCalledWith(
     '/chat/conversations/copilot-1/messages',
-    expect.objectContaining({ upload_ids: ['upload-overview', 'replaced-seats'] }),
+    expect.objectContaining({
+      upload_ids: ['overview.svg', 'football.svg'],
+      venue_draft: {
+        name: 'Hàng Đẫy',
+        address: location.address,
+        city: location.city,
+        district: location.district,
+        lat: location.lat,
+        lng: location.lng,
+        layout_name: 'Sơ đồ ghế Hàng Đẫy',
+        layout_type: 'FOOTBALL',
+        seat_map_types: ['FOOTBALL'],
+      },
+    }),
     expect.any(Function),
     expect.any(AbortSignal),
   )
+})
+
+it('giữ địa điểm khi SVG lỗi, hiện preview lỗi và tự gửi lại khi thay tệp', async () => {
+  const user = showCopilot([venueForm])
+  const form = await chooseAddress(user)
+  await user.click(form.getByRole('button', { name: 'Xác nhận địa điểm' }))
+  vi.mocked(uploadAdminSvg).mockImplementation(async (file) => file.name)
+  await user.upload(
+    form.getByLabelText('SVG nền sân (venue_map)'),
+    new File([svg], 'overview.svg', { type: 'image/svg+xml' }),
+  )
+  replyWith(invalidPreview)
+  await user.upload(
+    form.getByLabelText('SVG sơ đồ chỗ ngồi (seat_map)'),
+    new File([svg], 'seats.svg', { type: 'image/svg+xml' }),
+  )
+  const preview = within(await screen.findByRole('region', { name: 'Xem trước nhập sơ đồ' }))
+  expect(preview.getByText('Trùng mã khu A1')).toBeInTheDocument()
+  expect(form.getByText(/Vingo chưa trả về đề xuất/)).toBeInTheDocument()
+  expect(form.getByText(location.address)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Đóng panel sân' }))
+  await user.click(preview.getByRole('button', { name: /Xem trên sơ đồ/ }))
+  expect(screen.getByRole('complementary', { name: 'Xem trước sơ đồ' })).toBeInTheDocument()
+  replyWith()
+  await user.upload(
+    form.getByLabelText('SVG sơ đồ chỗ ngồi (seat_map)'),
+    new File([svg], 'seats-fixed.svg', { type: 'image/svg+xml' }),
+  )
+  await waitFor(() => expect(streamAdminChat).toHaveBeenCalledTimes(2))
+  expect(streamAdminChat).toHaveBeenLastCalledWith(
+    '/chat/conversations/copilot-1/messages',
+    expect.objectContaining({
+      upload_ids: ['overview.svg', 'seats-fixed.svg'],
+      venue_draft: expect.objectContaining({ lat: location.lat, lng: location.lng }),
+    }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+})
+
+it('thêm nhiều sơ đồ gửi đúng loại từng tệp và giới hạn ba sơ đồ ghế', async () => {
+  const user = showCopilot([venueForm])
+  const form = await chooseAddress(user)
+  await user.click(form.getByRole('button', { name: 'Xác nhận địa điểm' }))
+  vi.mocked(uploadAdminSvg).mockImplementation(async (file) => file.name)
+  await user.upload(
+    form.getByLabelText('SVG nền sân (venue_map)'),
+    new File([svg], 'overview.svg', { type: 'image/svg+xml' }),
+  )
+  replyWith()
+  await user.upload(form.getByLabelText('Tệp SVG sơ đồ chỗ ngồi bổ sung'), [
+    new File([svg], 'football.svg', { type: 'image/svg+xml' }),
+    new File([svg], 'concert.svg', { type: 'image/svg+xml' }),
+  ])
+  await waitFor(() => expect(streamAdminChat).toHaveBeenCalledTimes(1))
+  expect(streamAdminChat).toHaveBeenCalledWith(
+    expect.any(String),
+    expect.objectContaining({
+      upload_ids: ['overview.svg', 'football.svg', 'concert.svg'],
+      venue_draft: expect.objectContaining({ seat_map_types: ['FOOTBALL', 'CONCERT'] }),
+    }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+  await waitFor(() => expect(form.getByRole('button', { name: /Thêm sơ đồ/ })).toBeEnabled())
+  await user.upload(form.getByLabelText('Tệp SVG sơ đồ chỗ ngồi bổ sung'), [
+    new File([svg], 'four.svg', { type: 'image/svg+xml' }),
+    new File([svg], 'five.svg', { type: 'image/svg+xml' }),
+  ])
+  expect(form.getByRole('alert')).toHaveTextContent('tối đa 3')
+  expect(streamAdminChat).toHaveBeenCalledTimes(1)
+})
+
+it('thay sơ đồ phải từ chối đề xuất cũ trước khi tải tệp và hiện đang kiểm tra', async () => {
+  const user = showCopilot([venueForm])
+  const form = await chooseAddress(user)
+  await user.click(form.getByRole('button', { name: 'Xác nhận địa điểm' }))
+  vi.mocked(uploadAdminSvg).mockImplementation(async (file) => file.name)
+  await user.upload(
+    form.getByLabelText('SVG nền sân (venue_map)'),
+    new File([svg], 'overview.svg', { type: 'image/svg+xml' }),
+  )
+  replyWith({
+    type: 'block',
+    payload: {
+      type: 'ConfirmAction',
+      action_id: 'proposal-1',
+      version: 1,
+      operation: 'SEAT_LAYOUT',
+      expires_at: '2099-01-01T00:00:00Z',
+      display: {},
+      rows: [],
+    },
+  })
+  await user.upload(
+    form.getByLabelText('SVG sơ đồ chỗ ngồi (seat_map)'),
+    new File([svg], 'football.svg', { type: 'image/svg+xml' }),
+  )
+  expect(await form.findByText(/Các tệp SVG hợp lệ/)).toBeInTheDocument()
+  vi.mocked(rejectAdminAction).mockImplementation(async () => {
+    expect(uploadAdminSvg).toHaveBeenCalledTimes(2)
+  })
+  let release!: () => void
+  vi.mocked(streamAdminChat).mockImplementationOnce(async (_url, _body, onFrame) => {
+    await new Promise<void>((resolve) => {
+      release = resolve
+    })
+    onFrame({ turnId: 'second-turn', seq: 1, type: 'turn.completed', payload: {} })
+  })
+  await user.upload(
+    form.getByLabelText('SVG sơ đồ chỗ ngồi (seat_map)'),
+    new File([svg], 'fixed.svg', { type: 'image/svg+xml' }),
+  )
+  expect(rejectAdminAction).toHaveBeenCalledExactlyOnceWith('proposal-1', 1)
+  expect(await form.findByText(/Vingo đang kiểm tra tính hợp lệ/)).toBeInTheDocument()
+  await waitFor(() => expect(streamAdminChat).toHaveBeenCalledTimes(2))
+  expect(screen.queryByRole('button', { name: 'Đồng ý' })).not.toBeInTheDocument()
+  await act(async () => release())
 })
 
 it('hiện thẻ xác nhận SEAT_LAYOUT, giữ API xác nhận cũ và mở đúng bản nháp sau khi lưu', async () => {
@@ -532,7 +615,7 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   expect(screen.getByText('Còn 1 khu bật bán chưa được gán hạng vé.')).toBeInTheDocument()
   fireEvent.click(zone)
   expect(screen.getByRole('button', { name: 'Xem lại & lưu' })).toBeEnabled()
-  expect(eventPanel.querySelector(`[id="${seatId}"]`)).toBeInTheDocument()
+  expect(eventPanel.querySelector(`[id="${seatId}"]`)).not.toBeInTheDocument()
   expect(streamAdminChat).toHaveBeenLastCalledWith(
     expect.any(String),
     expect.objectContaining({
@@ -581,7 +664,7 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   expect(within(originalPricing).getByRole('textbox', { name: 'Giá hạng 1' })).toBeDisabled()
   const forms = screen.getAllByRole('form', { name: 'Hạng vé và giá theo khu' })
   const refreshedPricing = within(forms[1])
-  expect(refreshedPricing.getByRole('textbox', { name: 'Giá hạng 1' })).toHaveValue('810.000 đ')
+  expect(refreshedPricing.getByRole('textbox', { name: 'Giá hạng 1' })).toHaveValue('810.000')
   expect(refreshedPricing.getByRole('combobox', { name: 'Hạng vé gán nhanh' })).toHaveValue('0')
 
   replyWith({
@@ -609,7 +692,7 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
     expect.any(Function),
     expect.anything(),
   )
-  expect(screen.getAllByRole('complementary')).toHaveLength(1)
+  expect(screen.getAllByRole('complementary', { name: 'Sự kiện' })).toHaveLength(1)
 
   replyWith({
     type: 'block',
@@ -644,6 +727,64 @@ it('mở panel theo block sự kiện mới nhất, dùng dữ liệu admin và 
   await user.click(await screen.findByRole('button', { name: 'Đồng ý' }))
   expect(await screen.findByRole('link', { name: 'Mở trang sự kiện' })).toHaveAttribute('href', '/events/event-1')
   expect(await screen.findByRole('button', { name: 'Xem doanh thu của sự kiện' })).toBeInTheDocument()
+})
+
+it('gán hạng trực tiếp và đổi màu khi mã SVG khác mã zone API', async () => {
+  vi.mocked(useGetSeatLayout).mockReturnValue({
+    data: {
+      zones: [{ id: 'zone-a', code: 'A1', label: 'Khu A1', kind: 'STANDING', capacity: 100 }],
+    },
+  } as ReturnType<typeof useGetSeatLayout>)
+  vi.mocked(getSeatLayoutSvg).mockResolvedValue(
+    new Blob([
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 300">
+    <g id="ZONE__A1-T1__STANDING__100"><title>Khu A1</title><g><rect width="100" height="100" fill="#eeeeee"/></g></g>
+  </svg>`,
+    ]),
+  )
+  const user = showCopilot([
+    {
+      id: 'pricing-alias',
+      type: 'EventPricingForm',
+      payload: {
+        event_id: 'event-1',
+        event_status: 'DRAFT',
+        layout: {
+          layout_id: 'layout-event',
+          venue_id: 'venue-1',
+          venue_name: 'Sân chính',
+          layout_name: 'Sơ đồ',
+          layout_type: 'FOOTBALL',
+          zone_count: 1,
+        },
+        tiers: [
+          { price_tier_id: null, name: 'VIP', price: 800000, color: '#E4572E' },
+          { price_tier_id: null, name: 'Phổ thông', price: 450000, color: '#4EA8DE' },
+        ],
+        zones: [
+          {
+            zone_id: 'zone-a',
+            code: 'A1',
+            label: 'Khu A1',
+            tier_name: 'VIP',
+            sales_enabled: true,
+            kind: 'STANDING',
+            capacity: 100,
+          },
+        ],
+      },
+    },
+  ])
+  const panel = await screen.findByRole('complementary', { name: 'Sự kiện' })
+  await within(panel).findByRole('button', { name: 'Phóng to' })
+  const zone = panel.querySelector<SVGElement>('[id="ZONE__A1-T1__STANDING__100"]')!
+  expect(zone.style.getPropertyValue('--zone-custom-fill')).toBe('#E4572E')
+  await user.click(within(panel).getByRole('button', { name: 'Phổ thông · 0 khu' }))
+  fireEvent.click(zone.querySelector('rect')!)
+  expect(zone.style.getPropertyValue('--zone-custom-fill')).toBe('#4EA8DE')
+  expect(within(panel).getByRole('button', { name: 'Phổ thông · 1 khu' })).toBeInTheDocument()
+  const form = within(screen.getByRole('form', { name: 'Hạng vé và giá theo khu' }))
+  expect(form.queryByText(/Còn 1 khu/)).not.toBeInTheDocument()
 })
 
 it('tô SVG ghép theo đề xuất, khoá Đồng ý khi đổi khu và gửi đầy đủ pricing_draft', async () => {

@@ -65,12 +65,26 @@ type Props = {
   /** Nội dung tooltip khi rê chuột vào khu; trả null để không hiện. */
   tooltip?: (code: string) => ReactNode
   /** Hiện bản đồ thu nhỏ để định vị và di chuyển. */
+  revealSeatsOnZoom?: boolean
+  onSeatDetailChange?: (visible: boolean) => void
   minimap?: boolean
   className?: string
 }
 
 const tierColor = (tier: number | undefined, soldOut: boolean) =>
   soldOut || !tier ? 'var(--vg-map-sold)' : `var(--vg-tier-${Math.min(tier, 4)})`
+
+const SELECTION_OUTLINES =
+  ':is([data-active], [data-zone-picked]):is(path, rect, polygon, circle, ellipse, use), :is([data-active], [data-zone-picked]) > path:first-child'
+
+function paintSelectionOutline(elements: SVGElement[], pixelsPerUnit: number) {
+  if (pixelsPerUnit <= 0) return
+  const width = `${3 / pixelsPerUnit}px`
+  for (const element of elements) {
+    if (element.style.getPropertyValue('--map-selection-stroke') !== width)
+      element.style.setProperty('--map-selection-stroke', width)
+  }
+}
 
 export function SeatMapView({
   svg,
@@ -85,6 +99,8 @@ export function SeatMapView({
   onBackgroundClick,
   selectableStatuses = ['AVAILABLE'],
   tooltip,
+  revealSeatsOnZoom = false,
+  onSeatDetailChange,
   minimap = true,
   className,
 }: Props) {
@@ -97,7 +113,9 @@ export function SeatMapView({
   const zonePartsRef = useRef(new Map<string, SVGElement[]>())
   const seatGroupsRef = useRef(new Map<string, { anchor: SVGGElement; template: SVGGElement }[]>())
   const activeSeats = useRef<SVGElement[]>([])
+  const selectionOutlines = useRef<SVGElement[]>([])
   const previousFocus = useRef<string | undefined>(undefined)
+  const [visibleSeatZones, setVisibleSeatZones] = useState<string[]>([])
   const targetRef = useRef<Box | null>(null)
   const inputFrame = useRef(0)
   const [ready, setReady] = useState(false)
@@ -137,6 +155,10 @@ export function SeatMapView({
       root.setAttribute('preserveAspectRatio', 'xMidYMid meet')
       root.setAttribute('role', 'img')
       root.setAttribute('aria-label', 'Sơ đồ chỗ ngồi')
+      for (const label of root.querySelectorAll<SVGElement>('[id*="LABEL__"]')) {
+        label.setAttribute('data-map-label', '')
+        label.style.pointerEvents = 'none'
+      }
       camera.appendChild(root)
       host.replaceChildren(camera)
       cameraRef.current = camera
@@ -162,6 +184,7 @@ export function SeatMapView({
       zonePartsRef.current = zoneParts
       seatGroupsRef.current = seatGroups
       activeSeats.current = []
+      selectionOutlines.current = []
       previousFocus.current = undefined
 
       let bounds = prepared.bounds ?? box
@@ -218,10 +241,29 @@ export function SeatMapView({
       if (!camera || !base || !size.w || !size.h) return
       camera.style.willChange = interacting ? 'transform' : 'auto'
       transformMapCamera(camera, base, next, size.w, size.h)
+      paintSelectionOutline(selectionOutlines.current, size.w / next.w)
       const root = camera.querySelector('svg')
       if (root) {
-        const zoomedNear = Boolean(focus) || (next.w > 0 && base.w / next.w >= 1.85)
+        const zoomedNear = next.w > 0 && base.w / next.w >= 1.85
         toggle(root, 'data-zoomed-near', zoomedNear)
+        if (revealSeatsOnZoom) {
+          const frame = frameRef.current?.getBoundingClientRect()
+          const codes = zoomedNear
+            ? [...seatGroupsRef.current.keys()].filter((code) => {
+                const surface = zonePartsRef.current.get(code)?.find((el) => el.id.startsWith('ZONE__'))
+                const rect = surface?.getBoundingClientRect()
+                return (
+                  !frame?.width ||
+                  !rect?.width ||
+                  (rect.right > frame.left &&
+                    rect.left < frame.right &&
+                    rect.bottom > frame.top &&
+                    rect.top < frame.bottom)
+                )
+              })
+            : []
+          setVisibleSeatZones((current) => (current.join('|') === codes.join('|') ? current : codes))
+        }
       }
       clearTimeout(settleRef.current)
       const now = performance.now()
@@ -236,7 +278,7 @@ export function SeatMapView({
         }, 120)
       }
     },
-    [focus, minimap, size],
+    [revealSeatsOnZoom, minimap, size],
   )
 
   const scheduleView = useCallback(
@@ -358,7 +400,7 @@ export function SeatMapView({
       const standing = els.some((el) => el.getAttribute('data-kind') === 'STANDING')
       const soldOut = !zone || zone.soldOut
       const matchesFilter = tierFilter === null || zone?.tier === tierFilter
-      const dim = focus ? code !== focus : !matchesFilter
+      const dim = !matchesFilter
       const staticLabel = els.find((el) => el.id.startsWith('LABEL__'))
       const customLabel = zone?.label?.trim()
       for (const el of els) {
@@ -376,7 +418,11 @@ export function SeatMapView({
         toggle(el, 'data-dim', dim)
         toggle(el, 'data-active', isZone && code === focus)
         // Đang xem gần: chỉ khu được xem còn ghế; khu khác ẩn bớt chấm ghế để nhẹ.
-        toggle(el, 'data-hidden', (isContent && Boolean(focus) && code !== focus) || (isLabel && Boolean(customLabel)))
+        toggle(
+          el,
+          'data-hidden',
+          (!revealSeatsOnZoom && isContent && Boolean(focus) && code !== focus) || (isLabel && Boolean(customLabel)),
+        )
       }
 
       const useDynamic = Boolean(customLabel) || !staticLabel
@@ -406,34 +452,35 @@ export function SeatMapView({
         dyn?.remove()
       }
     }
-  }, [ready, svg, zones, focus, tierFilter, selectedZones, full, zoneBox])
+    selectionOutlines.current = [...root.querySelectorAll<SVGElement>(SELECTION_OUTLINES)]
+    if (viewRef.current) paintSelectionOutline(selectionOutlines.current, size.w / viewRef.current.w)
+  }, [ready, svg, zones, focus, tierFilter, selectedZones, full, zoneBox, revealSeatsOnZoom, size.w])
+
+  useEffect(() => {
+    onSeatDetailChange?.(visibleSeatZones.length > 0)
+  }, [visibleSeatZones.length, onSeatDetailChange])
 
   useLayoutEffect(() => {
     if (!ready) return
-    const previous = previousFocus.current
-    if (previous !== focus) {
-      if (previous) {
-        for (const { anchor } of seatGroupsRef.current.get(previous) ?? []) {
-          anchor.replaceChildren()
+    const wanted = new Set(revealSeatsOnZoom ? visibleSeatZones : focus ? [focus] : [])
+    activeSeats.current = []
+    for (const [code, layers] of seatGroupsRef.current) {
+      for (const { anchor, template } of layers) {
+        if (!wanted.has(code)) {
+          if (anchor.firstChild) anchor.replaceChildren()
           anchor.setAttribute('data-seats-hidden', '')
+          continue
         }
+        if (!anchor.firstChild) anchor.appendChild(anchor.ownerDocument.importNode(template, true))
+        anchor.removeAttribute('data-seats-hidden')
+        for (const seat of anchor.querySelectorAll<SVGElement>('[id^="SEAT__"]')) activeSeats.current.push(seat)
       }
-      activeSeats.current = []
-      if (focus) {
-        for (const { anchor, template } of seatGroupsRef.current.get(focus) ?? []) {
-          const layer = anchor.ownerDocument.importNode(template, true)
-          for (const seat of layer.children) activeSeats.current.push(seat as SVGElement)
-          anchor.replaceChildren(layer)
-          anchor.removeAttribute('data-seats-hidden')
-        }
-      }
-      previousFocus.current = focus
     }
     for (const seat of activeSeats.current) {
       const state = selected.has(seat.id) ? 'SELECTED' : (seats?.[seat.id] ?? 'BLOCKED')
       if (seat.getAttribute('data-status') !== state) seat.setAttribute('data-status', state)
     }
-  }, [ready, svg, focus, seats, selected])
+  }, [ready, svg, focus, seats, selected, revealSeatsOnZoom, visibleSeatZones])
 
   // ---- tương tác ----
   function zoneOf(target: EventTarget | null): string | null {

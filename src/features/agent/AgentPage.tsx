@@ -33,7 +33,6 @@ export default function AgentPage() {
       context={context}
       bareWelcome
       welcome={(api) => <AgentWelcome {...api} />}
-      mascotDock={false}
     />
   )
 }

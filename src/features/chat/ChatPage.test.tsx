@@ -141,3 +141,32 @@ it('tải hội thoại theo URL khi Back giữa hai hội thoại', async () =>
   await act(() => router.navigate(-1))
   expect(vi.mocked(getAdminHistory).mock.calls).toEqual([['abc'], ['def'], ['abc']])
 })
+
+it('gửi tin bằng Enter và giữ Shift Enter để xuống dòng', async () => {
+  renderChat('/admin/copilot')
+  const input = screen.getByRole('textbox', { name: 'Nhắn Vingo' })
+  expect(input.tagName).toBe('TEXTAREA')
+  fireEvent.change(input, { target: { value: 'Tạo sân mới' } })
+  fireEvent.keyDown(input, { key: 'Enter', shiftKey: true })
+  expect(createAdminConversation).not.toHaveBeenCalled()
+  fireEvent.keyDown(input, { key: 'Enter' })
+  await waitFor(() => expect(createAdminConversation).toHaveBeenCalledTimes(1))
+  expect(streamAdminChat).toHaveBeenCalledWith(
+    '/chat/conversations/new-id/messages',
+    expect.objectContaining({ text: 'Tạo sân mới' }),
+    expect.any(Function),
+    expect.any(AbortSignal),
+  )
+})
+
+it('thu gọn sidebar và vẫn giữ nút mở lịch sử', () => {
+  renderChat('/admin/copilot')
+  expect(screen.getByRole('complementary', { name: 'Lịch sử trò chuyện' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Thu gọn lịch sử' }))
+  expect(screen.queryByRole('complementary', { name: 'Lịch sử trò chuyện' })).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Lịch sử' })).toBeInTheDocument()
+  expect(screen.getByRole('navigation', { name: 'Thanh lịch sử thu gọn' })).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Mở rộng lịch sử' }))
+  expect(screen.getByRole('complementary', { name: 'Lịch sử trò chuyện' })).toBeInTheDocument()
+  expect(screen.queryByRole('navigation', { name: 'Thanh lịch sử thu gọn' })).not.toBeInTheDocument()
+})

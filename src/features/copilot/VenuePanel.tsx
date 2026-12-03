@@ -85,9 +85,9 @@ export function VenuePanel() {
   return (
     <aside
       aria-label={title}
-      className="absolute inset-0 z-30 flex min-h-0 min-w-0 flex-col rounded-xl border border-line bg-surface lg:relative lg:inset-auto lg:mr-4 lg:mb-6 lg:w-[min(50%,600px)] lg:shrink-0"
+      className="absolute inset-3 z-30 flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-sm sm:inset-4 lg:relative lg:inset-auto lg:m-4 lg:ml-0 lg:w-[min(46%,560px)] lg:shrink-0"
     >
-      <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-2.5">
+      <header className="flex shrink-0 items-center justify-between border-b border-line px-4 py-4">
         <h2 className="min-w-0 type-h4 wrap-anywhere">
           {target.mode === 'event' ? <EventPanelTitle target={target} /> : title}
         </h2>

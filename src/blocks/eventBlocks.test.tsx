@@ -182,7 +182,7 @@ it('đổi hạng, tắt bán, thêm hạng và gửi giá kèm toàn bộ khu',
   render(<BlockView block={pricing('DRAFT')} onEventDraft={submit} />)
   const review = () => screen.getByRole('button', { name: 'Xem lại & lưu' })
   expect(review()).toBeDisabled()
-  expect(screen.getByRole('textbox', { name: 'Giá hạng 1' })).toHaveValue('800.000 đ')
+  expect(screen.getByRole('textbox', { name: 'Giá hạng 1' })).toHaveValue('800.000')
   expect(screen.getByText('VIP · gần sân')).toBeInTheDocument()
   await user.click(screen.getAllByText('Xem khu', { selector: 'summary' })[0])
   await user.click(screen.getByRole('button', { name: 'Chọn khu A' }))

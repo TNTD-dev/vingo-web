@@ -6,7 +6,7 @@ import type { ChatBlock } from '@/features/chat/chatApi'
 import { readPricingForm } from '@/blocks/eventPayloads'
 import { BlockView } from '@/blocks/registry'
 import type { BlockProps } from '@/blocks/types'
-import { mascot } from '@/design/brand'
+import { MascotLive } from '@/design/MascotLive'
 import { MascotAvatar } from '@/design/MascotAvatar'
 import { StatusPill } from '@/design/StatusPill'
 import { cn } from '@/lib/cn'
@@ -15,6 +15,7 @@ import { usePrefersReducedMotion } from '@/lib/hooks'
 import type { ChatItem, ChatState } from './chatReducer'
 import { dedupePills, eventPill, friendlyStep, nextStepSuggestions, pendingConfirmId, stepLines } from './chatView'
 import { RichText } from './RichText'
+import { buyerSeatMapContext } from './buyerSeatMapContext'
 import { SeatSelectionBridge } from '@/features/chat/SeatSelectionBridge'
 import { seatLayoutResultContext } from '@/features/chat/seatLayoutResult'
 import { useTypewriter } from './useTypewriter'
@@ -208,7 +209,7 @@ function Row({
   const autoSeatMap =
     friendlySteps && isLast && item.live ? item.blocks.findLast((entry) => entry.type === 'SeatMap') : undefined
   const blockProps = (b: ChatBlock) => ({
-    block: b,
+    block: friendlySteps ? buyerSeatMapContext(b, item, state.items) : b,
     pricingFormHistory: pricingForms.get(b),
     eventResultId: b.type === 'ActionResult' ? eventResultId(b, state.items) : undefined,
     seatLayoutResultContext: b.type === 'ActionResult' ? seatLayoutResultContext(b, state.items) : undefined,
@@ -229,7 +230,13 @@ function Row({
   })
   // Vé xếp cạnh nhau (Figma M5), block khác xếp dọc.
   const groups: ChatBlock[][] = []
-  for (const b of item.blocks) {
+  const orderedBlocks = friendlySteps
+    ? [
+        ...item.blocks.filter((block) => block.type !== 'SeatMap'),
+        ...item.blocks.filter((block) => block.type === 'SeatMap'),
+      ]
+    : item.blocks
+  for (const b of orderedBlocks) {
     const prev = groups.at(-1)
     if (b.type === 'Ticket' && prev?.[0]?.type === 'Ticket') prev.push(b)
     else groups.push([b])
@@ -386,12 +393,7 @@ function ThinkingRow({ progress, tool, answering }: { progress?: string; tool?: 
   )
   return (
     <div role="status" aria-label="Vingo đang trả lời" className="flex items-center gap-2 px-1">
-      <img
-        src={mascot[progress ? 'working' : 'thinking']}
-        alt=""
-        draggable={false}
-        className="h-12 w-auto select-none"
-      />
+      <MascotLive mood={progress ? 'working' : 'thinking'} className="h-12 w-auto select-none" />
       <StatusText key={label} text={label} />
     </div>
   )

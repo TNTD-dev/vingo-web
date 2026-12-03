@@ -1,4 +1,5 @@
-import { mascot, type MascotState } from '@/design/brand'
+import { MascotLive } from '@/design/MascotLive'
+import type { MascotState } from '@/design/brand'
 import { cn } from '@/lib/cn'
 
 /** VingoDock (Figma 29:116): mascot theo trạng thái agent + bong bóng thoại ngắn, nằm cạnh ô chat. */
@@ -10,7 +11,7 @@ export function MascotDock({ state, bubble, className }: { state: MascotState; b
           {bubble}
         </span>
       )}
-      <img src={mascot[state]} alt="" data-state={state} className="h-[96px] w-auto select-none" draggable={false} />
+      <MascotLive mood={state} className="h-[96px] w-auto select-none" />
     </div>
   )
 }

@@ -2,17 +2,9 @@ import { ChartColumn, CalendarDays, CreditCard, Lock } from 'lucide-react'
 
 import { useAdminListOrders } from '@/api/generated/endpoints/admin-operations/admin-operations'
 import { useAuth } from '@/auth/auth-context'
-import { AskBar } from '@/design/AskBar'
-import { MascotLive } from '@/design/MascotLive'
+import { ChatInput } from '@/features/chat/ChatInput'
 import { StatusPill } from '@/design/StatusPill'
 import type { WelcomeApi } from '@/features/chat/ChatPage'
-
-const SENTENCES = [
-  'Xử lý 4 đơn cần duyệt',
-  'Tạo suất HAGL vòng 13, giống vòng 12',
-  'Khoá 6 ghế khu A cho khách mời',
-  'Doanh thu tuần này theo khu',
-] as const
 
 const SUGGESTIONS = [
   { icon: CreditCard, title: 'Duyệt đơn hàng loạt', sample: 'Xử lý 4 đơn NEEDS_REVIEW' },
@@ -34,14 +26,16 @@ export function CopilotWelcome({ send, canSend, onTypingChange, attach }: Welcom
   const name = user?.full_name?.trim().split(/\s+/).at(-1)
   const review = useNeedsReview()
   return (
-    <div className="flex w-full flex-col items-center gap-5 sm:gap-7">
-      <MascotLive mood="wave" className="size-[150px] sm:size-[190px]" />
-      <h1 className="text-center type-h1">{name ? `Chào ${name}, hôm nay mình làm gì?` : 'Hôm nay mình làm gì?'}</h1>
-      <AskBar
-        sentences={SENTENCES}
-        idleText="Giao việc cho Copilot… ví dụ “xử lý 4 đơn cần duyệt”"
-        onSubmit={(q) => q.trim() && send(q)}
-        onListeningChange={onTypingChange}
+    <div className="mx-auto flex w-full max-w-[900px] flex-col items-center gap-6 sm:gap-8">
+      <h1 className="text-center text-2xl font-medium tracking-tight sm:text-4xl">
+        {name ? `Chào ${name}, hôm nay mình làm gì?` : 'Hôm nay mình làm gì?'}
+      </h1>
+      <ChatInput
+        label="Giao việc cho Copilot"
+        placeholder="Giao việc cho Copilot… ví dụ “xử lý 4 đơn cần duyệt”"
+        onSend={send}
+        onTypingChange={onTypingChange}
+        canSend={canSend}
         className="max-w-[760px]"
         attachButton={attach?.button}
         attachments={attach?.chips}
@@ -53,7 +47,7 @@ export function CopilotWelcome({ send, canSend, onTypingChange, attach }: Welcom
               type="button"
               disabled={!canSend}
               onClick={() => send(sample)}
-              className="flex h-full w-full flex-col items-start gap-2.5 rounded-lg bg-canvas p-[18px] text-left transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70"
+              className="flex h-full w-full flex-col items-start gap-2.5 rounded-lg border border-line bg-surface p-[18px] text-left transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70"
             >
               <span className="flex size-9 items-center justify-center rounded-sm bg-surface">
                 <Icon className="size-[18px]" aria-hidden />

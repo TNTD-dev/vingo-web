@@ -49,7 +49,7 @@ export function CopilotHistoryPanel({ entries, activeId, onOpen, onNew, onClose 
       />
       <aside
         aria-label="Lịch sử Copilot"
-        className="absolute inset-x-3 top-[64px] bottom-3 z-40 flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-float sm:inset-x-auto sm:right-4 sm:w-[386px]"
+        className="absolute inset-x-3 top-[64px] bottom-3 z-40 flex flex-col overflow-hidden rounded-lg border border-line bg-surface shadow-float sm:inset-x-auto sm:left-0 sm:w-[340px]"
       >
         <div className="flex items-center justify-between gap-2 p-5 pb-3">
           <h2 className="type-h4 text-[21px]">Lịch sử Copilot</h2>

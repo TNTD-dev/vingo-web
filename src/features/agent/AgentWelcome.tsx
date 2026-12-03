@@ -1,19 +1,11 @@
 import { ArrowUpRight, Armchair, Search, Ticket } from 'lucide-react'
 import { useEffect } from 'react'
-import { Link, useLocation, useOutletContext } from 'react-router'
+import { useOutletContext } from 'react-router'
 
 import { useAuth } from '@/auth/auth-context'
-import { AskBar } from '@/design/AskBar'
-import { MascotLive } from '@/design/MascotLive'
+import { ChatInput } from '@/features/chat/ChatInput'
 import { StatusPill } from '@/design/StatusPill'
 import type { WelcomeApi } from '@/features/chat/ChatPage'
-
-const SENTENCES = [
-  '2 vé HAGL cuối tuần, khán đài B',
-  'Cuối tuần này Sài Gòn có gì vui?',
-  '2 ghế liền nhau gần sân khấu dưới 2 triệu',
-  'Vé trận HAGL của tôi ở cổng nào?',
-] as const
 
 const SUGGESTIONS = [
   { icon: Search, title: 'Tìm & so sánh', sample: 'Cuối tuần này Sài Gòn có gì vui?' },
@@ -24,40 +16,30 @@ const SUGGESTIONS = [
 /** Màn chào (Figma M1): mascot, ô hỏi lớn, 3 thẻ gợi ý, chip tiếp tục đơn đang dở. */
 export function AgentWelcome({ send, canSend, onTypingChange, resume, openConversation }: WelcomeApi) {
   const { user } = useAuth()
-  const loc = useLocation()
   const name = user?.full_name?.trim().split(/\s+/).at(-1)
   // Màn chào nằm trên nền ảnh sân (AgentLayout vẽ); rời màn chào thì tắt nền.
   const outlet = useOutletContext<{ setBackdrop?: (on: boolean) => void } | undefined>()
   const setBackdrop = outlet?.setBackdrop
   useEffect(() => {
-    setBackdrop?.(true)
+    setBackdrop?.(false)
     return () => setBackdrop?.(false)
   }, [setBackdrop])
   return (
-    <div className="flex w-full flex-col items-center gap-5 sm:gap-7">
-      <MascotLive mood="wave" className="size-[150px] sm:size-[204px]" />
-      <h1 className="text-center type-h1">{name ? `Chào ${name}, mình là Vingo!` : 'Chào bạn, mình là Vingo!'}</h1>
-      <p className="max-w-[640px] text-center type-body-l text-lg opacity-75">
+    <div className="mx-auto flex w-full max-w-[900px] flex-col items-center gap-6 sm:gap-8">
+      <h1 className="text-center text-2xl font-medium tracking-tight sm:text-4xl">
+        {name ? `Chào ${name}, mình là Vingo!` : 'Chào bạn, mình là Vingo!'}
+      </h1>
+      <p className="max-w-[640px] text-center text-sm leading-relaxed text-ink-secondary sm:text-base">
         Nói mình nghe bạn muốn xem gì — mình tìm suất, chọn ghế, giữ chỗ giúp bạn.
       </p>
-      <AskBar
-        sentences={SENTENCES}
-        idleText="Bạn muốn đi xem gì? Ví dụ “2 vé HAGL cuối tuần, khán đài B”"
-        onSubmit={(q) => q.trim() && send(q)}
-        onListeningChange={onTypingChange}
+      <ChatInput
+        label="Bắt đầu trò chuyện với Vingo"
+        placeholder="Bạn muốn đi xem gì? Ví dụ “2 vé HAGL cuối tuần, khán đài B”"
+        onSend={send}
+        onTypingChange={onTypingChange}
+        canSend={canSend}
         className="max-w-[760px]"
       />
-      {!canSend && (
-        <p className="type-body-m text-ink-secondary">
-          <Link
-            to={`/login?next=${encodeURIComponent(loc.pathname + loc.search)}`}
-            className="text-ink underline underline-offset-2"
-          >
-            Đăng nhập
-          </Link>{' '}
-          để nhắn Vingo, giữ ghế và thanh toán.
-        </p>
-      )}
       <ul className="grid w-full max-w-[760px] gap-3 sm:grid-cols-3">
         {SUGGESTIONS.map(({ icon: Icon, title, sample }) => (
           <li key={title}>

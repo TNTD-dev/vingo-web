@@ -34,7 +34,6 @@ export function zoomVenueView(view: Box, factor: number, anchor: { x: number; y:
 
 export function wheelZoomFactor(delta: number, mode: number, height: number): number {
   const pixels = delta * (mode === 1 ? 16 : mode === 2 ? height : 1)
-  // Mỗi nấc chuột chỉ đổi khoảng 8%, trackpad vẫn giữ các bước nhỏ theo delta.
   return Math.exp(-Math.max(-100, Math.min(100, pixels)) * 0.0008)
 }
 

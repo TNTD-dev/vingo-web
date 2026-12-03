@@ -141,7 +141,7 @@
 .pricing-zone-map .venue-source-map :is(path, polygon, rect, ellipse, use)[data-map-picked],
 .pricing-zone-map .venue-source-map [data-map-picked] :is(path, polygon, rect, ellipse, use):not(mask *, defs *) {
   stroke: var(--vg-text-primary) !important;
-  stroke-width: 3px;
+  stroke-width: 1.5px;
   vector-effect: non-scaling-stroke;
 }
 
