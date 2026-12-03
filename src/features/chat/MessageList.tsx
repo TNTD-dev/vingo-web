@@ -97,7 +97,7 @@ export function MessageList({
   return (
     <div
       className={cn(
-        'mx-auto flex min-h-full w-full flex-col justify-end gap-4 px-4 pt-6 pb-4',
+        'mx-auto flex min-h-full w-full min-w-0 flex-col justify-end gap-4 px-4 pt-6 pb-4',
         narrow ? 'max-w-[672px]' : 'max-w-[750px]',
       )}
     >
@@ -176,7 +176,7 @@ function Row({
   }
   if (item.kind === 'user') {
     return (
-      <div className="flex max-w-[min(360px,85%)] flex-col items-end gap-2 self-end">
+      <div className="flex max-w-full min-w-0 flex-col items-end gap-2 self-end">
         {!!item.files?.length && (
           <ul aria-label="Tệp đính kèm" className="flex flex-wrap justify-end gap-1.5">
             {item.files.map((name) => (
@@ -190,7 +190,9 @@ function Row({
             ))}
           </ul>
         )}
-        <div className="rounded-lg bg-ink px-5 py-3.5 type-body-m text-[15px] text-on-ink">{item.text}</div>
+        <div className="max-w-full min-w-0 rounded-lg bg-ink px-5 py-3.5 type-body-m text-[15px] wrap-anywhere whitespace-pre-wrap text-on-ink">
+          {item.text}
+        </div>
       </div>
     )
   }
@@ -243,7 +245,7 @@ function Row({
   }
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-w-0 flex-col gap-3">
       {!hold && steps.length > 0 && (
         <ul className="space-y-2" aria-label="Các bước Vingo đã làm">
           {steps.map((s) => (
@@ -264,7 +266,7 @@ function Row({
         </ul>
       )}
       {item.text && (
-        <div className="max-w-[min(420px,100%)] rounded-lg bg-muted px-5 py-4">
+        <div className="w-full min-w-0 rounded-lg bg-muted px-5 py-4 wrap-anywhere">
           <div className="mb-2 flex items-center gap-2 type-mono-small text-ink-tertiary">
             <MascotAvatar className="size-[30px]" />
             Vingo
