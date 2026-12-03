@@ -11,6 +11,7 @@ import {
   uploadAdminSvg,
   type AdminFrame,
   type DecisionDetails,
+  type VenueSetupProposal,
 } from './adminChatTransport'
 import { confirmAction, createConversation, listMessages, rejectAction, sendMessage } from './chatApi'
 import { selectionFor } from '@/features/chat/selection'
@@ -38,6 +39,9 @@ export function historyTag(state: ChatState): HistoryTag {
 }
 
 function errorMessage(e: unknown): string {
+  if (isApiError(e, 'VALIDATION_ERROR'))
+    return 'Dữ liệu tạo sân không tương thích với API. Hãy kiểm tra phiên bản Backend và Agent đang chạy.'
+  if (isApiError(e, 'SERVICE_UNAVAILABLE')) return 'Chưa kết nối được Agent. Vui lòng thử lại.'
   if (isApiError(e, 'RATE_LIMITED')) return 'Bạn gửi hơi nhanh, thử lại sau ít giây nhé.'
   if (isApiError(e) && e.status === 401) return 'Phiên đăng nhập đã hết, hãy đăng nhập lại.'
   return 'Không gửi được tin nhắn, thử lại nhé.'
@@ -222,12 +226,17 @@ export function useChat(agent: string, options: ChatOptions = {}) {
   }, [streamProtocol])
 
   const post = useCallback(
-    async (body: PostBody, files: File[] = []) => {
+    async (body: PostBody, files: File[] = [], replaces?: VenueSetupProposal) => {
       if (streamProtocol && activeStream.current) return
       const controller = streamProtocol ? new AbortController() : undefined
       if (controller) activeStream.current = controller
       try {
         const id = await ensureConversation()
+        if (replaces) {
+          await rejectAdminAction(replaces.actionId, replaces.version)
+          dispatch({ type: 'actionState', actionId: replaces.actionId, state: 'expired' })
+          if (visibleAction.current?.action_id === replaces.actionId) visibleAction.current = undefined
+        }
         const uploadIds = [...(body.upload_ids ?? [])]
         for (const file of files) {
           if (controller?.signal.aborted) return
@@ -245,6 +254,7 @@ export function useChat(agent: string, options: ChatOptions = {}) {
           !adminSuggestions &&
           body.block_event?.type &&
           selectionFor(body.block_event.type, body.block_event.payload ?? {})
+        let proposal: VenueSetupProposal | undefined
         await streamAdminChat(
           `/chat/conversations/${id}/messages`,
           {
@@ -258,11 +268,22 @@ export function useChat(agent: string, options: ChatOptions = {}) {
             ...(body.pricing_draft ? { pricing_draft: body.pricing_draft } : {}),
             ...(body.venue_draft ? { venue_draft: body.venue_draft } : {}),
           },
-          receiveAdminFrame,
+          (frame) => {
+            receiveAdminFrame(frame)
+            if (frame.type === 'block') {
+              const block = adminBlock(frame.payload, `${frame.turnId}-${frame.seq}`)
+              if (block?.type === 'ConfirmAction') {
+                const { actionId, version } = parseConfirmAction(block)
+                if (actionId && version) proposal = { actionId, version }
+              }
+            }
+          },
           controller.signal,
         )
+        return proposal
       } catch (e) {
         if (!controller?.signal.aborted) dispatch({ type: 'failed', message: errorMessage(e) })
+        if (body.venue_draft) throw new Error(errorMessage(e))
       } finally {
         if (activeStream.current === controller) activeStream.current = undefined
       }
@@ -292,12 +313,12 @@ export function useChat(agent: string, options: ChatOptions = {}) {
   )
 
   const sendVenueDraft = useCallback(
-    (text: string, draft: NonNullable<PostBody['venue_draft']>, uploadIds: [string, string]) => {
-      if (!user || !adminSuggestions || state.awaiting || activeStream.current) return false
+    async (draft: NonNullable<PostBody['venue_draft']>, files: File[], replaces?: VenueSetupProposal) => {
+      if (!user || !adminSuggestions || state.awaiting || activeStream.current) return
       dispatch({ type: 'supersede' })
-      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text })
-      void post({ text, venue_draft: draft, upload_ids: uploadIds, command_id: crypto.randomUUID() })
-      return true
+      const text = `Kiểm tra các tệp SVG và tạo đề xuất cho sân ${draft.name}.`
+      dispatch({ type: 'userSent', id: `u-${++seq.current}`, text, files: files.map((file) => file.name) })
+      return await post({ text, venue_draft: draft, command_id: crypto.randomUUID() }, files, replaces)
     },
     [user, adminSuggestions, state.awaiting, post],
   )

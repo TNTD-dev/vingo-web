@@ -5,3 +5,6 @@ contracts
 public/mockServiceWorker.js
 package-lock.json
 .claude
+# Tài sản ánh xạ được sinh và kiểm tra bằng scripts/*-ha-tinh-seatmap.py.
+public/seatmaps/ha-tinh/*.mapping.json
+public/seatmaps/ha-tinh/validation-report.json

@@ -1,15 +1,15 @@
-import { ArrowUp, Mic } from 'lucide-react'
+import { ArrowUp } from 'lucide-react'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation } from 'react-router'
 
 import { IconSweep } from '@/design/IconSweep'
-import { MascotAvatar } from '@/design/MascotAvatar'
 import { cn } from '@/lib/cn'
 
 type Props = {
   onSend: (text: string) => void
   onTypingChange?: (typing: boolean) => void
   placeholder: string
+  label?: string
   /** Đang chờ agent trả lời: vẫn gõ được nhưng chưa gửi tiếp. */
   busy?: boolean
   /** Chưa đăng nhập: xem được, không gửi được. */
@@ -28,6 +28,7 @@ export function ChatInput({
   onSend,
   onTypingChange,
   placeholder,
+  label = 'Nhắn Vingo',
   busy,
   canSend,
   note,
@@ -53,38 +54,39 @@ export function ChatInput({
     <div className={cn('w-full max-w-[760px]', className)}>
       <form
         onSubmit={submit}
-        className="vg-glow-ring relative isolate flex flex-wrap items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5"
+        className="relative isolate flex flex-wrap items-center gap-2 rounded-[22px] border border-line bg-surface p-2 shadow-sm transition-shadow focus-within:shadow-float sm:p-2.5"
       >
-        {attachments && <div className="w-full pl-1">{attachments}</div>}
-        <MascotAvatar className="size-10 sm:size-12" />
-        <input
+        {attachments && <div className="order-first w-full pl-1">{attachments}</div>}
+        <textarea
+          rows={1}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+              event.preventDefault()
+              submit(event)
+            }
+          }}
           value={value}
-          onChange={(e) => change(e.target.value)}
+          onChange={(e) => {
+            change(e.target.value)
+            e.target.style.height = 'auto'
+            e.target.style.height = `${Math.min(e.target.scrollHeight, 144)}px`
+          }}
           maxLength={4000}
           disabled={!canSend}
-          aria-label="Nhắn Vingo"
+          aria-label={label}
           autoComplete="off"
           enterKeyHint="send"
           placeholder={canSend ? placeholder : 'Đăng nhập để chat với Vingo'}
-          className="min-w-0 flex-1 bg-transparent text-base font-light tracking-[0.02em] text-ink outline-none placeholder:text-ink-tertiary disabled:cursor-not-allowed"
+          className="order-1 max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-relaxed text-ink outline-none placeholder:text-ink-tertiary disabled:cursor-not-allowed"
         />
         {attachButton}
-        <button
-          type="button"
-          disabled
-          title="Nhập bằng giọng nói: sắp có"
-          aria-label="Nhập bằng giọng nói (sắp có)"
-          className="hidden size-12 items-center justify-center rounded-[14px] bg-canvas text-ink sm:flex"
-        >
-          <Mic className="size-[18px]" />
-        </button>
         <button
           type="submit"
           disabled={!canSend || busy || !value.trim()}
           aria-label="Gửi cho Vingo"
-          className="flex size-11 shrink-0 items-center justify-center rounded-[14px] bg-ink text-agent transition-transform duration-150 enabled:hover:scale-105 disabled:opacity-100 sm:size-12"
+          className="order-2 flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-on-ink transition-transform duration-150 enabled:hover:scale-105 disabled:opacity-40"
         >
-          <IconSweep direction="up" className="size-full rounded-[14px]">
+          <IconSweep direction="up" className="size-full rounded-full">
             <ArrowUp className="size-5" />
           </IconSweep>
         </button>

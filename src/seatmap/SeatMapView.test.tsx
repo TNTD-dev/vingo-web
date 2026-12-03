@@ -116,7 +116,7 @@ it('phóng camera vào khu đứng dạng path có sức chứa trong id', () =>
   const { container, rerender } = render(<SeatMapView {...props} />)
   const camera = container.querySelector<HTMLDivElement>('.seatmap-camera')!
   const root = camera.querySelector('svg')!
-  const zone = root.querySelector('#ZONE__VIP-L__STANDING__350')!
+  const zone = root.querySelector<SVGElement>('#ZONE__VIP-L__STANDING__350')!
   const matrix = { inverse: () => ({ multiply: () => matrix }) }
   Object.assign(root, { getScreenCTM: () => matrix })
   Object.assign(zone, { getScreenCTM: () => matrix, getBBox: () => ({ x: 400, y: 200, width: 100, height: 50 }) })
@@ -126,9 +126,65 @@ it('phóng camera vào khu đứng dạng path có sức chứa trong id', () =>
   expect(onZoneClick).toHaveBeenCalledExactlyOnceWith('VIP-L')
   rerender(<SeatMapView {...props} focus="VIP-L" />)
   expect(zone).toHaveAttribute('data-active')
+  const strokeBefore = Number.parseFloat(zone.style.getPropertyValue('--map-selection-stroke'))
+  expect(strokeBefore).toBeGreaterThan(0)
+  fireEvent.click(screen.getByRole('button', { name: 'Phóng to' }))
+  const strokeAfter = Number.parseFloat(zone.style.getPropertyValue('--map-selection-stroke'))
+  expect(strokeAfter * 1.6).toBeCloseTo(strokeBefore)
+  expect(camera.style.getPropertyValue('--map-selection-stroke')).toBe('')
   expect(camera.style.transform).not.toBe(overviewTransform)
   expect(root.querySelector('[id^="SEAT__"]')).toBeNull()
 
   rerender(<SeatMapView {...props} />)
   expect(camera.style.transform).toBe(overviewTransform)
+})
+
+it('tự hiện ghế khi zoom gần và gỡ ghế khi zoom ra, không phụ thuộc khu đã chọn', () => {
+  const onSeatClick = vi.fn()
+  const onSeatDetailChange = vi.fn()
+  const { container } = render(
+    <SeatMapView
+      svg={svg}
+      zones={{ A1: { color: '#49aae3', tier: 1, soldOut: false } }}
+      selected={new Set()}
+      seats={{ SEAT__A1__A__01: 'AVAILABLE' }}
+      onZoneClick={vi.fn()}
+      onSeatClick={onSeatClick}
+      revealSeatsOnZoom
+      onSeatDetailChange={onSeatDetailChange}
+    />,
+  )
+  const root = container.querySelector('svg')!
+  expect(root.querySelector('[id^="SEAT__"]')).toBeNull()
+  fireEvent.click(screen.getByRole('button', { name: 'Phóng to' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Phóng to' }))
+  expect(root).toHaveAttribute('data-zoomed-near')
+  const seat = root.querySelector('#SEAT__A1__A__01')!
+  expect(seat).toHaveAttribute('data-status', 'AVAILABLE')
+  fireEvent.click(seat)
+  expect(onSeatClick).toHaveBeenCalledWith('SEAT__A1__A__01')
+  expect(onSeatDetailChange).toHaveBeenLastCalledWith(true)
+  fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Thu nhỏ' }))
+  expect(root.querySelector('[id^="SEAT__"]')).toBeNull()
+  expect(onSeatDetailChange).toHaveBeenLastCalledWith(false)
+})
+
+it('giữ nguyên màu cấu hình khi đổi focus và nhận diện nhãn đã thêm tiền tố', () => {
+  const source = svg.replace('</svg>', '<g id="FILE_0__DETAIL__LABEL__A1"><path d="M20 20h10v10z"/></g></svg>')
+  const props = {
+    svg: source,
+    zones: { A1: { color: '#49aae3', tier: 1, soldOut: false }, B1: { color: '#ffb42a', tier: 2, soldOut: false } },
+    selected: new Set<string>(),
+    onZoneClick: vi.fn(),
+  }
+  const { container, rerender } = render(<SeatMapView {...props} />)
+  const zone = container.querySelector<SVGElement>('#ZONE__B1__SEATED')!
+  expect(zone.style.getPropertyValue('--zone-fill')).toBe('#ffb42a')
+  rerender(<SeatMapView {...props} focus="A1" />)
+  expect(zone).not.toHaveAttribute('data-dim')
+  expect(zone.style.getPropertyValue('--zone-fill')).toBe('#ffb42a')
+  const label = container.querySelector<SVGElement>('[id="FILE_0__DETAIL__LABEL__A1"]')!
+  expect(label).toHaveAttribute('data-map-label')
+  expect(label.style.pointerEvents).toBe('none')
 })

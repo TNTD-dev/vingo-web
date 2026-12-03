@@ -3,6 +3,7 @@ import { zoneLevel, zoneStand } from '@/blocks/zoneTraits'
 import { useCallback, useId, useMemo, useState } from 'react'
 import type { SeatLayoutZone } from '@/api/generated/model/seatLayoutZone'
 import { Button } from '@/design/ui/button'
+import { VndInput } from '@/design/VndInput'
 import {
   eventInputClass,
   EventField,
@@ -141,7 +142,6 @@ function PricingFields({
   const [onlyMissing, setOnlyMissing] = useState(false)
   const [selectedZone, selectZone] = useState<string>()
   const [sent, setSent] = useState(false)
-  const [editingPrice, setEditingPrice] = useState<number>()
   const replaced = pricingFormHistory?.replaced && !sent
   const locked = replaced || !!readOnly || sent || initial.eventStatus === 'CANCELLED'
   const canEdit = !locked && !awaiting
@@ -420,19 +420,13 @@ function PricingFields({
                       value={tier.name}
                       onChange={(e) => updateTier(i, { name: e.target.value })}
                     />
-                    <input
+                    <VndInput
                       aria-label={`Giá hạng ${i + 1}`}
+                      aria-description="Đơn vị VNĐ"
                       placeholder="Giá/vé"
-                      inputMode="numeric"
                       className={`${eventInputClass} min-w-0 ${suggested ? 'border-[1.5px] border-agent' : ''}`}
-                      value={tier.price ? (editingPrice === i ? String(tier.price) : eventVnd(tier.price)) : ''}
-                      onFocus={() => setEditingPrice(i)}
-                      onBlur={() => setEditingPrice(undefined)}
-                      onChange={(e) => {
-                        const raw = e.target.value.replace(/[. đ\s]/g, '')
-                        if (/^\d*$/.test(raw) && Number.isSafeInteger(Number(raw)))
-                          updateTier(i, { price: Number(raw) })
-                      }}
+                      value={tier.price}
+                      onValueChange={(price) => updateTier(i, { price })}
                     />
                   </div>
                   <p className="type-caption">

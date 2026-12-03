@@ -26,6 +26,8 @@ vi.mock('@/api/generated/endpoints/search/search', () => ({
     data: eventId
       ? {
           title: 'Đêm nhạc',
+          description: 'Đêm nhạc tại sân vận động.',
+          venue: { name: 'Sân Hà Tĩnh' },
           max_tickets_per_order: 4,
           showtimes: [{ id: 'showtime', starts_at: '2027-03-01T12:00:00Z' }],
         }
@@ -170,6 +172,13 @@ it.each([true, false])('gửi và khóa thẻ khi agent_seats là %s', async (al
   )
   const panel = within(screen.getByRole('complementary'))
   expect(await panel.findByRole('heading', { name: 'Đêm nhạc' })).toBeVisible()
+  const info = panel.getByRole('region', { name: 'Thông tin sự kiện' })
+  expect(info).toHaveTextContent('Sân Hà Tĩnh')
+  expect(info).toHaveTextContent('Đêm nhạc tại sân vận động.')
+  expect(
+    info.compareDocumentPosition(panel.getByRole('heading', { name: 'Chọn ghế' })) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy()
+  expect(screen.queryByRole('button', { name: 'Mở toàn màn hình' })).not.toBeInTheDocument()
   const chips = await panel.findByRole('list', { name: 'Ghế đã chọn' })
   if (!allFromAgent) await userEvent.click(panel.getByRole('button', { name: 'R01-2' }))
   expect(
@@ -310,13 +319,14 @@ it('block mới thay panel đang mở và ghi tên khu dù chưa chọn ghế', 
     </QueryClientProvider>
   )
   const { rerender } = render(chat([old]))
-  const panel = within(screen.getByRole('complementary'))
+  let panel = within(screen.getByRole('complementary'))
   expect(await panel.findByText('Đang xem VIP-L')).toBeVisible()
   // Chip hạng giá dùng tên hạng từ availability, khớp trang chọn ghế, không đánh số "Hạng N".
   expect(panel.getByRole('button', { name: /^VIP · / })).toBeVisible()
   expect(panel.getByRole('button', { name: /^Sàn · / })).toBeVisible()
   expect(panel.queryByRole('button', { name: /^Hạng 3/ })).not.toBeInTheDocument()
   rerender(chat([old, next]))
+  panel = within(screen.getByRole('complementary'))
   expect(await panel.findByRole('button', { name: 'R01-2' })).toBeVisible()
   expect(panel.queryByText('Đang xem VIP-L')).not.toBeInTheDocument()
   const card = within(screen.getAllByRole('region', { name: 'Sơ đồ ghế' })[1])
@@ -326,6 +336,7 @@ it('block mới thay panel đang mở và ghi tên khu dù chưa chọn ghế', 
   expect(card.getByRole('heading', { name: 'Sơ đồ ghế · VIP Z06' })).toBeVisible()
 
   rerender(chat([old, { ...next, blocks: [targetBlock('right', 8)] }]))
+  panel = within(screen.getByRole('complementary'))
   expect(await panel.findByText('Đang xem VIP-R')).toBeVisible()
   expect(panel.getByText('2 vé')).toBeVisible()
 })

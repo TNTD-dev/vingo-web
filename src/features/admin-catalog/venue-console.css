@@ -200,23 +200,18 @@
   pointer-events: none !important;
 }
 /* Giữ viền gốc trong SVG; gán giá chỉ thay màu nền của khu. */
-.venue-source-map path[data-map-colored],
-.venue-source-map rect[data-map-colored],
-.venue-source-map polygon[data-map-colored],
-.venue-source-map [data-map-colored] > path:first-child,
-.venue-source-map [data-map-colored] > rect:first-child,
-.venue-source-map [data-map-colored] > polygon:first-child {
+.venue-source-map :is(path, rect, polygon, circle, ellipse, use)[data-map-colored]:not([fill='none']),
+.venue-source-map
+  [data-map-colored]
+  :is(path, rect, polygon, circle, ellipse, use):not(:where(defs *, mask *, clipPath *, [fill='none'])) {
   fill: var(--zone-custom-fill) !important;
+  fill-opacity: 1 !important;
 }
 .venue-source-map [data-map-status='off'] {
   opacity: 0.58;
 }
-.venue-source-map path[data-map-status='off'],
-.venue-source-map rect[data-map-status='off'],
-.venue-source-map polygon[data-map-status='off'],
-.venue-source-map [data-map-status='off'] > path:first-child,
-.venue-source-map [data-map-status='off'] > rect:first-child,
-.venue-source-map [data-map-status='off'] > polygon:first-child {
+.venue-source-map :is(path, rect, polygon, circle, ellipse, use)[data-map-status='off'],
+.venue-source-map [data-map-status='off'] :is(path, rect, polygon, circle, ellipse, use) {
   stroke: var(--vg-text-tertiary) !important;
   stroke-dasharray: 4 3;
 }

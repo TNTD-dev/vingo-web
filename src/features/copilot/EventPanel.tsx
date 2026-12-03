@@ -13,7 +13,8 @@ import { cn } from '@/lib/cn'
 import { formatDateTime, formatHm, vnDate, vnStartOfDay } from '@/lib/time'
 import { VenueMapView } from '@/features/admin-catalog/VenueMapView'
 import { useEventMap } from '@/features/copilot/eventMap'
-import { parseSeatId } from '@/seatmap/svg'
+import { indexSvg } from '@/seatmap/svg'
+import { pricingZoneForMap } from './pricingMapZones'
 
 const steps = ['Thông tin', 'Suất diễn', 'Giá', 'Công bố']
 const requirements = ['Tạo sự kiện', 'Có suất diễn còn hạn bán', 'Bật bán và gán giá theo khu', 'Công bố sự kiện']
@@ -389,17 +390,35 @@ function PricingMap({
   const activeTier = preview?.activeTier
   const editable = preview && !preview.locked && (!preview.proposal || canUpdate)
   const assigning = editable && activeTier !== undefined
-  const clickZone = assigning ? preview.toggleZone : select
+  const bindings = useMemo(() => {
+    const metadata: readonly { id: string; code: string; svg_id?: string }[] = map.zones ?? pricing.zones
+    return new Map(
+      indexSvg(map.data?.svg ?? '').zones.flatMap(({ code }) => {
+        const details = pricingZoneForMap(code, metadata)
+        const zone = details && (pricing.zones.find((entry) => entry.id === details.id) ?? details)
+        return zone ? [[code, zone.code] as const] : []
+      }),
+    )
+  }, [map.data?.svg, map.zones, pricing.zones])
+  const clickZone = (code: string) => {
+    const canonical = bindings.get(code) ?? code
+    if (assigning) preview.toggleZone(canonical)
+    else select(canonical)
+  }
   const tones = useMemo(() => {
     const colors: Record<string, { fill: string }> = {}
     const statuses: Record<string, 'on' | 'off' | 'missing'> = {}
-    for (const zone of pricing.zones) {
+    for (const [code, canonical] of bindings) {
+      const zone = pricing.zones.find((entry) => entry.code === canonical)
+      if (!zone) continue
       const tier = pricing.tiers.find((entry) => entry.name === zone.tierName)
-      statuses[zone.code] = !zone.enabled ? 'off' : tier ? 'on' : 'missing'
-      if (tier && zone.enabled) colors[zone.code] = { fill: tier.color }
+      statuses[code] = !zone.enabled ? 'off' : tier ? 'on' : 'missing'
+      colors[code] = {
+        fill: !zone.enabled ? 'var(--vg-bg-muted)' : tier ? tier.color : 'var(--vg-bg-canvas)',
+      }
     }
     return { colors, statuses }
-  }, [pricing])
+  }, [pricing, bindings])
   return (
     <section className="space-y-3">
       {map.pending && <output>Đang tải sơ đồ…</output>}
@@ -412,17 +431,14 @@ function PricingMap({
         <div className="h-[min(55vh,480px)] overflow-hidden rounded-lg border border-line">
           <VenueMapView
             svg={map.data.svg}
+            zonesOnly
             minimap
-            focus={assigning ? undefined : selectedCode}
+            focus={assigning ? undefined : [...bindings].find(([, code]) => code === selectedCode)?.[0]}
             zoneColors={tones.colors}
             zoneStatuses={tones.statuses}
             onZoneClick={clickZone}
-            onSeatClick={(id) => {
-              const seat = parseSeatId(id)
-              if (seat) clickZone(seat.zone)
-            }}
             tooltip={(code) => {
-              const zone = pricing.zones.find((entry) => entry.code === code)
+              const zone = pricing.zones.find((entry) => entry.code === (bindings.get(code) ?? code))
               if (!zone) return null
               const tier = pricing.tiers.find((entry) => entry.name === zone.tierName)
               return [

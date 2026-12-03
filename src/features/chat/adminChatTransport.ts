@@ -1,3 +1,6 @@
+import type { ChatVenueDraft } from '@/api/generated/model'
+export type VenueSetupDetails = ChatVenueDraft
+export type VenueSetupProposal = { actionId: string; version: number }
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 
 import { API_BASE } from '@/api/config'

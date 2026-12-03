@@ -1,19 +1,12 @@
 import { Bell, Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 
-import { useAuth } from '@/auth/auth-context'
 import { logoMark } from '@/design/brand'
 import { cn } from '@/lib/cn'
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
-}
+import { UserPill } from '@/app/AppNav'
 
 /** Thanh trên của màn Copilot (Figma C1): logo + ADMIN, công tắc "Quản trị | Copilot", chuông, tài khoản. */
 export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
-  const { user } = useAuth()
-  const name = user?.full_name ?? user?.email ?? ''
   return (
     <nav aria-label="Điều hướng quản trị" className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-8 sm:pt-4">
       <Link
@@ -66,12 +59,7 @@ export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
         >
           <Bell className="size-[18px]" aria-hidden />
         </button>
-        <div className="flex items-center gap-2.5 rounded-pill bg-surface p-1.5 sm:pr-4" title={name}>
-          <span className="flex size-9 items-center justify-center rounded-pill bg-agent type-mono-small">
-            {initials(name)}
-          </span>
-          <span className="hidden type-body-m-strong sm:inline">{name}</span>
-        </div>
+        <UserPill />
       </div>
     </nav>
   )

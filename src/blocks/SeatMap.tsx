@@ -1,8 +1,7 @@
 import { Map as MapIcon } from 'lucide-react'
 import { useEffect, useId, useState } from 'react'
-import { createPortal } from 'react-dom'
 
-import { useGetAvailability } from '@/api/generated/endpoints/search/search'
+import { useGetAvailability, useGetEvent } from '@/api/generated/endpoints/search/search'
 import { parseSeatMap } from '@/blocks/payloads'
 import { SeatMapGrid } from '@/blocks/SeatMapGrid'
 import { SeatMapPanel } from '@/blocks/SeatMapPanel'
@@ -13,6 +12,7 @@ import type { ChatSeatSelection } from '@/features/chat/seatSelectionSync'
 import { useChatSidePanel } from '@/features/chat/sidePanel'
 import { cn } from '@/lib/cn'
 import { formatVnd } from '@/lib/money'
+import { formatEventDateTime } from '@/lib/time'
 
 export function SeatMap(props: BlockProps) {
   const payload = parseSeatMap(props.block)
@@ -129,8 +129,6 @@ function BuyerSeatMap({
       onSubmit={onBlockEvent ? submit : undefined}
       readOnly={readOnly || !!sentLabel}
       onClose={close && (() => close(key))}
-      expanded={panel?.expanded}
-      onExpand={panel?.toggleExpanded}
     />
   )
 
@@ -151,7 +149,7 @@ function BuyerSeatMap({
       <section
         aria-label="Sơ đồ ghế"
         className={cn(
-          'flex w-full max-w-[440px] items-center gap-3 rounded-lg border p-3',
+          'flex w-full min-w-0 items-center gap-3 rounded-lg border p-3',
           active ? 'border-ink bg-agent-soft' : 'border-line bg-canvas',
         )}
       >
@@ -162,12 +160,7 @@ function BuyerSeatMap({
           <h3 className="type-body-m-strong">Sơ đồ ghế · {scope}</h3>
           <p className="type-caption text-ink-secondary">{selection ? commonLabel : localLabel}</p>
           {sentLabel && <p className="mt-1 type-mono-small">ĐÃ GỬI · {sentLabel}</p>}
-          {!sentLabel && active && (
-            <p className="mt-1 type-mono-small">
-              <span className="lg:hidden">ĐANG MỞ</span>
-              <span className="hidden lg:inline">ĐANG MỞ BÊN PHẢI</span>
-            </p>
-          )}
+          {!sentLabel && active && <p className="mt-1 type-mono-small">CHỌN GHẾ NGAY BÊN DƯỚI</p>}
         </div>
         {!sentLabel && !active && (
           <button
@@ -179,7 +172,60 @@ function BuyerSeatMap({
           </button>
         )}
       </section>
-      {active && panel.target && createPortal(content(), panel.target)}
+      {active && (
+        <aside aria-label="Panel sơ đồ ghế" className="min-w-0 space-y-4">
+          {payload.eventId && (
+            <BuyerEventSummary
+              eventId={payload.eventId}
+              startsAt={payload.startsAt}
+              showtimeId={selection?.showtimeId ?? payload.showtimeId}
+            />
+          )}
+          {content()}
+        </aside>
+      )}
     </>
+  )
+}
+
+function BuyerEventSummary({
+  eventId,
+  startsAt,
+  showtimeId,
+}: {
+  eventId: string
+  startsAt?: string
+  showtimeId?: string
+}) {
+  const event = useGetEvent(eventId)
+  const data = event.data
+  if (!data)
+    return (
+      <p role="status" className="p-4 text-sm text-ink-secondary">
+        {event.isError ? 'Chưa tải được thông tin sự kiện.' : 'Đang tải thông tin sự kiện…'}
+      </p>
+    )
+  const poster = data.poster_desktop_url ?? data.poster_mobile_url
+  const firstShowtime =
+    startsAt ??
+    data.showtimes?.find((showtime) => showtime.id === showtimeId)?.starts_at ??
+    data.showtimes?.[0]?.starts_at
+  const venue = [data.venue?.name, data.venue?.address].filter(Boolean).join(' · ')
+  return (
+    <section aria-label="Thông tin sự kiện" className="overflow-hidden rounded-lg border border-line bg-surface">
+      {poster && <img src={poster} alt="" className="aspect-[16/7] w-full object-cover" />}
+      <div className="space-y-3 p-4 sm:p-5">
+        <p className="text-xs font-medium tracking-wide text-ink-secondary uppercase">Thông tin sự kiện</p>
+        <h3 className="text-xl font-semibold wrap-anywhere">{data.title}</h3>
+        {firstShowtime && <p className="text-sm text-ink-secondary">{formatEventDateTime(firstShowtime)}</p>}
+        {venue && <p className="text-sm text-ink-secondary">{venue}</p>}
+        {data.description && (
+          <p className="text-sm leading-relaxed whitespace-pre-line text-ink-secondary">{data.description}</p>
+        )}
+        <p className="border-t border-line pt-3 text-sm">
+          Chọn khu và ghế ở sơ đồ bên dưới. Vingo sẽ hỏi lại trước khi giữ ghế.
+        </p>
+      </div>
+    </section>
   )
 }
