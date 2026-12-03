@@ -10,6 +10,7 @@ import type { EventDetail, GetAvailability200, SeatMap, User } from '@/api/gener
 import { newIdempotencyKey } from '@/api/idempotency'
 import { AuthContext } from '@/auth/auth-context'
 import { sessionStore } from '@/auth/token-store'
+import { loadSeatLayoutSvg } from '@/seatmap/svgSource'
 import SeatSelectionPage from '@/features/booking/SeatSelectionPage'
 
 vi.mock('@/api/generated/endpoints/booking/booking', () => ({ holdSeats: vi.fn() }))
@@ -34,6 +35,7 @@ const availability: GetAvailability200 = {
   zones: [
     {
       zone_id: 'zone',
+      code: 'A1',
       name: 'Khu A',
       kind: 'SEATED',
       seats_left: 10,
@@ -140,4 +142,42 @@ describe('SeatSelectionPage giữ ghế', () => {
     expect(calls[1][2]?.headers).toEqual(calls[0][2]?.headers)
     expect(newIdempotencyKey).toHaveBeenCalledTimes(1)
   })
+})
+
+it('chọn và giữ ghế vừa hiện khi zoom dù chưa bấm khu', async () => {
+  vi.mocked(loadSeatLayoutSvg).mockResolvedValueOnce(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 400"><rect id="ZONE__A1__SEATED" width="100" height="100"/><g id="CONTENT__A1"><circle id="SEAT__A1__A__01" r="2"/></g></svg>',
+  )
+  vi.stubGlobal('matchMedia', () => ({ matches: true }))
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      private callback: ResizeObserverCallback
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback
+      }
+      observe() {
+        this.callback(
+          [{ contentRect: { width: 600, height: 400 } }] as ResizeObserverEntry[],
+          this as unknown as ResizeObserver,
+        )
+      }
+      disconnect() {}
+    },
+  )
+  try {
+    setup()
+    const zoom = await screen.findByRole('button', { name: 'Phóng to' })
+    const seat = () => document.getElementById('SEAT__A1__A__01')
+    expect(seat()).toBeNull()
+    fireEvent.click(zoom)
+    fireEvent.click(zoom)
+    await waitFor(() => expect(seat()).toHaveAttribute('data-status', 'AVAILABLE'))
+    fireEvent.click(seat()!)
+    expect(seat()).toHaveAttribute('data-status', 'SELECTED')
+    fireEvent.click(screen.getByRole('button', { name: 'Giữ ghế & thanh toán' }))
+    await waitFor(() => expect(holdSeats).toHaveBeenCalledWith('showtime', { seat_ids: ['seat-1'] }, expect.anything()))
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

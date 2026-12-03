@@ -69,6 +69,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const max = event.max_tickets_per_order ?? DEFAULT_MAX_TICKETS
   const { title } = bannerText(event)
 
+  const [seatDetailVisible, setSeatDetailVisible] = useState(false)
   const [focus, setFocus] = useState<string>()
   const [tierFilter, setTierFilter] = useState<number | null>(null)
   const [picks, setPicks] = useState<PickedSeat[]>([])
@@ -93,24 +94,21 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
 
   const focusRef = focus ? index?.zones.find((z) => z.code === focus) : undefined
   const focusAvail = focus && model ? model.byCode[focus] : undefined
-  const seatmap = useGetSeatmap(
-    showtimeId,
-    { zone_id: focusAvail?.zone_id },
-    { query: { enabled: focusRef?.kind === 'SEATED' && Boolean(focusAvail?.zone_id) } },
+  const seatmap = useGetSeatmap(showtimeId, undefined, { query: { enabled: seatDetailVisible } })
+  const seatsByZone = useMemo(
+    () => new Map(seatmap.data?.zones?.map((zone) => [zone.zone_id, zone.seats])),
+    [seatmap.data],
   )
-  const apiSeats = useMemo(() => {
-    const zone = seatmap.data?.zones?.find((z) => z.zone_id === focusAvail?.zone_id)
-    return zone?.seats ?? []
-  }, [seatmap.data, focusAvail?.zone_id])
-
   const seatStates = useMemo(() => {
     const out: Record<string, SeatState> = {}
-    if (!focus) return out
-    for (const s of apiSeats) {
-      if (s.row && s.number !== undefined && s.status) out[seatSvgId(focus, s.row, s.number)] = s.status
+    for (const [code, zone] of Object.entries(model?.byCode ?? {})) {
+      for (const seat of seatsByZone.get(zone.zone_id) ?? []) {
+        if (seat.row && seat.number !== undefined && seat.status)
+          out[seatSvgId(code, seat.row, seat.number)] = seat.status
+      }
     }
     return out
-  }, [apiSeats, focus])
+  }, [model, seatsByZone])
   const selectedIds = useMemo(() => new Set(picks.map((p) => p.svgId)), [picks])
 
   // ---- thao tác ----
@@ -131,8 +129,10 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   function onSeatClick(svgId: string) {
     const parsed = parseSeatId(svgId)
     if (!parsed || !model) return
-    const api = apiSeats.find((s) => s.row === parsed.row && s.number === parsed.number)
     const a = model.byCode[parsed.zone]
+    if (!a) return
+    const apiSeats = seatsByZone.get(a.zone_id) ?? []
+    const api = apiSeats.find((s) => s.row === parsed.row && s.number === parsed.number)
     if (!api?.seat_id || !a?.tier) return
     const pairSeatOf = (s: SeatMapZonesItemSeatsItem): string | null =>
       'pair_seat_id' in s && typeof s.pair_seat_id === 'string' ? s.pair_seat_id : null
@@ -298,7 +298,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
           }
           toast.error(failure.message)
           if (failure.refresh) {
-            void seatmap.refetch()
+            if (seatDetailVisible) void seatmap.refetch()
             void availability.refetch()
           }
         },
@@ -370,6 +370,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
                   <SeatMapView
                     svg={svg.data}
                     zones={model.zones}
+                    revealSeatsOnZoom
+                    onSeatDetailChange={setSeatDetailVisible}
                     focus={focus}
                     seats={seatStates}
                     selected={selectedIds}
@@ -399,7 +401,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
                   <Skeleton className="size-full rounded-md" aria-busy="true" aria-label="Đang tải sơ đồ" />
                 )}
               </div>
-              <Legend focused={Boolean(focus) && focusRef?.kind === 'SEATED'} tiers={model?.tiers ?? []} />
+              <Legend focused={seatDetailVisible} tiers={model?.tiers ?? []} />
             </>
           )}
         </section>
