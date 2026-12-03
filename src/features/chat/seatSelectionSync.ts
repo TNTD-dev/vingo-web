@@ -2,13 +2,20 @@ import { isoDate, isRecord, num, parseSeatMap, recList, root, str, strList } fro
 import type { ActionState } from '@/blocks/types'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
-export type ChatSeatSelection = {
-  showtimeId: string
+export type SeatSelectionLine = {
   zoneId: string
   zoneName?: string
   kind: 'SEATED' | 'STANDING'
   seatIds: string[]
   quantity: number
+  pairs?: Record<string, string>
+  labels?: string[]
+  unitPrice?: number
+}
+
+export type ChatSeatSelection = {
+  showtimeId: string
+  lines: SeatSelectionLine[]
   source: 'agent' | 'user' | 'proposal' | 'held'
   actionId?: string
   expiresAt?: string
@@ -46,31 +53,55 @@ export function selectionFromBlock(block: ChatBlock): ChatSeatSelection | undefi
     const standing = !seatIds.length && (map.quantity !== undefined || payload.kind === 'STANDING')
     return {
       showtimeId: map.showtimeId,
-      zoneId: map.zoneId,
-      zoneName: map.zoneLabel === 'Khu ghế' ? undefined : map.zoneLabel,
-      kind: standing ? 'STANDING' : 'SEATED',
-      seatIds,
-      quantity: standing ? Math.max(1, Math.floor(map.quantity ?? 1)) : seatIds.length,
+      lines: [
+        {
+          zoneId: map.zoneId,
+          zoneName: map.zoneLabel === 'Khu ghế' ? undefined : map.zoneLabel,
+          kind: standing ? 'STANDING' : 'SEATED',
+          seatIds,
+          quantity: standing ? Math.max(1, Math.floor(map.quantity ?? 1)) : seatIds.length,
+        },
+      ],
       source: 'agent',
     }
   }
   if (block.type !== 'ConfirmAction' || (payload.kind ?? payload.operation) !== 'HOLD_SEATS') return undefined
   const display = isRecord(payload.display) ? payload.display : {}
   const showtimeId = str(display.showtime_id)
-  const zoneId = str(display.zone_id)
   const actionId = str(payload.action_id)
-  const seatIds = ids(display.seat_ids)
-  if (!seatIds.length && (display.kind === 'SEATED' || strList(display.seats).length > 0)) return undefined
-  const quantity = seatIds.length || num(display.quantity)
-  if (!showtimeId || !zoneId || !actionId || !quantity || quantity < 1 || !Number.isInteger(quantity)) return undefined
+  if (!showtimeId || !actionId) return undefined
+  const entries = display.lines === undefined ? [display] : display.lines
+  if (!Array.isArray(entries) || !entries.length || entries.length > 10) return undefined
+  const lines: SeatSelectionLine[] = []
+  for (const entry of entries) {
+    if (!isRecord(entry)) return undefined
+    const zoneId = str(entry.zone_id)
+    const seatIds = ids(entry.seat_ids)
+    const labels = strList(entry.seats)
+    if (!seatIds.length && (entry.kind === 'SEATED' || entry.seating === 'SEATED' || labels.length)) return undefined
+    const quantity = seatIds.length || num(entry.quantity)
+    if (
+      !zoneId ||
+      lines.some((line) => line.zoneId === zoneId) ||
+      !quantity ||
+      quantity < 1 ||
+      !Number.isInteger(quantity)
+    )
+      return undefined
+    lines.push({
+      zoneId,
+      zoneName: str(entry.zone),
+      seatIds,
+      quantity,
+      kind: seatIds.length ? 'SEATED' : 'STANDING',
+      labels,
+      unitPrice: num(entry.unit_price),
+    })
+  }
   const order = isRecord(payload.order) ? payload.order : undefined
   return {
     showtimeId,
-    zoneId,
-    zoneName: str(display.zone),
-    kind: seatIds.length ? 'SEATED' : 'STANDING',
-    seatIds,
-    quantity,
+    lines,
     source: 'proposal',
     actionId,
     expiresAt: isoDate(order?.expires_at ?? display.expires_at),
@@ -83,11 +114,17 @@ export function sameSeatChoice(a: ChatSeatSelection | undefined, b: ChatSeatSele
     !!a &&
     !!b &&
     a.showtimeId === b.showtimeId &&
-    a.zoneId === b.zoneId &&
-    a.kind === b.kind &&
-    a.quantity === b.quantity &&
-    a.seatIds.length === b.seatIds.length &&
-    a.seatIds.every((id) => b.seatIds.includes(id))
+    a.lines.length === b.lines.length &&
+    a.lines.every((line) =>
+      b.lines.some(
+        (other) =>
+          line.zoneId === other.zoneId &&
+          line.kind === other.kind &&
+          line.quantity === other.quantity &&
+          line.seatIds.length === other.seatIds.length &&
+          line.seatIds.every((id) => other.seatIds.includes(id)),
+      ),
+    )
   )
 }
 
