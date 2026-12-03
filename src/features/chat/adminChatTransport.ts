@@ -1,5 +1,5 @@
 import type { VenueDraft } from '@/blocks/venuePayloads'
-export type VenueSetupDetails = VenueDraft
+export type VenueSetupDetails = VenueDraft & { seat_map_types?: VenueDraft['layout_type'][] }
 export type VenueSetupProposal = { actionId: string; version: number }
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 

@@ -13,11 +13,7 @@ import {
 } from '@/design/ui/dropdown-menu'
 import { logoMark } from '@/design/brand'
 import { cn } from '@/lib/cn'
-
-function initials(name: string) {
-  const parts = name.trim().split(/\s+/)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '')).toUpperCase()
-}
+import { initials } from '@/lib/initials'
 
 /** Thanh trên của màn Copilot (Figma C1): logo + ADMIN, công tắc "Quản trị | Copilot", chuông, tài khoản. */
 export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {

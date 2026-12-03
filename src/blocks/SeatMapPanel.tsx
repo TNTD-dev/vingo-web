@@ -6,12 +6,7 @@ import { useGetAvailability, useGetEvent, useGetSeatmap } from '@/api/generated/
 import type { GetAvailability200ZonesItem } from '@/api/generated/model'
 import type { SeatMapPayload } from '@/blocks/payloads'
 import { SeatMapGrid } from '@/blocks/SeatMapGrid'
-import {
-  indexSeatPicks,
-  pickedSeatLabel,
-  seatSelectionMessage,
-  suggestedPicks,
-} from '@/blocks/seatMapSelection'
+import { indexSeatPicks, pickedSeatLabel, seatSelectionMessage, suggestedPicks } from '@/blocks/seatMapSelection'
 import type { BlockProps } from '@/blocks/types'
 import { Skeleton } from '@/design/ui/skeleton'
 import {
@@ -21,11 +16,7 @@ import {
   type Standing,
   type PickedSeat,
 } from '@/features/booking/seatSelection'
-import {
-  sameSeatChoice,
-  type ChatSeatSelection,
-  type SeatSelectionLine,
-} from '@/features/chat/seatSelectionSync'
+import { sameSeatChoice, type ChatSeatSelection, type SeatSelectionLine } from '@/features/chat/seatSelectionSync'
 import { useChatSidePanel } from '@/features/chat/sidePanel'
 import { formatCountdown, useCountdown } from '@/lib/countdown'
 import { cn } from '@/lib/cn'
@@ -225,13 +216,11 @@ function LiveMap({
     }
     return result
   }, [seatmap.data, model])
-  const startsAt =
-    event.data?.showtimes?.find((show) => show.id === showtimeId)?.starts_at ?? payload.startsAt
+  const startsAt = event.data?.showtimes?.find((show) => show.id === showtimeId)?.starts_at ?? payload.startsAt
   const dispatch = sync?.dispatchSelection
   const lines = selection?.lines.filter((line) => line.quantity > 0) ?? []
   const count = lines.reduce((sum, line) => sum + line.quantity, 0)
-  const total =
-    selection?.total ?? lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0)
+  const total = selection?.total ?? lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0)
   const changedProposal = !!proposal && !sameSeatChoice(selection, proposal) && selection !== submitted
   const selectedIds = new Set(
     [...available.values()]
@@ -281,8 +270,7 @@ function LiveMap({
       lines: [line],
       total: line.quantity * (line.unitPrice ?? 0),
     }
-    if (dispatch)
-      dispatch(selection ? { type: 'resolve', from: selection, value } : { type: 'choose', value })
+    if (dispatch) dispatch(selection ? { type: 'resolve', from: selection, value } : { type: 'choose', value })
     else onChoice(value)
   }, [
     selection,
@@ -551,9 +539,7 @@ function LiveMap({
               onQuantity={(quantity) => update(standingLine({ ...standing, quantity }))}
             />
           ))}
-          {isStanding && !standing && (
-            <p className="type-caption text-ink-secondary">Chưa có thông tin vé khu đứng.</p>
-          )}
+          {isStanding && !standing && <p className="type-caption text-ink-secondary">Chưa có thông tin vé khu đứng.</p>}
           {lines
             .filter((line) => line.kind === 'SEATED')
             .map((line) => (
@@ -563,10 +549,7 @@ function LiveMap({
                 </p>
                 <ul className="flex flex-wrap gap-1.5" aria-label="Ghế đã chọn">
                   {line.seatIds.map((id) => (
-                    <li
-                      key={id}
-                      className="flex items-center gap-1 rounded-pill bg-canvas py-1 pl-2.5 type-caption"
-                    >
+                    <li key={id} className="flex items-center gap-1 rounded-pill bg-canvas py-1 pl-2.5 type-caption">
                       {labelFor(line, id)}
                       <button
                         type="button"
@@ -595,9 +578,7 @@ function LiveMap({
           </div>
           <button
             type="button"
-            disabled={
-              readOnly || !onSubmit || (!!proposal && !changedProposal) || !count || count > maxTickets
-            }
+            disabled={readOnly || !onSubmit || (!!proposal && !changedProposal) || !count || count > maxTickets}
             onClick={submit}
             className="w-full rounded-pill bg-ink px-4 py-2.5 type-body-m-strong text-on-ink disabled:opacity-40"
           >
@@ -609,9 +590,7 @@ function LiveMap({
                   ? 'Dùng chỗ này'
                   : 'Dùng ghế này'}
           </button>
-          {!held && (
-            <p className="text-center type-caption text-ink-secondary">Vingo hỏi lại trước khi giữ ghế</p>
-          )}
+          {!held && <p className="text-center type-caption text-ink-secondary">Vingo hỏi lại trước khi giữ ghế</p>}
         </footer>
       )}
     </>
