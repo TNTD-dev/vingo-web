@@ -483,11 +483,7 @@ function ChatPageContent({
 
       {/* Mascot ở góc dưới phải khung chat, chỉ hiện khi đủ rộng để không che hội thoại và ô nhập. */}
       {showInput && mascotDock && (
-        <MascotDock
-          state={view.state}
-          bubble={view.bubble}
-          className="absolute right-4 bottom-2 z-10 hidden xl:flex [&_img]:h-[72px]"
-        />
+        <MascotDock state={view.state} bubble={view.bubble} className="absolute right-4 bottom-2 z-10 hidden xl:flex" />
       )}
       {showInput && (
         <div className="relative flex flex-col items-center px-4 pt-2 pb-4">
