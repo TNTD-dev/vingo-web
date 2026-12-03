@@ -248,20 +248,33 @@ export function SeatMapView({
         toggle(root, 'data-zoomed-near', zoomedNear)
         if (revealSeatsOnZoom) {
           const frame = frameRef.current?.getBoundingClientRect()
-          const codes = zoomedNear
-            ? [...seatGroupsRef.current.keys()].filter((code) => {
-                const surface = zonePartsRef.current.get(code)?.find((el) => el.id.startsWith('ZONE__'))
-                const rect = surface?.getBoundingClientRect()
-                return (
-                  !frame?.width ||
-                  !rect?.width ||
-                  (rect.right > frame.left &&
-                    rect.left < frame.right &&
-                    rect.bottom > frame.top &&
-                    rect.top < frame.bottom)
-                )
-              })
-            : []
+          const candidates: { code: string; distance: number }[] = []
+          if (zoomedNear) {
+            for (const code of seatGroupsRef.current.keys()) {
+              const surface = zonePartsRef.current.get(code)?.find((el) => el.id.startsWith('ZONE__'))
+              const rect = surface?.getBoundingClientRect()
+              if (
+                frame?.width &&
+                rect?.width &&
+                (rect.right <= frame.left ||
+                  rect.left >= frame.right ||
+                  rect.bottom <= frame.top ||
+                  rect.top >= frame.bottom)
+              )
+                continue
+              const distance =
+                frame && rect
+                  ? Math.hypot(
+                      rect.left + rect.right - frame.left - frame.right,
+                      rect.top + rect.bottom - frame.top - frame.bottom,
+                    )
+                  : 0
+              candidates.push({ code, distance })
+            }
+          }
+          // Ưu tiên tám khu gần tâm khung nhìn nhất.
+          if (candidates.length > 8) candidates.sort((a, b) => a.distance - b.distance)
+          const codes = candidates.slice(0, 8).map(({ code }) => code)
           setVisibleSeatZones((current) => (current.join('|') === codes.join('|') ? current : codes))
         }
       }
