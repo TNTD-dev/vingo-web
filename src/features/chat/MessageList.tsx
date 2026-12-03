@@ -6,7 +6,7 @@ import type { ChatBlock } from '@/features/chat/chatApi'
 import { readPricingForm } from '@/blocks/eventPayloads'
 import { BlockView } from '@/blocks/registry'
 import type { BlockProps } from '@/blocks/types'
-import { mascot } from '@/design/brand'
+import { MascotLive } from '@/design/MascotLive'
 import { MascotAvatar } from '@/design/MascotAvatar'
 import { StatusPill } from '@/design/StatusPill'
 import { cn } from '@/lib/cn'
@@ -393,12 +393,7 @@ function ThinkingRow({ progress, tool, answering }: { progress?: string; tool?: 
   )
   return (
     <div role="status" aria-label="Vingo đang trả lời" className="flex items-center gap-2 px-1">
-      <img
-        src={mascot[progress ? 'working' : 'thinking']}
-        alt=""
-        draggable={false}
-        className="h-12 w-auto select-none"
-      />
+      <MascotLive mood={progress ? 'working' : 'thinking'} className="h-12 w-auto select-none" />
       <StatusText key={label} text={label} />
     </div>
   )

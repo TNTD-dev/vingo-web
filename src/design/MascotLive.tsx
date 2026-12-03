@@ -2,7 +2,7 @@ import { cn } from '@/lib/cn'
 
 import './vingo-motion.css'
 
-export type MascotMood = 'rest' | 'wave' | 'listening' | 'celebrate'
+export type MascotMood = 'rest' | 'wave' | 'listening' | 'celebrate' | 'thinking' | 'working' | 'asking' | 'sorry'
 
 /**
  * Mascot Vingo "Live" (Figma page 07): rig nhiều lớp, chuyển động bằng CSS transform (xem design/vingo-motion.css, `.mv-*`).
@@ -81,8 +81,8 @@ export function MascotLive({ mood = 'rest', className }: { mood?: MascotMood; cl
           strokeDasharray="0.1 9"
           opacity="0.45"
         />
-        <ellipse cx="79" cy="133" rx="9" ry="5" className="fill-mascot-cheek" opacity="0.6" />
-        <ellipse cx="151" cy="133" rx="9" ry="5" className="fill-mascot-cheek" opacity="0.6" />
+        <ellipse cx="79" cy="133" rx="9" ry="5" className="mv-cheek fill-mascot-cheek" opacity="0.6" />
+        <ellipse cx="151" cy="133" rx="9" ry="5" className="mv-cheek fill-mascot-cheek" opacity="0.6" />
         <g className="mv-eyes">
           <g className="mv-eye" style={{ transformOrigin: '95px 113px' }}>
             <ellipse cx="95" cy="113" rx="9" ry="12" className="fill-ink" />
@@ -94,6 +94,39 @@ export function MascotLive({ mood = 'rest', className }: { mood?: MascotMood; cl
             <circle cx="138" cy="108" r="3" className="fill-white" />
             <circle cx="132" cy="118" r="1.5" className="fill-white" />
           </g>
+        </g>
+        <g
+          transform="translate(85 97)"
+          className="mv-brows fill-none stroke-ink"
+          strokeWidth="4"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        >
+          <path d="M2 2L20 6" />
+          <path d="M62 2L44 6" />
+        </g>
+        <g className="mv-grip">
+          <g transform="translate(171 160)">
+            <g className="mv-magnifier stroke-ink">
+              <path
+                d="M24 32.5C32.28 32.5 39 25.78 39 17.5C39 9.22 32.28 2.5 24 2.5C15.72 2.5 9 9.22 9 17.5C9 25.78 15.72 32.5 24 32.5Z"
+                className="fill-white"
+                fillOpacity=".7"
+                strokeWidth="5"
+              />
+              <path d="M14 28.5L4 39.5" strokeWidth="8" strokeLinecap="round" />
+            </g>
+          </g>
+        </g>
+        <g className="mv-think-dots fill-white stroke-ink" transform="translate(174 8)" strokeWidth="2.5">
+          <circle cx="7.5" cy="50" r="5" />
+          <circle cx="22.6" cy="33.2" r="8" />
+          <circle cx="39.5" cy="12.2" r="11" />
+        </g>
+        <g className="fill-none stroke-ink" strokeWidth="4.5" strokeLinecap="round">
+          <path className="mv-flat" d="M108 132H122" />
+          <ellipse className="mv-o" cx="115" cy="133" rx="5" ry="6" />
+          <path className="mv-frown" d="M105 137Q115 125 125 137" />
         </g>
         <g className="mv-happy-eyes">
           <path

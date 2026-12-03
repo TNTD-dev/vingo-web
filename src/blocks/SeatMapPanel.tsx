@@ -6,19 +6,26 @@ import { useGetAvailability, useGetEvent, useGetSeatmap } from '@/api/generated/
 import type { GetAvailability200ZonesItem } from '@/api/generated/model'
 import type { SeatMapPayload } from '@/blocks/payloads'
 import { SeatMapGrid } from '@/blocks/SeatMapGrid'
-import { indexSeatPicks, pickedSeatLabel, seatSelectionMessage, suggestedPicks } from '@/blocks/seatMapSelection'
+import {
+  indexSeatPicks,
+  pickedSeatLabel,
+  seatSelectionMessage,
+  suggestedPicks,
+} from '@/blocks/seatMapSelection'
 import type { BlockProps } from '@/blocks/types'
 import { Skeleton } from '@/design/ui/skeleton'
 import {
   buildMapModel,
   DEFAULT_MAX_TICKETS,
-  previewTotal,
   standingLimit,
-  toggleSeat,
-  type PickedSeat,
   type Standing,
+  type PickedSeat,
 } from '@/features/booking/seatSelection'
-import { sameSeatChoice, type ChatSeatSelection } from '@/features/chat/seatSelectionSync'
+import {
+  sameSeatChoice,
+  type ChatSeatSelection,
+  type SeatSelectionLine,
+} from '@/features/chat/seatSelectionSync'
 import { useChatSidePanel } from '@/features/chat/sidePanel'
 import { formatCountdown, useCountdown } from '@/lib/countdown'
 import { cn } from '@/lib/cn'
@@ -32,10 +39,8 @@ const TIER_SWATCHES = ['bg-tier-1', 'bg-tier-2', 'bg-tier-3', 'bg-tier-4']
 
 type Props = {
   payload: SeatMapPayload
-  picks?: PickedSeat[]
-  onPicks: (picks: PickedSeat[]) => void
-  standing: Standing | null
-  onStanding: (standing: Standing | null) => void
+  selection?: ChatSeatSelection
+  onChoice: (selection: ChatSeatSelection) => void
   gridIds: string[]
   onGridSelection: (ids: string[]) => void
   onZoneName: (name: string | undefined) => void
@@ -48,7 +53,7 @@ type Props = {
 
 export function SeatMapPanel(props: Props) {
   const { payload, onClose, expanded, onExpand } = props
-  const selection = useChatSidePanel()?.seatSelection.current
+  const selection = props.selection
   const showtimeId = selection?.showtimeId ?? payload.showtimeId
   const chrome = (title: string, startsAt?: string) => (
     <header className="shrink-0 space-y-2 border-b border-line px-4 pt-2 pb-3 sm:px-5">
@@ -115,13 +120,21 @@ function EventHeader({
   return header(event.data?.title ?? 'Sơ đồ ghế', startsAt)
 }
 
-function Fallback({ payload, readOnly, gridIds, onGridSelection, onSubmit }: Props) {
+function Fallback({
+  payload,
+  readOnly,
+  gridIds,
+  onGridSelection,
+  onSubmit,
+  maxTickets,
+}: Props & { maxTickets?: number }) {
   return (
     <div className="overflow-y-auto p-3">
       {payload.rows.some((row) => row.length > 0) ? (
         <SeatMapGrid
           payload={payload}
           readOnly={readOnly}
+          maxTickets={maxTickets}
           selection={gridIds}
           onSelection={onGridSelection}
           onBlockEvent={onSubmit}
@@ -138,14 +151,14 @@ function LiveMap({
   header,
   ...props
 }: Props & { showtimeId: string; header: (title: string, startsAt?: string) => React.ReactNode }) {
-  const { payload, picks, onPicks, standing: standingChoice, onStanding, onZoneName, onSubmit } = props
+  const { payload, selection, onChoice, onZoneName, onSubmit } = props
   const sync = useChatSidePanel()
-  const selection = sync?.seatSelection.current
   const proposal = sync?.seatSelection.proposal
   const held = selection?.source === 'held'
   const readOnly = props.readOnly || held
   const [focusChoice, setFocusChoice] = useState<{ code: string | null; selection?: ChatSeatSelection }>()
-  const focusOverride = focusChoice?.selection === selection ? focusChoice?.code : undefined
+  const focusOverride =
+    selection?.source === 'user' || focusChoice?.selection === selection ? focusChoice?.code : undefined
   const setFocus = (code: string | null) => setFocusChoice({ code, selection })
   const [tierFilter, setTierFilter] = useState<number | null>(null)
   const [notice, setNotice] = useState('')
@@ -153,7 +166,7 @@ function LiveMap({
   const [submitted, setSubmitted] = useState<ChatSeatSelection>()
   const eventId = showtimeId === payload.showtimeId ? payload.eventId : undefined
   const event = useGetEvent(eventId ?? '', { query: { enabled: !!eventId } })
-  const maxStanding = event.data?.max_tickets_per_order ?? DEFAULT_MAX_TICKETS
+  const maxTickets = event.data?.max_tickets_per_order ?? DEFAULT_MAX_TICKETS
   const svg = useQuery({
     queryKey: ['seat-layout-svg', showtimeId],
     queryFn: () => loadSeatLayoutSvg(showtimeId),
@@ -166,48 +179,25 @@ function LiveMap({
     () => index && availability.data?.zones && buildMapModel(index.zones, availability.data.zones),
     [index, availability.data],
   )
-  const targetZone = selection?.zoneId ?? payload.zoneId
+  const targetZone = selection?.lines[0]?.zoneId ?? payload.zoneId
   const initialZone =
     targetZone && model && Object.keys(model.byCode).find((code) => model.byCode[code].zone_id === targetZone)
-  const focus =
-    focusOverride === undefined
-      ? selection
-        ? initialZone || undefined
-        : (standingChoice?.zoneCode ?? picks?.[0]?.zoneCode ?? initialZone ?? undefined)
-      : (focusOverride ?? undefined)
-  const zone = focus && model ? model.byCode[focus] : undefined
+  const focus = focusOverride === undefined ? initialZone || undefined : (focusOverride ?? undefined)
+  const zone =
+    focus && model
+      ? model.byCode[focus]
+      : availability.data?.zones?.find(
+          (item) => item.zone_id === targetZone && selection?.lines[0]?.kind === 'STANDING',
+        )
   const zoneId = zone?.zone_id
-  const isStanding = index?.zones.find((entry) => entry.code === focus)?.kind === 'STANDING'
-  const standingCode = selection
-    ? selection.kind === 'STANDING' || index?.zones.find((entry) => entry.code === initialZone)?.kind === 'STANDING'
-      ? initialZone
-      : undefined
-    : isStanding
-      ? focus
-      : standingChoice?.zoneCode
-  const standingAvailability =
-    selection?.kind === 'STANDING'
-      ? availability.data?.zones?.find((item) => item.zone_id === selection.zoneId)
-      : undefined
-  const standingZone = (standingCode ? model?.byCode[standingCode] : undefined) ?? standingAvailability
-  const requested = selection?.quantity || (standingZone?.zone_id === payload.zoneId ? payload.quantity : undefined)
-  const standingDraft = standingZone
-    ? standingForZone(
-        standingCode ?? standingZone.code ?? standingZone.name ?? '',
-        standingZone,
-        maxStanding,
-        selection ? null : standingChoice,
-        requested,
-      )
-    : null
-  const standing =
-    standingDraft && selection && (selection.source === 'proposal' || held)
-      ? { ...standingDraft, quantity: selection.quantity }
-      : standingDraft
+  const isStanding =
+    index?.zones.find((entry) => entry.code === focus)?.kind === 'STANDING' ||
+    zone?.kind === 'STANDING' ||
+    (!index && selection?.lines[0]?.kind === 'STANDING')
   const seatmap = useGetSeatmap(showtimeId, undefined, {
     query: { enabled: seatDetailVisible || (!!zoneId && !isStanding) },
   })
-  const selectedFromAgent = useMemo(() => new Set(selection?.seatIds), [selection?.seatIds])
+  const allowedIds = useMemo(() => new Set(selection?.lines.flatMap((line) => line.seatIds)), [selection])
   const available = useMemo(() => {
     const result = new Map<string, PickedSeat>()
     for (const apiZone of seatmap.data?.zones ?? []) {
@@ -218,12 +208,12 @@ function LiveMap({
         code,
         { ...metadata, tier: apiZone.tier ?? metadata.tier },
         apiZone.seats ?? [],
-        selectedFromAgent,
+        allowedIds,
       ))
         result.set(id, pick)
     }
     return result
-  }, [seatmap.data, model, selectedFromAgent])
+  }, [seatmap.data, model, allowedIds])
   const seatStates = useMemo(() => {
     const result: Record<string, SeatState> = {}
     for (const apiZone of seatmap.data?.zones ?? []) {
@@ -235,160 +225,204 @@ function LiveMap({
     }
     return result
   }, [seatmap.data, model])
-  const suggested = useMemo(() => suggestedPicks(payload.selected, available), [payload.selected, available])
-  const resolvedSeats = selection
-    ? selection.seatIds.flatMap((id) => available.get(id) ?? picks?.find((pick) => pick.seatId === id) ?? [])
-    : undefined
-  const selected = standing ? [] : (resolvedSeats ?? picks ?? suggested)
-  const selectedIds = new Set(selected.map((seat) => seat.svgId))
-  const bySvg = new Map([...available.values()].map((seat) => [seat.svgId, seat]))
+  const startsAt =
+    event.data?.showtimes?.find((show) => show.id === showtimeId)?.starts_at ?? payload.startsAt
+  const dispatch = sync?.dispatchSelection
+  const lines = selection?.lines.filter((line) => line.quantity > 0) ?? []
+  const count = lines.reduce((sum, line) => sum + line.quantity, 0)
+  const total =
+    selection?.total ?? lines.reduce((sum, line) => sum + line.quantity * (line.unitPrice ?? 0), 0)
   const changedProposal = !!proposal && !sameSeatChoice(selection, proposal) && selection !== submitted
-  const total = selection?.total ?? previewTotal(selected, standing)
-
-  function choose(value: Omit<ChatSeatSelection, 'showtimeId' | 'source'>) {
-    sync?.dispatchSelection({ type: 'choose', value: { ...value, showtimeId, source: 'user' } })
-  }
-
-  function changeStanding(value: Standing) {
-    onStanding(value)
-    choose({
-      kind: 'STANDING',
-      zoneId: value.zoneId,
-      zoneName: value.zoneName,
-      seatIds: [],
-      quantity: value.quantity,
-      total: previewTotal([], value),
-    })
-  }
-  const startsAt = event.data?.showtimes?.find((showtime) => showtime.id === showtimeId)?.starts_at ?? payload.startsAt
-
+  const selectedIds = new Set(
+    [...available.values()]
+      .filter((seat) => lines.some((line) => line.seatIds.includes(seat.seatId)))
+      .map((seat) => seat.svgId),
+  )
+  const labelFor = (line: SeatSelectionLine, id: string) =>
+    line.labels?.[line.seatIds.indexOf(id)] ?? (available.has(id) ? pickedSeatLabel(available.get(id)!) : id)
+  const zoneFor = (id: string) => availability.data?.zones?.find((item) => item.zone_id === id)
+  const focusedStanding =
+    isStanding && focus
+      ? standingForZone(focus, zone, maxTickets, payload.zoneId === zoneId ? payload.quantity : undefined)
+      : null
   useEffect(() => {
-    if (!selection && !standing && !picks && suggested.length) onPicks(suggested)
-  }, [selection, standing, picks, suggested, onPicks])
-
-  const dispatchSelection = sync?.dispatchSelection
-  useEffect(() => {
-    if (selection?.source !== 'agent' || !standing || (eventId && event.isPending)) return
-    const total = previewTotal([], standing)
-    if (
-      selection.kind !== 'STANDING' ||
-      selection.quantity !== standing.quantity ||
-      selection.zoneName !== standing.zoneName ||
-      selection.total !== total
-    ) {
-      dispatchSelection?.({
-        type: 'resolve',
-        from: selection,
-        value: { ...selection, kind: 'STANDING', zoneName: standing.zoneName, quantity: standing.quantity, total },
-      })
+    if ((selection && selection.source !== 'agent') || (eventId && event.isPending)) return
+    const current = selection?.lines[0]
+    const target = current?.zoneId ?? payload.zoneId
+    if (!target || target !== zoneId) return
+    let line: SeatSelectionLine | undefined
+    if (zone && isStanding) {
+      const value = standingForZone(
+        focus ?? zone.code ?? target,
+        zone,
+        maxTickets,
+        current?.quantity || payload.quantity,
+      )
+      if (value) line = standingLine(value)
+    } else {
+      const choices = current
+        ? current.seatIds.slice(0, maxTickets).flatMap((id) => available.get(id) ?? [])
+        : suggestedPicks(payload.selected, available, maxTickets)
+      if (choices.length && (!current || choices.length === Math.min(maxTickets, current.seatIds.length)))
+        line = {
+          zoneId: target,
+          zoneName: choices[0].zoneName,
+          kind: 'SEATED',
+          seatIds: choices.map((s) => s.seatId),
+          quantity: choices.length,
+          labels: choices.map(pickedSeatLabel),
+          unitPrice: choices[0].price,
+        }
     }
-  }, [selection, standing, dispatchSelection, eventId, event.isPending])
-
-  useEffect(() => {
-    if (
-      !selection &&
-      !readOnly &&
-      (!payload.eventId || !event.isPending || standingChoice) &&
-      standing &&
-      (standing.zoneId !== standingChoice?.zoneId ||
-        standing.zoneCode !== standingChoice.zoneCode ||
-        standing.quantity !== standingChoice.quantity ||
-        standing.left !== standingChoice.left ||
-        standing.price !== standingChoice.price ||
-        standing.zoneName !== standingChoice.zoneName)
-    ) {
-      onStanding(standing)
+    if (!line || JSON.stringify(line) === JSON.stringify(current)) return
+    const value: ChatSeatSelection = {
+      showtimeId,
+      source: 'agent',
+      lines: [line],
+      total: line.quantity * (line.unitPrice ?? 0),
     }
-  }, [selection, standing, standingChoice, onStanding, readOnly, payload.eventId, event.isPending])
-
+    if (dispatch)
+      dispatch(selection ? { type: 'resolve', from: selection, value } : { type: 'choose', value })
+    else onChoice(value)
+  }, [
+    selection,
+    eventId,
+    event.isPending,
+    payload,
+    zoneId,
+    zone,
+    focus,
+    isStanding,
+    maxTickets,
+    available,
+    dispatch,
+    onChoice,
+    showtimeId,
+  ])
   useEffect(() => {
     onZoneName(focus ? (zone?.name ?? focus.replace(/-T\d+$/, '')) : undefined)
   }, [focus, zone?.name, onZoneName])
 
+  function update(line: SeatSelectionLine) {
+    if (line.quantity > 20) {
+      setNotice('Chọn tối đa 20 vé mỗi khu.')
+      return
+    }
+    const next = lines.some((other) => other.zoneId === line.zoneId)
+      ? lines.map((other) => (other.zoneId === line.zoneId ? line : other))
+      : [...lines, line]
+    const retained = next.filter((other) => other.quantity)
+    const quantity = retained.reduce((sum, other) => sum + other.quantity, 0)
+    if (quantity > maxTickets || retained.length > 10) {
+      setNotice(quantity > maxTickets ? `Chọn tối đa ${maxTickets} vé.` : 'Chọn tối đa 10 khu.')
+      return
+    }
+    setNotice('')
+    const value: ChatSeatSelection = {
+      showtimeId,
+      source: 'user',
+      lines: retained,
+      total: retained.reduce(
+        (sum, other) => sum + other.quantity * (other.unitPrice ?? zoneFor(other.zoneId)?.tier?.price ?? 0),
+        0,
+      ),
+    }
+    if (dispatch) dispatch({ type: 'choose', value })
+    else onChoice(value)
+  }
   function focusZone(code: string) {
     setFocus(code)
     setNotice('')
-    if (readOnly) return
-    const chosen = model?.byCode[code]
-    if (index?.zones.find((entry) => entry.code === code)?.kind !== 'STANDING') {
-      if (!standing && chosen?.zone_id && chosen.zone_id !== selection?.zoneId) {
-        if (selected.length) setNotice('Đã bỏ ghế khi chuyển sang khu khác.')
-        onPicks([])
-        choose({ kind: 'SEATED', zoneId: chosen.zone_id, zoneName: chosen.name ?? code, seatIds: [], quantity: 0 })
-      }
-      return
-    }
-    const next = standingForZone(
-      code,
-      chosen,
-      maxStanding,
-      standing,
-      chosen?.zone_id === payload.zoneId ? payload.quantity : undefined,
+    const target = model?.byCode[code]
+    if (
+      readOnly ||
+      lines.some((line) => line.zoneId === target?.zone_id) ||
+      index?.zones.find((entry) => entry.code === code)?.kind !== 'STANDING'
     )
-    if (!next) return
-    if (selected.length) setNotice('Đã bỏ ghế đang chọn khi chuyển sang khu đứng.')
-    onPicks([])
-    changeStanding(next)
+      return
+    const value = standingForZone(code, target, maxTickets)
+    if (value?.quantity) update(standingLine(value))
   }
-
-  function edit(seat: PickedSeat) {
+  function edit(line: SeatSelectionLine, id: string) {
     if (readOnly) return
-    if (selected.some((entry) => entry.zoneId !== seat.zoneId)) {
-      setNotice('Bỏ các ghế đang chọn trước khi chọn ở khu khác.')
-      return
-    }
-    const partner = selected.find((entry) => entry.seatId === seat.pairSeatId) ?? available.get(seat.pairSeatId ?? '')
-    const next = toggleSeat(selected, seat, partner, DEFAULT_MAX_TICKETS)
-    if (next.error) {
-      setNotice(`Chọn tối đa ${DEFAULT_MAX_TICKETS} ghế.`)
-      return
-    }
-    setNotice(standing?.quantity ? 'Đã bỏ vé đứng khi chọn ghế ngồi.' : '')
-    if (standingChoice) onStanding(null)
-    onPicks(next.picks)
-    if (seat.zoneId)
-      choose({
-        kind: 'SEATED',
-        zoneId: seat.zoneId,
-        zoneName: seat.zoneName,
-        seatIds: next.picks.map((pick) => pick.seatId),
-        quantity: next.picks.length,
-        total: previewTotal(next.picks, null),
-      })
+    const pair = available.get(id)?.pairSeatId ?? line.pairs?.[id]
+    const ids = line.seatIds.includes(id)
+      ? line.seatIds.filter((other) => other !== id && other !== pair)
+      : [...new Set([...line.seatIds, id, ...(pair && available.has(pair) ? [pair] : [])])]
+    update({
+      ...line,
+      seatIds: ids,
+      quantity: ids.length,
+      labels: ids.map((other) => labelFor(line, other)),
+      pairs: Object.fromEntries(
+        ids.flatMap((other) => {
+          const partner = available.get(other)?.pairSeatId ?? line.pairs?.[other]
+          return partner ? [[other, partner]] : []
+        }),
+      ),
+    })
   }
-
   function submit() {
-    if (readOnly || !onSubmit || (proposal && !changedProposal)) return
-    if (standing) {
-      if (!standing.quantity) return
-      if (proposal) setSubmitted(selection)
+    if (readOnly || !onSubmit || !lines.length || count > maxTickets || (proposal && !changedProposal)) return
+    if (proposal) setSubmitted(selection)
+    const first = lines[0]
+    if (lines.length > 1) {
       onSubmit(
         'seatmap.select',
-        { showtime_id: showtimeId, zone_id: standing.zoneId, quantity: standing.quantity, seats: [] },
-        `Mình chọn khu ${standing.zoneName.replace(/^khu\s+/i, '')}, ${standing.quantity} vé đứng`,
+        {
+          showtime_id: showtimeId,
+          lines: lines.map((line) => ({
+            zone_id: line.zoneId,
+            ...(line.kind === 'STANDING' ? { quantity: line.quantity } : { seat_ids: line.seatIds }),
+          })),
+        },
+        'Mình chọn: ' +
+          lines
+            .map(
+              (line) =>
+                `${line.zoneName ?? line.zoneId} ${line.kind === 'STANDING' ? line.quantity + ' vé đứng' : line.seatIds.map((id) => labelFor(line, id)).join(', ')}`,
+            )
+            .join('; '),
       )
-      return
-    }
-    const first = selected[0]
-    if (!first?.zoneId || isStanding) return
-    if (proposal) setSubmitted(selection)
-    onSubmit(
-      'seatmap.select',
-      { seats: selected.map((seat) => seat.seatId), showtime_id: showtimeId, zone_id: first.zoneId },
-      seatSelectionMessage(selected.map(pickedSeatLabel), first.zoneName),
-    )
+    } else if (first.kind === 'STANDING') {
+      onSubmit(
+        'seatmap.select',
+        { showtime_id: showtimeId, zone_id: first.zoneId, quantity: first.quantity, seats: [] },
+        `Mình chọn khu ${(first.zoneName ?? first.zoneId).replace(/^khu\s+/i, '')}, ${first.quantity} vé đứng`,
+      )
+    } else
+      onSubmit(
+        'seatmap.select',
+        { seats: first.seatIds, showtime_id: showtimeId, zone_id: first.zoneId },
+        seatSelectionMessage(
+          first.seatIds.map((id) => labelFor(first, id)),
+          first.zoneName,
+        ),
+      )
   }
-
+  const standings = lines
+    .filter((line) => line.kind === 'STANDING')
+    .map((line) => ({
+      zoneId: line.zoneId,
+      zoneCode: line.zoneId,
+      zoneName: line.zoneName ?? line.zoneId,
+      price: line.unitPrice ?? zoneFor(line.zoneId)?.tier?.price ?? 0,
+      quantity: line.quantity,
+      left: zoneFor(line.zoneId)?.seats_left ?? line.quantity,
+    }))
+  if (focusedStanding && !focusedStanding.quantity && !standings.some((item) => item.zoneId === zoneId))
+    standings.push(focusedStanding)
+  const standing = standings[0]
   const failed = svg.isError || availability.isError || (index && index.zones.length === 0)
   const usableMap = !failed && model && svg.data
   return (
     <>
       {header(payload.eventId ? 'Chọn ghế' : (event.data?.title ?? 'Sơ đồ ghế'), startsAt)}
       {failed ? (
-        standing ? (
-          <p className="p-4 type-caption text-ink-secondary">Chưa tải được sơ đồ khu đứng.</p>
+        standing || lines.length > 1 ? (
+          <p className="p-4 type-caption text-ink-secondary">Chưa tải được sơ đồ khu đã chọn.</p>
         ) : (
-          <Fallback {...props} readOnly={readOnly || !!proposal} />
+          <Fallback {...props} maxTickets={maxTickets} readOnly={readOnly || !!proposal} />
         )
       ) : usableMap ? (
         <>
@@ -436,8 +470,19 @@ function LiveMap({
               onSeatDetailChange={setSeatDetailVisible}
               onZoneClick={focusZone}
               onSeatClick={(id) => {
-                const seat = bySvg.get(id)
-                if (seat) edit(seat)
+                const seat = [...available.values()].find((pick) => pick.svgId === id)
+                if (seat?.zoneId)
+                  edit(
+                    lines.find((line) => line.zoneId === seat.zoneId) ?? {
+                      zoneId: seat.zoneId,
+                      zoneName: seat.zoneName,
+                      seatIds: [],
+                      kind: 'SEATED',
+                      quantity: 0,
+                      unitPrice: seat.price,
+                    },
+                    seat.seatId,
+                  )
               }}
             />
             {focus && (
@@ -465,13 +510,22 @@ function LiveMap({
       ) : (
         <Skeleton className="m-3 min-h-[220px] flex-1" aria-busy="true" aria-label="Đang tải sơ đồ" />
       )}
-      {(usableMap || (failed && (standing || proposal || held))) && (
+      {(usableMap || (failed && (standing || lines.length > 1 || proposal || held))) && (
         <footer className="shrink-0 space-y-2 p-4">
           {!isStanding && <Legend />}
           {proposal && (
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-agent-soft p-3 type-caption">
               <p>
-                Đang chờ bạn xác nhận giữ {proposal.quantity} vé{proposal.zoneName ? ` · ${proposal.zoneName}` : ''}{' '}
+                Đang chờ bạn xác nhận giữ {proposal.lines.reduce((sum, line) => sum + line.quantity, 0)} vé
+                {proposal.lines
+                  .map((line) => line.zoneName)
+                  .filter(Boolean)
+                  .join(', ')
+                  ? ` · ${proposal.lines
+                      .map((line) => line.zoneName)
+                      .filter(Boolean)
+                      .join(', ')}`
+                  : ''}{' '}
                 trên thẻ trong chat
               </p>
               <button
@@ -488,50 +542,53 @@ function LiveMap({
             </div>
           )}
           {held && <HeldNotice key={selection.expiresAt} selection={selection} />}
-          {standing && (
+          {standings.map((standing) => (
             <StandingQuantity
+              key={standing.zoneId}
               standing={standing}
-              max={maxStanding}
+              max={Math.min(20, maxTickets - count + standing.quantity)}
               readOnly={readOnly}
-              onQuantity={(quantity) => changeStanding({ ...standing, quantity })}
+              onQuantity={(quantity) => update(standingLine({ ...standing, quantity }))}
             />
+          ))}
+          {isStanding && !standing && (
+            <p className="type-caption text-ink-secondary">Chưa có thông tin vé khu đứng.</p>
           )}
-          {isStanding && !standing && <p className="type-caption text-ink-secondary">Chưa có thông tin vé khu đứng.</p>}
-          {!!selected.length && (
-            <div className="space-y-1.5">
-              <p className="type-caption text-ink-secondary">Khu {selected[0].zoneName.replace(/^khu\s+/i, '')}</p>
-              <ul className="flex flex-wrap gap-1.5" aria-label="Ghế đã chọn">
-                {selected.map((seat) => (
-                  <li
-                    key={seat.seatId}
-                    className="flex items-center gap-1 rounded-pill bg-canvas py-1 pl-2.5 type-caption"
-                  >
-                    {pickedSeatLabel(seat)}
-                    <button
-                      type="button"
-                      disabled={readOnly}
-                      onClick={() => edit(seat)}
-                      aria-label={`Bỏ ghế ${pickedSeatLabel(seat)}`}
-                      className="grid size-6 place-items-center rounded-pill hover:bg-muted disabled:opacity-40"
+          {lines
+            .filter((line) => line.kind === 'SEATED')
+            .map((line) => (
+              <div key={line.zoneId} className="space-y-1.5">
+                <p className="type-caption text-ink-secondary">
+                  Khu {(line.zoneName ?? line.zoneId).replace(/^khu\s+/i, '')}
+                </p>
+                <ul className="flex flex-wrap gap-1.5" aria-label="Ghế đã chọn">
+                  {line.seatIds.map((id) => (
+                    <li
+                      key={id}
+                      className="flex items-center gap-1 rounded-pill bg-canvas py-1 pl-2.5 type-caption"
                     >
-                      <X className="size-3.5" />
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
+                      {labelFor(line, id)}
+                      <button
+                        type="button"
+                        disabled={readOnly}
+                        onClick={() => edit(line, id)}
+                        aria-label={`Bỏ ghế ${labelFor(line, id)}`}
+                        className="grid size-6 place-items-center rounded-pill hover:bg-muted disabled:opacity-40"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           {notice && (
             <p role="alert" className="type-caption text-ink-secondary">
               {notice}
             </p>
           )}
           <div className="flex flex-wrap items-center justify-between gap-2 type-caption">
-            <span>
-              {standing
-                ? `${standing.quantity} vé`
-                : `${selection?.kind === 'SEATED' ? selection.quantity : selected.length} / ${DEFAULT_MAX_TICKETS} ghế`}
-            </span>
+            <span>{count} vé</span>
             <span>
               Tạm tính <strong>{formatVnd(total)}</strong>
             </span>
@@ -539,17 +596,22 @@ function LiveMap({
           <button
             type="button"
             disabled={
-              readOnly ||
-              !onSubmit ||
-              (!!proposal && !changedProposal) ||
-              (standing ? !standing.quantity : isStanding || !selected.length)
+              readOnly || !onSubmit || (!!proposal && !changedProposal) || !count || count > maxTickets
             }
             onClick={submit}
             className="w-full rounded-pill bg-ink px-4 py-2.5 type-body-m-strong text-on-ink disabled:opacity-40"
           >
-            {proposal ? 'Cập nhật đề xuất' : standing || isStanding ? 'Dùng chỗ này' : 'Dùng ghế này'}
+            {lines.length > 1
+              ? 'Dùng lựa chọn này'
+              : proposal
+                ? 'Cập nhật đề xuất'
+                : lines[0]?.kind === 'STANDING' || (!count && isStanding)
+                  ? 'Dùng chỗ này'
+                  : 'Dùng ghế này'}
           </button>
-          {!held && <p className="text-center type-caption text-ink-secondary">Vingo hỏi lại trước khi giữ ghế</p>}
+          {!held && (
+            <p className="text-center type-caption text-ink-secondary">Vingo hỏi lại trước khi giữ ghế</p>
+          )}
         </footer>
       )}
     </>
@@ -560,29 +622,46 @@ function HeldNotice({ selection }: { selection: ChatSeatSelection }) {
   const left = useCountdown(selection.expiresAt)
   return (
     <output className="block rounded-md bg-agent-soft p-3 type-caption">
-      Đã giữ {selection.quantity} vé{selection.zoneName ? ` · ${selection.zoneName}` : ''}
+      Đã giữ {selection.lines.reduce((sum, line) => sum + line.quantity, 0)} vé
+      {selection.lines
+        .map((line) => line.zoneName)
+        .filter(Boolean)
+        .join(', ')
+        ? ` · ${selection.lines
+            .map((line) => line.zoneName)
+            .filter(Boolean)
+            .join(', ')}`
+        : ''}
       {left !== undefined ? ` · còn ${formatCountdown(left)}` : ''}
     </output>
   )
 }
 
+const standingLine = (value: Standing): SeatSelectionLine => ({
+  zoneId: value.zoneId,
+  zoneName: value.zoneName,
+  kind: 'STANDING',
+  seatIds: [],
+  quantity: value.quantity,
+  unitPrice: value.price,
+})
+
 function standingForZone(
   code: string,
   zone: GetAvailability200ZonesItem | undefined,
   max: number,
-  previous: Standing | null,
   requested?: number,
 ): Standing | null {
   if (!zone?.zone_id || !zone.tier) return null
   const left = zone.seats_left ?? 0
-  const quantity = previous?.zoneId === zone.zone_id ? previous.quantity : (requested ?? 1)
+  const quantity = requested ?? 1
   return {
     zoneId: zone.zone_id,
     zoneCode: code,
     zoneName: zone.name ?? code,
     price: zone.tier.price,
     left,
-    quantity: Math.min(Math.max(1, Math.floor(quantity)), standingLimit(max, left)),
+    quantity: Math.min(Math.max(1, Math.floor(quantity)), standingLimit(Math.min(20, max), left)),
   }
 }
 
@@ -627,6 +706,14 @@ function StandingQuantity({
           className={stepClass}
         >
           +
+        </button>
+        <button
+          type="button"
+          aria-label={`Bỏ khu ${zoneName}`}
+          disabled={readOnly || !quantity}
+          onClick={() => onQuantity(0)}
+        >
+          <X className="size-4" />
         </button>
       </div>
     </div>

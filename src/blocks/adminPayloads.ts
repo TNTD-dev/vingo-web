@@ -1,5 +1,5 @@
 import type { ChatBlock } from '@/features/chat/chatApi'
-import { formatDayMonthHm } from '@/lib/time'
+import { formatDateRange, formatDayMonthHm } from '@/lib/time'
 
 import { isRecord, num, recList, root, str, strList } from './payloads'
 
@@ -28,8 +28,23 @@ export type StatCard = {
   display: string
   delta?: { label: string; tone: Tone }
   compare?: string
+  /** Kỳ báo cáo, ví dụ "01/11 – 30/11/2026". */
+  period?: string
+  /** Số liệu đơn vị % (tỷ lệ lấp đầy): vẽ thêm thanh tiến độ, kẹp trong 0–100. */
+  percent?: number
 }
-export type StatCardsPayload = { cards: StatCard[] }
+/** Một điểm trong chuỗi ngày/tháng agent trả về; `label` đã rút gọn để vẽ trục. */
+export type SeriesPoint = { key: string; label: string; value: number }
+export type MetricSeries = {
+  /** Tên ngắn cho nút chuyển số liệu, ví dụ "Doanh thu". */
+  name: string
+  title: string
+  unit?: string
+  grain: 'day' | 'month'
+  points: SeriesPoint[]
+}
+/** `series` rỗng: không vẽ biểu đồ. Nhiều chuỗi (doanh thu, vé): biểu đồ có nút chuyển. */
+export type StatCardsPayload = { cards: StatCard[]; series: MetricSeries[] }
 
 /** Định dạng số liệu theo đơn vị của MetricResult, khi agent không gửi sẵn `value_label`. */
 export function formatMetric(value: number, unit?: string): string {
@@ -49,6 +64,7 @@ const METRIC_LABELS: Record<string, string> = {
   tickets: 'VÉ',
   checkins: 'LƯỢT SOÁT VÉ',
   occupancy: 'TỶ LỆ LẤP ĐẦY',
+  fill_rate: 'TỶ LỆ LẤP ĐẦY',
   orders: 'ĐƠN HÀNG',
 }
 
@@ -56,23 +72,69 @@ const METRIC_LABELS: Record<string, string> = {
  * Dạng agent thật: một số liệu `{ metric, unit, value, from, to, computed_at, series? }` thay vì mảng `cards`.
  * Số lấy từ agent; web chỉ định dạng, không tính lại.
  */
+function metricLabel(metric: string): string {
+  return METRIC_LABELS[metric] ?? metric.replace(/_/g, ' ').toUpperCase()
+}
+
 function agentStatCard(p: Record<string, unknown>): StatCard[] {
   const metric = str(p.metric)
   const value = num(p.value)
   if (!metric || value === undefined) return []
+  const unit = str(p.unit)
   const computedAt = str(p.computed_at)
+  const from = str(p.from)
+  const to = str(p.to)
   return [
     {
-      label: METRIC_LABELS[metric] ?? metric.replace(/_/g, ' ').toUpperCase(),
-      display: formatMetric(value, str(p.unit)),
+      label: metricLabel(metric),
+      display: formatMetric(value, unit),
       compare: computedAt ? `Cập nhật ${formatDayMonthHm(computedAt)}` : undefined,
+      period: from && to ? formatDateRange(from, to) : undefined,
+      percent: unit === 'percent' ? Math.min(100, Math.max(0, value)) : undefined,
     },
   ]
 }
 
+/** "2026-11-24" → "24/11", "2026-11" → "11/2026". Khoá lạ giữ nguyên. */
+function seriesLabel(key: string): { label: string; grain: 'day' | 'month' } {
+  const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key)
+  if (d) return { label: `${d[3]}/${d[2]}`, grain: 'day' }
+  const m = /^(\d{4})-(\d{2})$/.exec(key)
+  if (m) return { label: `${m[2]}/${m[1]}`, grain: 'month' }
+  return { label: key, grain: 'day' }
+}
+
+/** Chuỗi ngày/tháng của dashboard. Không có trường `series` thì không vẽ biểu đồ; mảng rỗng là "không có dữ liệu". */
+function agentSeries(p: Record<string, unknown>): MetricSeries | undefined {
+  if (!Array.isArray(p.series)) return undefined
+  const points = recList(p.series).flatMap((item): SeriesPoint[] => {
+    const key = str(item.key)
+    const value = num(item.value)
+    if (!key || value === undefined) return []
+    return [{ key, label: seriesLabel(key).label, value }]
+  })
+  const grain = points.length > 0 ? seriesLabel(points[0].key).grain : 'day'
+  const label = metricLabel(str(p.metric) ?? '')
+  return {
+    name: label.charAt(0) + label.slice(1).toLocaleLowerCase('vi'),
+    title: `${label} THEO ${grain === 'month' ? 'THÁNG' : 'NGÀY'}`,
+    unit: str(p.unit),
+    grain,
+    points,
+  }
+}
+
 export function parseStatCards(block: ChatBlock): StatCardsPayload {
-  const own = recList(root(block).cards)
-  if (own.length === 0) return { cards: agentStatCard(root(block)) }
+  const p = root(block)
+  const own = recList(p.cards)
+  if (own.length === 0) {
+    // `alternates`: số liệu phụ cùng kỳ (vé đã bán của dashboard), dùng chung from/to/computed_at với số chính.
+    const metrics = [p, ...recList(p.alternates).map((a) => ({ ...p, ...a }))]
+    return {
+      cards: metrics.flatMap(agentStatCard),
+      series: metrics.flatMap((m) => agentSeries(m) ?? []),
+    }
+  }
   const cards = own.flatMap((c): StatCard[] => {
     const value = num(c.value)
     const display = str(c.value_label) ?? (value === undefined ? undefined : formatMetric(value, str(c.unit)))
@@ -81,7 +143,24 @@ export function parseStatCards(block: ChatBlock): StatCardsPayload {
       isRecord(c.delta) && str(c.delta.label) ? { label: str(c.delta.label)!, tone: tone(c.delta.tone) } : undefined
     return [{ label: str(c.label) ?? '', display, delta: d, compare: str(c.compare) }]
   })
-  return { cards }
+  return { cards, series: [] }
+}
+
+const UNIT_LABELS: Record<string, string> = { tickets: 'vé', checkins: 'lượt', percent: '%' }
+
+/** Chia số theo đơn vị đọc được (tỷ/triệu ₫) và làm tròn đỉnh trục lên 1, 2, 5 × 10ⁿ. */
+export function chartScale(max: number, unit?: string): { divisor: number; unitLabel: string; top: number } {
+  let divisor = 1
+  let unitLabel = UNIT_LABELS[unit ?? ''] ?? ''
+  if (unit === 'VND') {
+    divisor = max >= 1e9 ? 1e9 : max >= 1e6 ? 1e6 : 1
+    unitLabel = divisor === 1e9 ? 'tỷ ₫' : divisor === 1e6 ? 'triệu ₫' : '₫'
+  }
+  const scaled = max / divisor
+  if (scaled <= 0) return { divisor, unitLabel, top: 1 }
+  const pow = 10 ** Math.floor(Math.log10(scaled))
+  const f = scaled / pow
+  return { divisor, unitLabel, top: (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * pow }
 }
 
 // ---------------------------------------------------------------- Chart

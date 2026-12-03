@@ -1,12 +1,24 @@
-import { Bell, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { Link } from 'react-router'
 
+import { useAuth } from '@/auth/auth-context'
+import { AdminNotifications } from '@/design/admin/AdminNotifications'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/design/ui/dropdown-menu'
 import { logoMark } from '@/design/brand'
 import { cn } from '@/lib/cn'
 import { UserPill } from '@/app/AppNav'
 
 /** Thanh trên của màn Copilot (Figma C1): logo + ADMIN, công tắc "Quản trị | Copilot", chuông, tài khoản. */
 export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
+  const { user, logout } = useAuth()
+  const name = user?.full_name ?? user?.email ?? ''
   return (
     <nav aria-label="Điều hướng quản trị" className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-8 sm:pt-4">
       <Link
@@ -51,15 +63,41 @@ export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
             Copilot
           </Link>
         </div>
-        <button
-          type="button"
-          disabled
-          aria-label="Thông báo (sắp có)"
-          className="hidden size-12 items-center justify-center rounded-pill bg-surface sm:flex"
-        >
-          <Bell className="size-[18px]" aria-hidden />
-        </button>
-        <UserPill />
+        <AdminNotifications triggerClassName="relative hidden size-12 cursor-pointer items-center justify-center rounded-pill bg-surface sm:flex" />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              aria-label="Tài khoản"
+              className="flex items-center gap-2.5 rounded-pill bg-surface p-1.5 sm:pr-4"
+            >
+              <span className="flex size-9 items-center justify-center rounded-pill bg-agent type-mono-small">
+                {initials(name)}
+              </span>
+              <span className="hidden max-w-40 truncate type-body-m-strong sm:inline">{name}</span>
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            align="end"
+            sideOffset={8}
+            collisionPadding={12}
+            className="max-w-[calc(100vw-24px)] min-w-48"
+          >
+            <DropdownMenuLabel className="grid gap-1 break-words">
+              <strong>{name}</strong>
+              <span className="text-ink-secondary">{user?.email}</span>
+              <span className="type-mono-small">Admin</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link to="/me">Hồ sơ của tôi</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/admin">Về màn quản trị</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void logout()}>Đăng xuất</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </nav>
   )
