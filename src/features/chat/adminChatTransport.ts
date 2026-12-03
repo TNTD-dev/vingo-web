@@ -1,5 +1,5 @@
-import type { ChatVenueDraft } from '@/api/generated/model'
-export type VenueSetupDetails = ChatVenueDraft
+import type { VenueDraft } from '@/blocks/venuePayloads'
+export type VenueSetupDetails = VenueDraft
 export type VenueSetupProposal = { actionId: string; version: number }
 import { fetchEventSource } from '@microsoft/fetch-event-source'
 

@@ -2,7 +2,12 @@ import type { LayoutType, VenueInput } from '@/api/generated/model'
 import { isRecord, num, recList, root, str } from '@/blocks/payloads'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
-export type VenueDraft = VenueInput & { layout_name: string; layout_type: LayoutType }
+/** Khớp `VenueDraft` của Agent: `seat_map_types` là loại của từng sơ đồ ghế đính kèm (tối đa 3). */
+export type VenueDraft = VenueInput & {
+  layout_name: string
+  layout_type: LayoutType
+  seat_map_types?: LayoutType[]
+}
 export type VenueFileRole = 'OVERVIEW' | 'SEAT_LAYOUT'
 export type VenueIssue = { message: string; layerId?: string; warning: boolean }
 export type VenueZone = { code?: string; label?: string; kind?: string; capacity?: number; svgId?: string }
