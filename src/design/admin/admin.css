@@ -290,6 +290,16 @@
 .admin-action:hover {
   background: var(--vg-bg-inverse-raised);
 }
+/* Nút kéo full-width: ô mũi tên sát trái, chữ căn giữa phần còn lại. */
+.admin-action.w-full,
+.admin-decision-actions .admin-action {
+  justify-content: flex-start;
+}
+.admin-action.w-full > span:last-child,
+.admin-decision-actions .admin-action > span:last-child {
+  flex: 1;
+  text-align: center;
+}
 .admin-action-icon {
   display: flex;
   width: 48px;
