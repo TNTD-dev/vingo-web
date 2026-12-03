@@ -1,4 +1,4 @@
-import type { SeatLayout, SeatLayoutZone, Venue } from '@/api/generated/model'
+import type { LayoutType, SeatLayout, SeatLayoutZone, Venue } from '@/api/generated/model'
 
 /** Tôn trọng link cấu hình cụ thể; mặc định lấy cấu hình mới nhất trong đúng sân. */
 export function venueLayout(layouts: SeatLayout[] | undefined, requested?: string | null): SeatLayout | undefined {
@@ -172,4 +172,12 @@ export function saveLayoutZonePricing(layoutId: string, pricing: LayoutZonePrici
   } catch {
     /* trình duyệt chặn lưu trữ: bỏ qua */
   }
+}
+
+export function inferLayoutType(filename = ''): LayoutType | undefined {
+  const name = filename.replace(/\.svg$/i, '').toLowerCase()
+  const football = /football|bong[ _-]?da|bóng[ _-]?đá/.test(name)
+  const concert = /concert/.test(name)
+  if (football === concert) return undefined
+  return football ? 'FOOTBALL' : 'CONCERT'
 }

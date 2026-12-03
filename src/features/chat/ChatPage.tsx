@@ -1,4 +1,4 @@
-import { History, Paperclip, Plus, X } from 'lucide-react'
+import { History, PanelLeftOpen, Paperclip, Plus, SquarePen, X } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 
@@ -11,6 +11,7 @@ import { mascotView } from './chatView'
 import type { ChatState, ContextInfo } from './chatReducer'
 import { clearHistory, loadHistory, type HistoryEntry } from './history'
 import { HistoryPanel } from './HistoryPanel'
+import { HistorySidebar } from './HistorySidebar'
 import { MascotDock } from './MascotDock'
 import { MessageList } from './MessageList'
 import { useChat, type ChatOptions } from './useChat'
@@ -96,7 +97,6 @@ function ChatPageContent({
   placeholder = 'Nhắn Vingo…',
   welcome,
   bareWelcome = false,
-  hideWelcomeHeader = false,
   historyPanel,
   describeHistory,
   followUpPlaceholder = 'Nhắn Vingo…',
@@ -110,7 +110,7 @@ function ChatPageContent({
 }: Props) {
   const { user } = useAuth()
   const mapPanel = useChatSidePanel()
-  const mapOpen = !!mapPanel?.activeKey
+  const mapOpen = false
   // Chạy thật: cả Buyer lẫn Admin dùng giao thức luồng V2.3. `dev:mock` vẫn dùng giao thức cũ vì mock chưa dựng lại.
   const streamProtocol = import.meta.env.VITE_USE_MOCK !== 'true'
   const adminAttachments = agent === 'admin'
@@ -139,6 +139,7 @@ function ChatPageContent({
   } = chat
   const [typing, setTyping] = useState(false)
   const [historyOpen, setHistoryOpen] = useState(false)
+  const [sidebarOpen, setSidebarOpen] = useState(true)
   const [rev, setRev] = useState(0)
   const [panelOpen, setPanelOpen] = useState(
     () => typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1280px)').matches,
@@ -281,7 +282,6 @@ function ChatPageContent({
   )
   const panelVisible = started && !!sideSlot && panelOpen && !mapOpen
   const bare = bareWelcome && !started && !!welcome
-  const headerHidden = bare || (hideWelcomeHeader && !started && !!welcome)
 
   const startNew = () => {
     clearChatUi()
@@ -294,7 +294,7 @@ function ChatPageContent({
     adminAttachments && canSend ? (
       <label
         title="Đính kèm SVG"
-        className="flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-[14px] bg-canvas text-ink has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink sm:size-12"
+        className="flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-[14px] bg-canvas text-ink has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ink"
       >
         <Paperclip className="size-[18px]" aria-hidden />
         <span className="sr-only">Đính kèm SVG</span>
@@ -354,39 +354,31 @@ function ChatPageContent({
   const chatFrame = (
     <div
       className={cn(
-        'relative mx-3 mb-3 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl sm:mx-8 sm:mb-6',
-        !bare && 'bg-surface',
+        'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface',
         companion && 'min-w-0',
         companionOpen && 'hidden lg:mr-3 lg:flex',
-        mapOpen && 'lg:m-0',
-        mapOpen && mapPanel.expanded && 'lg:hidden',
       )}
       data-agent={agent}
     >
-      {/* Màn chào (buyer nền ảnh, Copilot nền trắng): bỏ header, chỉ giữ nút Lịch sử nổi ở góc phải để mở lại hội thoại cũ. */}
-      <header
-        className={cn(
-          'flex items-center justify-between gap-3',
-          headerHidden
-            ? // Buyer (bare): sát mép phải khung để thẳng hàng dọc với cụm chuông/avatar phía trên.
-              bare
-              ? 'absolute top-2 right-0 z-10'
-              : 'absolute top-0 right-0 z-10 px-4 pt-4 sm:px-6'
-            : 'px-4 pt-4 pb-2 sm:px-6',
-        )}
-      >
-        <div className={cn('flex min-w-0 items-center gap-3', headerHidden && 'hidden')}>
+      {/* Header luôn có nút mở lịch sử, kể cả khi sidebar đã thu gọn. */}
+      <header className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 sm:px-6">
+        <div className="flex min-w-0 items-center gap-3">
           <MascotAvatar state={view.state} className="size-10" />
-          {started && <h1 className="truncate text-[15px] font-medium">{title}</h1>}
+          <h1 className="truncate text-[15px] font-medium">
+            {started ? title : agent === 'admin' ? 'Vingo Copilot' : 'Vingo'}
+          </h1>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {user && (
+          {
             <button
               type="button"
+              aria-label="Lịch sử"
               aria-pressed={historyOpen}
               onClick={() => {
                 refreshHistory()
-                setHistoryOpen((v) => !v)
+                if (typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1024px)').matches) {
+                  setSidebarOpen((value) => !value)
+                } else setHistoryOpen((value) => !value)
               }}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-2 type-body-m',
@@ -396,14 +388,12 @@ function ChatPageContent({
               <History className="size-3.5" aria-hidden />
               <span className="hidden sm:inline">Lịch sử</span>
             </button>
-          )}
+          }
           <button
             type="button"
             onClick={startNew}
-            className={cn(
-              'inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m',
-              headerHidden && 'hidden',
-            )}
+            aria-label="Mới"
+            className={cn('inline-flex items-center gap-1.5 rounded-pill bg-canvas px-3.5 py-2 type-body-m')}
           >
             <Plus className="size-3.5" aria-hidden />
             <span className="hidden sm:inline">Mới</span>
@@ -425,7 +415,7 @@ function ChatPageContent({
             friendlySteps={agent === 'buyer'}
           />
         ) : (
-          <div className="flex min-h-full flex-col items-center justify-center px-4 py-8">
+          <div className="flex min-h-full flex-col items-center justify-center px-5 py-10 sm:px-8">
             {welcome?.({
               // Admin: tin đầu tiên từ màn chào mang theo SVG đã chọn ở dòng "Đính kèm SVG".
               send: adminAttachments
@@ -509,9 +499,47 @@ function ChatPageContent({
   )
 
   return (
-    <>
+    <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface [--vg-border-subtle:color-mix(in_srgb,var(--vg-text-primary)_20%,transparent)] sm:mx-4 sm:mb-4">
+      {!sidebarOpen && !historyOpen && (
+        <nav
+          aria-label="Thanh lịch sử thu gọn"
+          className="hidden w-16 shrink-0 flex-col items-center gap-3 border-r border-line bg-canvas/60 py-4 lg:flex"
+        >
+          <button
+            type="button"
+            aria-label="Mở rộng lịch sử"
+            title="Mở rộng lịch sử"
+            onClick={() => {
+              refreshHistory()
+              setSidebarOpen(true)
+            }}
+            className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            <PanelLeftOpen className="size-5" aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label="Trò chuyện mới"
+            title="Trò chuyện mới"
+            onClick={startNew}
+            className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          >
+            <SquarePen className="size-5" aria-hidden />
+          </button>
+        </nav>
+      )}
+      {sidebarOpen && !historyOpen && (
+        <HistorySidebar
+          entries={entries}
+          activeId={state.conversationId}
+          onOpen={open}
+          onNew={startNew}
+          onCollapse={() => setSidebarOpen(false)}
+          admin={agent === 'admin'}
+        />
+      )}
       {chatFrame}
       {companion?.(state)}
-    </>
+    </div>
   )
 }

@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+/* Tài sản sơ đồ được sinh tự động, không chứa class giao diện. */
+@source not '../public/seatmaps';
 
 /*
  * Token thiết kế Vingo — lấy từ Figma "Vingo Web — UI/UX", page 01 · Design System

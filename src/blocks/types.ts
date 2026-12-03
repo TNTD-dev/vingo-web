@@ -1,6 +1,6 @@
 import type { seatLayoutResultContext } from '@/features/chat/seatLayoutResult'
 import type { EventSubmission } from '@/blocks/eventPayloads'
-import type { VenueDraft } from '@/blocks/venuePayloads'
+import type { VenueSetupDetails, VenueSetupProposal } from '@/features/chat/adminChatTransport'
 import type { DecisionDetails } from '@/features/chat/adminChatTransport'
 import type { ChatBlock } from '@/features/chat/chatApi'
 
@@ -13,7 +13,11 @@ export type BlockProps = {
   onEventDraft?: (text: string, draft: EventSubmission) => boolean
   onQuickReply?: (text: string) => void
   eventResultId?: string
-  onVenueDraft?: (text: string, draft: VenueDraft, uploadIds: [string, string]) => boolean
+  onVenueDraft?: (
+    draft: VenueSetupDetails,
+    files: File[],
+    replaces?: VenueSetupProposal,
+  ) => Promise<VenueSetupProposal | undefined>
   awaiting?: boolean
   seatLayoutResultContext?: ReturnType<typeof seatLayoutResultContext>
   /**
