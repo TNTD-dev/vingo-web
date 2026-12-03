@@ -44,3 +44,30 @@ it.each([[undefined], [[]]])('gửi ZONE khi chọn số vé đứng mà không 
     ids: [first],
   })
 })
+
+it('gửi dòng theo khu với đúng một loại vé', () => {
+  const lines = [
+    { zone_id: first, seat_ids: [second] },
+    { zone_id: second, quantity: 20 },
+  ]
+  expect(selectionFor('seatmap.select', { lines })).toEqual({ selection_lines: lines })
+})
+it.each(
+  [
+    [],
+    Array.from({ length: 11 }, (_, i) => ({ zone_id: first.slice(0, -2) + String(i).padStart(2, '0'), quantity: 1 })),
+    [{ zone_id: 'bad', quantity: 1 }],
+    [
+      { zone_id: first, quantity: 1 },
+      { zone_id: first.toUpperCase(), quantity: 2 },
+    ],
+    [{ zone_id: first }],
+    [{ zone_id: first, seat_ids: [], quantity: 1 }],
+    [{ zone_id: first, seat_ids: [] }],
+    [{ zone_id: first, seat_ids: ['bad'] }],
+    [{ zone_id: first, seat_ids: [second, second] }],
+    ...[0, 1.1, 21].map((quantity) => [{ zone_id: first, quantity }]),
+  ].map((lines) => ({ lines })),
+)('từ chối các dòng sai $lines', ({ lines }) => {
+  expect(selectionFor('seatmap.select', { zone_id: first, lines })).toBeUndefined()
+})

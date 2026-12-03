@@ -6,9 +6,9 @@ import { useGetAvailability } from '@/api/generated/endpoints/search/search'
 import { parseSeatMap } from '@/blocks/payloads'
 import { SeatMapGrid } from '@/blocks/SeatMapGrid'
 import { SeatMapPanel } from '@/blocks/SeatMapPanel'
-import { pickedSeatLabel, seatMapCardLabel, seatMapTotal } from '@/blocks/seatMapSelection'
+import { seatMapCardLabel } from '@/blocks/seatMapSelection'
 import type { BlockProps } from '@/blocks/types'
-import { DEFAULT_MAX_TICKETS, previewTotal, type PickedSeat, type Standing } from '@/features/booking/seatSelection'
+import { DEFAULT_MAX_TICKETS } from '@/features/booking/seatSelection'
 import type { ChatSeatSelection } from '@/features/chat/seatSelectionSync'
 import { useChatSidePanel } from '@/features/chat/sidePanel'
 import { cn } from '@/lib/cn'
@@ -32,7 +32,7 @@ type BuyerProps = BlockProps & {
 
 function TargetedSeatMap({ showtimeId, ...props }: BuyerProps & { showtimeId: string }) {
   const current = useChatSidePanel()?.seatSelection.current
-  const zoneId = current?.zoneId ?? props.payload.zoneId
+  const zoneId = current?.lines[0]?.zoneId ?? props.payload.zoneId
   const { data } = useGetAvailability(current?.showtimeId ?? showtimeId, { query: { enabled: !!zoneId } })
   const zone = data?.zones?.find((item) => item.zone_id === zoneId)
   return <BuyerSeatMap {...props} targetZoneName={zone?.name ?? zone?.code} targetZonePrice={zone?.tier?.price} />
@@ -52,11 +52,12 @@ function BuyerSeatMap({
   const close = panel?.close
   const active = panel?.activeKey === key
   const [autoOpen] = useState(() => autoOpenSeatMap && !readOnly)
-  const [picks, setPicks] = useState<PickedSeat[]>()
-  const [standing, setStanding] = useState<Standing | null>(null)
+  const [localChoice, setLocalChoice] = useState<ChatSeatSelection>()
   const [gridIds, setGridIds] = useState(() => payload.selected.slice(0, DEFAULT_MAX_TICKETS))
   const [sent, setSent] = useState<{ label: string; choice?: ChatSeatSelection }>()
-  const selection = panel?.seatSelection.current
+  const selection = panel?.seatSelection.current ?? localChoice
+  const first = selection?.lines[0]
+  const multi = (selection?.lines.length ?? 0) > 1
   const proposal = panel?.seatSelection.proposal
   const sentLabel = sent?.choice === selection ? sent?.label : undefined
   const [zoneName, setZoneName] = useState<string>()
@@ -67,22 +68,24 @@ function BuyerSeatMap({
   }, [autoOpen, key, open, close])
 
   const cells = new Map(payload.rows.flat().map((cell) => [cell.id, cell]))
-  const labels = picks?.map(pickedSeatLabel) ?? gridIds.map((id) => cells.get(id)?.label ?? id)
+  const labels = first?.labels?.length ? first.labels : gridIds.map((id) => cells.get(id)?.label ?? id)
   const prices = gridIds.map((id) => cells.get(id)?.price)
-  const total = picks
-    ? seatMapTotal(picks)
-    : prices.every((price) => price !== undefined)
-      ? prices.reduce<number>((sum, price) => sum + (price ?? 0), 0)
-      : undefined
-  const standingLabel = standing?.quantity ? `${standing.quantity} vé đứng` : undefined
-  const scope =
-    selection?.zoneName ??
-    (selection ? targetZoneName : undefined) ??
-    standing?.zoneName ??
-    picks?.[0]?.zoneName ??
-    zoneName ??
-    targetZoneName ??
-    (payload.zoneLabel === 'Khu ghế' ? 'Toàn cảnh' : payload.zoneLabel)
+  const total = prices.every((price) => price !== undefined)
+    ? prices.reduce<number>((sum, price) => sum + (price ?? 0), 0)
+    : undefined
+  const summary = selection?.lines
+    .map(
+      (line) =>
+        `${line.quantity} ${line.kind === 'STANDING' ? 'vé đứng' : 'ghế'}${multi && line.zoneName ? ' ' + line.zoneName : ''}`,
+    )
+    .join(' + ')
+  const scope = multi
+    ? selection?.lines.map((line) => line.zoneName ?? line.zoneId).join(', ')
+    : (first?.zoneName ??
+      (selection ? targetZoneName : undefined) ??
+      zoneName ??
+      targetZoneName ??
+      (payload.zoneLabel === 'Khu ghế' ? 'Toàn cảnh' : payload.zoneLabel))
 
   const submit: BlockProps['onBlockEvent'] = (type, data, label) => {
     if (readOnly || sentLabel || selection?.source === 'held' || !onBlockEvent) return
@@ -90,40 +93,45 @@ function BuyerSeatMap({
     const agentSeats =
       Array.isArray(ids) &&
       ids.length > 0 &&
-      ids.every((id) => typeof id === 'string' && (payload.agentSeatIds?.has(id) || proposal?.seatIds.includes(id)))
+      ids.every(
+        (id) =>
+          typeof id === 'string' &&
+          (payload.agentSeatIds?.has(id) || proposal?.lines.some((line) => line.seatIds.includes(id))),
+      )
     onBlockEvent(type, agentSeats ? { ...data, agent_seats: true } : data, label)
     if (proposal) return
-    const choiceLabel =
-      selection?.kind === 'STANDING' ? `${selection.quantity} vé đứng` : (standingLabel ?? labels.join(', '))
-    setSent({ label: choiceLabel, choice: selection })
+    const choiceLabel = multi || first?.kind === 'STANDING' ? summary : labels.join(', ')
+    setSent({ label: choiceLabel || label || type, choice: selection })
     close?.(key)
   }
   const content = () => (
     <SeatMapPanel
       payload={payload}
-      picks={picks}
-      onPicks={setPicks}
-      standing={standing}
-      onStanding={setStanding}
-      gridIds={selection ? selection.seatIds.filter((id) => cells.has(id)) : gridIds}
+      selection={selection}
+      onChoice={setLocalChoice}
+      gridIds={selection ? selection.lines.flatMap((line) => line.seatIds.filter((id) => cells.has(id))) : gridIds}
       onGridSelection={(ids) => {
-        setStanding(null)
         setGridIds(ids)
         const showtimeId = selection?.showtimeId ?? payload.showtimeId
-        const zoneId = selection?.zoneId ?? payload.zoneId
-        if (showtimeId && zoneId)
-          panel?.dispatchSelection({
-            type: 'choose',
-            value: {
-              showtimeId,
-              zoneId,
-              zoneName: scope,
-              kind: 'SEATED',
-              seatIds: ids,
-              quantity: ids.length,
-              source: 'user',
-            },
-          })
+        const zoneId = first?.zoneId ?? payload.zoneId
+        if (showtimeId && zoneId) {
+          const value: ChatSeatSelection = {
+            showtimeId,
+            source: 'user',
+            lines: [
+              {
+                zoneId,
+                zoneName: scope,
+                kind: 'SEATED',
+                seatIds: ids,
+                quantity: ids.length,
+                labels: ids.map((id) => cells.get(id)?.label ?? id),
+              },
+            ],
+          }
+          if (panel) panel.dispatchSelection({ type: 'choose', value })
+          else setLocalChoice(value)
+        }
       }}
       onZoneName={setZoneName}
       onSubmit={onBlockEvent ? submit : undefined}
@@ -137,15 +145,17 @@ function BuyerSeatMap({
   if (!panel) return content()
   const commonTotal =
     selection?.total ??
-    (selection?.kind === 'STANDING' && targetZonePrice !== undefined && payload.showtimeId === selection.showtimeId
-      ? selection.quantity * targetZonePrice
+    (first?.kind === 'STANDING' &&
+    !multi &&
+    targetZonePrice !== undefined &&
+    payload.showtimeId === selection?.showtimeId
+      ? first.quantity * targetZonePrice
       : undefined)
-  const commonLabel = selection?.quantity
-    ? `${selection.source === 'held' ? 'Đã giữ' : selection.source === 'proposal' ? 'Đề xuất giữ' : 'Đã chọn'} ${selection.quantity} ${selection.kind === 'STANDING' ? 'vé đứng' : 'ghế'}${commonTotal === undefined || selection.source === 'held' ? '' : ` · ${formatVnd(commonTotal)}`}`
-    : 'Chưa chọn ghế'
-  const localLabel = standingLabel
-    ? `Đã chọn ${standingLabel} · ${formatVnd(previewTotal([], standing))}`
-    : seatMapCardLabel(labels, total)
+  const commonLabel =
+    selection && selection.lines.some((line) => line.quantity)
+      ? `${selection.source === 'held' ? 'Đã giữ' : selection.source === 'proposal' ? 'Đề xuất giữ' : 'Đã chọn'} ${summary}${commonTotal === undefined || (selection.source === 'held' && !multi) ? '' : ` · ${formatVnd(commonTotal)}`}`
+      : 'Chưa chọn ghế'
+  const localLabel = seatMapCardLabel(labels, total)
   return (
     <>
       <section
