@@ -13,7 +13,7 @@ import {
 } from '@/design/ui/dropdown-menu'
 import { logoMark } from '@/design/brand'
 import { cn } from '@/lib/cn'
-import { UserPill } from '@/app/AppNav'
+import { initials } from '@/lib/initials'
 
 /** Thanh trên của màn Copilot (Figma C1): logo + ADMIN, công tắc "Quản trị | Copilot", chuông, tài khoản. */
 export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
