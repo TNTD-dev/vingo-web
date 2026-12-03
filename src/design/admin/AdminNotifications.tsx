@@ -7,6 +7,7 @@ import type { Order } from '@/api/generated/model'
 import { icons } from '@/design/icons'
 import { formatVnd } from '@/lib/money'
 import { elapsedText, initials } from './format'
+import './admin-redesign.css'
 import { reasonHeadline } from './reasons'
 
 const SEEN_KEY = 'vingo.admin.notifications.seen'
@@ -32,7 +33,7 @@ function writeSeen(value: number) {
  * nhất admin phải tự tay làm. Tự tải lại mỗi phút. “Đã đọc” lưu theo trình duyệt (mốc thời gian lần mở gần nhất),
  * chỉ để tắt chấm đỏ; đơn vẫn nằm trong danh sách tới khi được xử lý.
  */
-export function AdminNotifications() {
+export function AdminNotifications({ triggerClassName = 'admin-bell' }: { triggerClassName?: string }) {
   const query = useAdminListOrders(
     { status: 'NEEDS_REVIEW', limit: LIMIT },
     { query: { refetchInterval: 60_000, refetchOnWindowFocus: true } },
@@ -58,7 +59,7 @@ export function AdminNotifications() {
       }}
     >
       <Popover.Trigger asChild>
-        <button type="button" className="admin-bell" aria-label={label}>
+        <button type="button" className={triggerClassName} aria-label={label}>
           <img src={icons.bell} alt="" width={18} height={18} />
           {unread > 0 && (
             <span className="admin-bell-count" aria-hidden>
