@@ -360,7 +360,6 @@ function ChatPageContent({
       )}
       data-agent={agent}
     >
-      {/* Header luôn có nút mở lịch sử, kể cả khi sidebar đã thu gọn. */}
       <header className="flex min-h-16 items-center justify-between gap-3 px-4 py-3 sm:px-6">
         <div className="flex min-w-0 items-center gap-3">
           <MascotAvatar state={view.state} className="size-10" />
@@ -368,27 +367,23 @@ function ChatPageContent({
             {started ? title : agent === 'admin' ? 'Vingo Copilot' : 'Vingo'}
           </h1>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {
-            <button
-              type="button"
-              aria-label="Lịch sử"
-              aria-pressed={historyOpen}
-              onClick={() => {
-                refreshHistory()
-                if (typeof matchMedia !== 'undefined' && matchMedia('(min-width: 1024px)').matches) {
-                  setSidebarOpen((value) => !value)
-                } else setHistoryOpen((value) => !value)
-              }}
-              className={cn(
-                'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-2 type-body-m',
-                historyOpen ? 'bg-ink text-on-ink' : bare ? 'bg-surface shadow-float' : 'bg-canvas',
-              )}
-            >
-              <History className="size-3.5" aria-hidden />
-              <span className="hidden sm:inline">Lịch sử</span>
-            </button>
-          }
+        <div className="flex shrink-0 items-center gap-2 lg:hidden">
+          <button
+            type="button"
+            aria-label="Lịch sử"
+            aria-pressed={historyOpen}
+            onClick={() => {
+              refreshHistory()
+              setHistoryOpen((value) => !value)
+            }}
+            className={cn(
+              'inline-flex items-center gap-1.5 rounded-pill px-3.5 py-2 type-body-m',
+              historyOpen ? 'bg-ink text-on-ink' : bare ? 'bg-surface shadow-float' : 'bg-canvas',
+            )}
+          >
+            <History className="size-3.5" aria-hidden />
+            <span className="hidden sm:inline">Lịch sử</span>
+          </button>
           <button
             type="button"
             onClick={startNew}
@@ -513,7 +508,7 @@ function ChatPageContent({
               refreshHistory()
               setSidebarOpen(true)
             }}
-            className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="flex size-10 items-center justify-center rounded-md text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <PanelLeftOpen className="size-5" aria-hidden />
           </button>
@@ -522,7 +517,7 @@ function ChatPageContent({
             aria-label="Trò chuyện mới"
             title="Trò chuyện mới"
             onClick={startNew}
-            className="flex size-10 items-center justify-center rounded-md text-ink-secondary hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            className="flex size-10 items-center justify-center rounded-md text-ink hover:bg-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           >
             <SquarePen className="size-5" aria-hidden />
           </button>
@@ -535,7 +530,6 @@ function ChatPageContent({
           onOpen={open}
           onNew={startNew}
           onCollapse={() => setSidebarOpen(false)}
-          admin={agent === 'admin'}
         />
       )}
       {chatFrame}

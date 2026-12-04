@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { useOutletContext } from 'react-router'
 
 import { useAuth } from '@/auth/auth-context'
+import { MascotLive } from '@/design/MascotLive'
 import { ChatInput } from '@/features/chat/ChatInput'
 import { StatusPill } from '@/design/StatusPill'
 import type { WelcomeApi } from '@/features/chat/ChatPage'
@@ -26,6 +27,7 @@ export function AgentWelcome({ send, canSend, onTypingChange, resume, openConver
   }, [setBackdrop])
   return (
     <div className="mx-auto flex w-full max-w-[900px] flex-col items-center gap-6 sm:gap-8">
+      <MascotLive mood="wave" className="size-[120px] sm:size-[160px]" />
       <h1 className="text-center text-2xl font-medium tracking-tight sm:text-4xl">
         {name ? `Chào ${name}, mình là Vingo!` : 'Chào bạn, mình là Vingo!'}
       </h1>
@@ -47,7 +49,7 @@ export function AgentWelcome({ send, canSend, onTypingChange, resume, openConver
               type="button"
               disabled={!canSend}
               onClick={() => send(sample)}
-              className="flex h-full w-full flex-col items-start gap-2.5 rounded-lg border border-surface/70 bg-glass p-[18px] text-left backdrop-blur-md transition-transform enabled:hover:-translate-y-0.5 disabled:opacity-70"
+              className="flex h-full w-full flex-col items-start gap-2.5 rounded-lg border border-line bg-canvas p-[18px] text-left transition enabled:hover:-translate-y-0.5 enabled:hover:border-ink-tertiary disabled:opacity-70"
             >
               <span className="flex size-9 items-center justify-center rounded-sm bg-surface">
                 <Icon className="size-[18px]" aria-hidden />

@@ -77,7 +77,7 @@ it('ghi id hội thoại mới vào URL và giữ query khác cùng location sta
   expect(getAdminHistory).not.toHaveBeenCalled()
 })
 
-it('ghi id đã chọn trong Lịch sử vào URL mà chỉ tải một lần', async () => {
+it('trên mobile, ghi id đã chọn trong Lịch sử vào URL mà chỉ tải một lần', async () => {
   upsertHistory('buyer', 'buyer-v23', {
     id: 'def',
     title: 'Hội thoại trước',
@@ -92,7 +92,7 @@ it('ghi id đã chọn trong Lịch sử vào URL mà chỉ tải một lần', 
   expect(vi.mocked(getAdminHistory).mock.calls).toEqual([['abc'], ['def']])
 })
 
-it('bỏ c khỏi URL khi bấm Mới', async () => {
+it('trên mobile, bỏ c khỏi URL khi bấm Mới', async () => {
   const { router } = renderChat('/admin/copilot?c=abc&view=compact')
   await waitFor(() => expect(getAdminHistory).toHaveBeenCalledWith('abc'))
   fireEvent.click(screen.getByRole('button', { name: 'Mới' }))
@@ -159,12 +159,16 @@ it('gửi tin bằng Enter và giữ Shift Enter để xuống dòng', async () 
   )
 })
 
-it('thu gọn sidebar và vẫn giữ nút mở lịch sử', () => {
-  renderChat('/admin/copilot')
+it.each(['/vingo', '/admin/copilot'])('ẩn hai nút header từ lg và mở lại sidebar trên %s', (path) => {
+  renderChat(path)
+  for (const name of ['Lịch sử', 'Mới']) {
+    const button = screen.getByRole('button', { name })
+    expect(button.closest('header')).toContainElement(button)
+    expect(button.parentElement).toHaveClass('flex', 'lg:hidden')
+  }
   expect(screen.getByRole('complementary', { name: 'Lịch sử trò chuyện' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Thu gọn lịch sử' }))
   expect(screen.queryByRole('complementary', { name: 'Lịch sử trò chuyện' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Lịch sử' })).toBeInTheDocument()
   expect(screen.getByRole('navigation', { name: 'Thanh lịch sử thu gọn' })).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: 'Mở rộng lịch sử' }))
   expect(screen.getByRole('complementary', { name: 'Lịch sử trò chuyện' })).toBeInTheDocument()
