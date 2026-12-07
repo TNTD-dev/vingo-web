@@ -1,13 +1,14 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { TriangleAlert } from 'lucide-react'
+import { useState, type FormEvent, type PointerEvent, type ReactNode } from 'react'
 import { AdminSearch, type SearchScope } from './AdminSearch'
 import './wizard.css'
-import warningWhite from './icons/warning-white.svg'
 
 import { isApiError } from '@/api/problem'
-import { mascot } from '@/design/brand'
+import { QuantumAtomMark } from '@/design/Logo'
 import { StatusBadge } from '@/design/StatusBadge'
 import { stateLabel, stateTones } from './labels'
 import './admin-redesign.css'
+import './admin-cosmic.css'
 import { AdminNotifications } from './AdminNotifications'
 import { Button } from '@/design/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/design/ui/dialog'
@@ -30,8 +31,24 @@ export function AdminPage({
   return (
     <>
       <header className="admin-header">
-        <div>
-          {caption && <p className="admin-caption mb-2">{caption}</p>}
+        <div className="min-w-0">
+          <div className="mb-2 flex flex-wrap items-center gap-3">
+            {caption && <p className="admin-caption">{caption}</p>}
+            <div aria-hidden="true" className="admin-telemetry-hud">
+              <span className="admin-telemetry-dot" />
+              <svg className="admin-telemetry-wave" viewBox="0 0 96 18" fill="none">
+                <path
+                  className="admin-wave-track"
+                  d="M0 9 H18 L24 3 L30 15 L36 6 L42 12 L48 9 H64 L70 4 L76 14 L82 9 H96"
+                />
+                <path
+                  className="admin-wave-pulse"
+                  d="M0 9 H18 L24 3 L30 15 L36 6 L42 12 L48 9 H64 L70 4 L76 14 L82 9 H96"
+                />
+              </svg>
+              <span className="admin-telemetry-tag">Q-SYNC // 2126</span>
+            </div>
+          </div>
           <h1>{title}</h1>
         </div>
         <div className="admin-toolbar">
@@ -45,8 +62,19 @@ export function AdminPage({
   )
 }
 
+function trackPanelPointer(event: PointerEvent<HTMLElement>) {
+  const rect = event.currentTarget.getBoundingClientRect()
+  event.currentTarget.style.setProperty('--holo-x', `${(event.clientX - rect.left).toFixed(1)}px`)
+  event.currentTarget.style.setProperty('--holo-y', `${(event.clientY - rect.top).toFixed(1)}px`)
+}
+
 export function Panel({ children, className }: { children: ReactNode; className?: string }) {
-  return <section className={cn('admin-panel', className)}>{children}</section>
+  return (
+    <section className={cn('admin-panel', className)} onPointerMove={trackPanelPointer}>
+      <span aria-hidden="true" className="admin-panel-reticle" />
+      {children}
+    </section>
+  )
 }
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
@@ -174,7 +202,7 @@ export function QueryState({
   if (empty)
     return (
       <div className="admin-empty">
-        <img src={mascot.listening} alt="" className="mx-auto mb-4 h-24 w-auto" />
+        <QuantumAtomMark className="cosmic-spin-slow mx-auto mb-4 size-16 opacity-80" />
         <p>{emptyText}</p>
       </div>
     )
@@ -250,7 +278,7 @@ export function ConfirmDialog({
       <DialogContent className={`admin admin-dialog admin-confirm ${danger ? 'admin-confirm-danger' : ''}`}>
         {danger && (
           <span className="admin-confirm-icon">
-            <img src={warningWhite} alt="" width={22} height={22} />
+            <TriangleAlert className="size-5 text-white" aria-hidden />
           </span>
         )}
         <DialogHeader>

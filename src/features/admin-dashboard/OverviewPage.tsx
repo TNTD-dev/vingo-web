@@ -105,7 +105,7 @@ export default function OverviewPage() {
                   <>
                     <div className="overview-tier-list" id="overview-tiers">
                       {shownTiers.map((tier, index) => (
-                        <div key={tier.key} className="overview-tier-row">
+                        <div key={tier.key ?? `tier-${index}`} className="overview-tier-row">
                           <span className="overview-tier-rank">{index + 1}</span>
                           <div className="overview-tier-content">
                             <p title={tier.label || tier.key}>{tier.label || tier.key}</p>
@@ -142,8 +142,8 @@ export default function OverviewPage() {
                   10 suất công bố gần nhất trong tương lai, không theo khoảng lọc.
                 </p>
                 <Table label="Suất sắp diễn" headings={['Sự kiện', 'Sân', 'Bắt đầu', 'Đã bán']}>
-                  {data.upcoming?.map((s) => (
-                    <tr key={s.id}>
+                  {data.upcoming?.map((s, index) => (
+                    <tr key={s.id ?? `upcoming-${index}`}>
                       <td>
                         <Link to={`/admin/events/${s.event_id}`}>{s.title}</Link>
                       </td>
@@ -160,8 +160,8 @@ export default function OverviewPage() {
               <Panel>
                 <h2>Tỷ lệ bán theo sân</h2>
                 <p className="mb-3 text-xs text-muted">Các suất bắt đầu trong khoảng lọc; gồm ghế ngồi và chỗ đứng.</p>
-                {data.venues?.map((v) => (
-                  <div key={v.id} className="my-3">
+                {data.venues?.map((v, index) => (
+                  <div key={v.id ?? `venue-${index}`} className="my-3">
                     <div className="flex justify-between">
                       <span>{v.name}</span>
                       <strong>{v.capacity ? (((v.sold ?? 0) / v.capacity) * 100).toFixed(1) : 0}%</strong>

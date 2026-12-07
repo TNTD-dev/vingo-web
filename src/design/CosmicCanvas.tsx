@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/cn'
 import { usePrefersReducedMotion } from '@/lib/hooks'
 
-type Variant = 'hero' | 'ambient' | 'horizon' | 'singularity'
+type Variant = 'hero' | 'ambient' | 'horizon' | 'singularity' | 'command'
 
 type Star = {
   x: number
@@ -79,8 +79,8 @@ export function CosmicCanvas({
         phase: (i * 1.19) % (Math.PI * 2),
       }))
 
-      if (variant === 'hero' || variant === 'singularity') {
-        const nodeCount = 150
+      if (variant === 'hero' || variant === 'singularity' || variant === 'command') {
+        const nodeCount = variant === 'command' ? 120 : 150
         const golden = Math.PI * (3 - Math.sqrt(5))
         orbitals = Array.from({ length: nodeCount }, (_, i) => {
           const y = 1 - (i / (nodeCount - 1)) * 2
@@ -165,19 +165,24 @@ export function CosmicCanvas({
     const drawSingularityAndHorizon = (t: number) => {
       if (variant === 'ambient') return
 
-      const spin = reduced ? 0.5 : t * 0.00055
+      const isCommand = variant === 'command'
+      const spin = reduced ? 0.5 : t * (isCommand ? 0.00048 : 0.00055)
       const cx =
         variant === 'singularity'
           ? width * 0.5 + pointer.nx * 22
-          : width >= 1024
-            ? width * 0.72 + pointer.nx * 28
-            : width * 0.5 + pointer.nx * 18
+          : isCommand
+            ? (width >= 1024 ? width * 0.78 : width * 0.52) + pointer.nx * 24
+            : width >= 1024
+              ? width * 0.72 + pointer.nx * 28
+              : width * 0.5 + pointer.nx * 18
       const cy =
         variant === 'singularity'
           ? height * 0.48 + pointer.ny * 18
-          : variant === 'hero'
-            ? height * 0.44 + pointer.ny * 22
-            : height * 0.58 + pointer.ny * 14
+          : isCommand
+            ? height * 0.36 + pointer.ny * 18
+            : variant === 'hero'
+              ? height * 0.44 + pointer.ny * 22
+              : height * 0.58 + pointer.ny * 14
 
       // 1. Vòm chân trời hành tinh lớn dưới đáy (Planetary Limb Glow)
       const limbCx = width * 0.5 + pointer.nx * 20
@@ -210,8 +215,64 @@ export function CosmicCanvas({
       if (variant === 'horizon') return
 
       // 2. Lõi Lượng Tử 3D & Đĩa Bồi Tụ Lỗ Đen (Quantum Singularity Core)
-      const baseR = Math.min(width, height) * (variant === 'singularity' ? 0.3 : 0.27)
-      const coreR = Math.max(130, Math.min(baseR, 250))
+      const baseR = Math.min(width, height) * (variant === 'singularity' ? 0.3 : isCommand ? 0.24 : 0.27)
+      const coreR = Math.max(120, Math.min(baseR, isCommand ? 225 : 250))
+
+      // Riêng chế độ Trạm Chỉ Huy 2126 (command): Vòng Radar Thiên Văn & Tia Quét Quỹ Đạo 360°
+      if (isCommand) {
+        const radarR = coreR * 1.62
+        ctx!.save()
+        ctx!.translate(cx, cy)
+
+        // Vòng la bàn thiên văn nét đứt xoay ngược chiều
+        ctx!.save()
+        ctx!.rotate(-spin * 0.55)
+        ctx!.setLineDash([4, 10])
+        ctx!.strokeStyle = 'rgba(34, 211, 238, 0.2)'
+        ctx!.lineWidth = 1
+        ctx!.beginPath()
+        ctx!.arc(0, 0, radarR, 0, Math.PI * 2)
+        ctx!.stroke()
+        ctx!.setLineDash([18, 26])
+        ctx!.strokeStyle = 'rgba(129, 140, 248, 0.16)'
+        ctx!.beginPath()
+        ctx!.arc(0, 0, radarR * 1.22, 0, Math.PI * 2)
+        ctx!.stroke()
+        ctx!.restore()
+
+        // Quạt quét Radar Lượng Tử (360° Orbital Telemetry Sweep)
+        const sweepAngle = spin * 2.15
+        const sweepSpan = 0.58
+        const coneGrad = ctx!.createRadialGradient(0, 0, coreR * 0.2, 0, 0, radarR)
+        coneGrad.addColorStop(0, 'rgba(34, 211, 238, 0)')
+        coneGrad.addColorStop(0.65, 'rgba(34, 211, 238, 0.07)')
+        coneGrad.addColorStop(1, 'rgba(34, 211, 238, 0.14)')
+        ctx!.fillStyle = coneGrad
+        ctx!.beginPath()
+        ctx!.moveTo(0, 0)
+        ctx!.arc(0, 0, radarR, sweepAngle - sweepSpan, sweepAngle)
+        ctx!.closePath()
+        ctx!.fill()
+
+        // Tia dẫn đầu laser của Radar
+        ctx!.strokeStyle = 'rgba(103, 232, 249, 0.35)'
+        ctx!.lineWidth = 1.1
+        ctx!.beginPath()
+        ctx!.moveTo(0, 0)
+        ctx!.lineTo(Math.cos(sweepAngle) * radarR, Math.sin(sweepAngle) * radarR)
+        ctx!.stroke()
+
+        // Trục ngắm chữ thập viễn vọng
+        ctx!.strokeStyle = 'rgba(56, 189, 248, 0.1)'
+        ctx!.lineWidth = 0.8
+        ctx!.beginPath()
+        ctx!.moveTo(-radarR * 1.3, 0)
+        ctx!.lineTo(radarR * 1.3, 0)
+        ctx!.moveTo(0, -radarR * 1.3)
+        ctx!.lineTo(0, radarR * 1.3)
+        ctx!.stroke()
+        ctx!.restore()
+      }
 
       // Quầng hào quang Plasma đa phổ
       const nebula = ctx!.createRadialGradient(cx, cy, coreR * 0.08, cx, cy, coreR * 1.85)

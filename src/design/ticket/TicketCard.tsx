@@ -1,4 +1,5 @@
 import type { Ticket } from '@/api/generated/model'
+import { QuantumBlueprintRail, QuantumClamps, trackQuantumSpotlight } from '@/design/QuantumAssembly'
 import { StatusBadge, type BadgeTone } from '@/design/StatusBadge'
 import { cn } from '@/lib/cn'
 import { formatHm, formatWeekdayDayMonth } from '@/lib/time'
@@ -39,7 +40,8 @@ export function TicketCard({
   const start = ticket.showtime?.starts_at
   const body = (
     <>
-      <div className="flex flex-col gap-3.5 p-5">
+      <QuantumClamps variant={ticket.status === 'ISSUED' ? 'lime' : 'cyan'} />
+      <div className="relative z-10 flex flex-col gap-3.5 p-5">
         <div className="flex items-center justify-between gap-2">
           <span className="type-mono-small text-agent uppercase">VÉ ĐIỆN TỬ · #{ticket.code}</span>
           <StatusBadge
@@ -57,9 +59,11 @@ export function TicketCard({
           <Field label="Ghế" value={seatLabel(ticket)} />
         </div>
       </div>
-      <div className="mx-5 border-t border-dashed border-line" />
-      <div className="flex items-center gap-4 bg-muted/45 p-5">
-        <div className="flex size-[90px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-white p-1">
+      <div className="px-5">
+        <QuantumBlueprintRail />
+      </div>
+      <div className="relative z-10 flex items-center gap-4 bg-[#050b1b]/70 p-5">
+        <div className="flex size-[90px] shrink-0 items-center justify-center overflow-hidden rounded-[12px] border border-cyan-300/45 bg-white p-1 shadow-[0_0_22px_rgb(34_211_238/0.25)]">
           <QrImage ticket={ticket} compact className="size-full" />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
@@ -70,14 +74,16 @@ export function TicketCard({
     </>
   )
   const cls = cn(
-    'cosmic-card flex w-full flex-col overflow-hidden rounded-[22px] text-left transition-colors hover:border-agent/40',
+    'cosmic-card qm-forge qm-spotlight qm-laser-bay group relative flex w-full flex-col overflow-hidden rounded-[22px] text-left transition-all hover:-translate-y-1 hover:border-cyan-300/55',
     className,
   )
   return onClick ? (
-    <button type="button" onClick={onClick} className={cls}>
+    <button type="button" onClick={onClick} onPointerMove={trackQuantumSpotlight} className={cls}>
       {body}
     </button>
   ) : (
-    <div className={cls}>{body}</div>
+    <div onPointerMove={trackQuantumSpotlight} className={cls}>
+      {body}
+    </div>
   )
 }

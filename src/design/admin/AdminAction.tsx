@@ -1,10 +1,11 @@
+import { ChevronsRight } from 'lucide-react'
 import type { ComponentProps } from 'react'
 import { Link } from 'react-router'
-import { icons } from '@/design/icons'
+
 import { Button } from '@/design/ui/button'
 import { cn } from '@/lib/cn'
 
-/** Figma Button Primary / Secondary: 54px, ô icon 48×44, khoảng cách 20px. */
+/** Nút điều hành chính/phụ chuẩn Orbital Mission Control. */
 export function AdminAction({
   secondary = false,
   children,
@@ -14,14 +15,13 @@ export function AdminAction({
   return (
     <Button {...props} className={cn('admin-action', secondary && 'admin-action-secondary', className)}>
       <span className="admin-action-icon">
-        <img src={secondary ? icons.chevronsRight : icons.chevronsRightDark} alt="" width={20} height={20} />
+        <ChevronsRight className="size-5" aria-hidden />
       </span>
       <span>{children}</span>
     </Button>
   )
 }
 
-/** Cùng kiểu với AdminAction nhưng là liên kết điều hướng. */
 export function AdminLinkAction({
   to,
   secondary = false,
@@ -36,7 +36,7 @@ export function AdminLinkAction({
   return (
     <Link to={to} className={cn('admin-action', secondary && 'admin-action-secondary', className)}>
       <span className="admin-action-icon">
-        <img src={secondary ? icons.chevronsRight : icons.chevronsRightDark} alt="" width={20} height={20} />
+        <ChevronsRight className="size-5" aria-hidden />
       </span>
       <span>{children}</span>
     </Link>

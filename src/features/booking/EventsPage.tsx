@@ -7,6 +7,12 @@ import { getSearchEventsQueryKey, searchEvents } from '@/api/generated/endpoints
 import type { SearchEventsSort } from '@/api/generated/model'
 import { Mascot } from '@/design/Mascot'
 import {
+  QuantumClamps,
+  QuantumGyroCompass,
+  QuantumTelemetryStrip,
+  trackQuantumSpotlight,
+} from '@/design/QuantumAssembly'
+import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
@@ -56,56 +62,84 @@ export default function EventsPage() {
   )
 
   return (
-    <section className="flex flex-col gap-8 pt-1">
-      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pt-6 pb-6">
-        <div className="flex min-w-0 flex-col gap-3">
-          <p className="type-mono-label tracking-[0.12em] text-agent">
-            {'// '}
-            {count}
-            {filters.q && `“${filters.q}” · `}
-            {where}
-          </p>
-          <h1 className="cosmic-display cosmic-text-platinum type-display-l font-bold">Khám phá sự kiện</h1>
+    <section className="flex flex-col gap-7 pt-1">
+      <header
+        onPointerMove={trackQuantumSpotlight}
+        className="cosmic-card qm-assemble qm-spotlight qm-horizon-laser relative flex flex-col gap-5 overflow-hidden rounded-[26px] p-5 sm:p-7"
+      >
+        <QuantumClamps />
+        <QuantumGyroCompass className="pointer-events-none absolute -top-12 -right-10 hidden size-56 opacity-65 md:block" />
+
+        <div className="relative z-10 flex flex-wrap items-end justify-between gap-4">
+          <div className="flex min-w-0 flex-col gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <QuantumTelemetryStrip sector="SECTOR 01 // QUANTUM DISCOVERY" status="RADAR LOCK // 60HZ" />
+              <p className="type-mono-label tracking-[0.12em] text-agent">
+                {'// '}
+                {count}
+                {filters.q && `“${filters.q}” · `}
+                {where}
+              </p>
+            </div>
+            <h1 className="cosmic-display cosmic-text-platinum type-display-l font-bold">Khám phá sự kiện</h1>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-2.5">
+            <Sheet>
+              <SheetTrigger className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+                <SlidersHorizontal className="size-4 text-agent" aria-hidden />
+                Bộ lọc
+                {hasActiveFilters(filters) && (
+                  <span className="size-1.5 rounded-pill bg-agent shadow-[0_0_8px_#c6f24e]" />
+                )}
+              </SheetTrigger>
+              <SheetContent
+                side="left"
+                className="w-full overflow-y-auto border-white/10 bg-canvas p-4 sm:max-w-[340px]"
+              >
+                <SheetTitle className="sr-only">Bộ lọc</SheetTitle>
+                {panel('mt-8')}
+              </SheetContent>
+            </Sheet>
+
+            <span className="hidden type-body-m text-ink-secondary sm:inline">Sắp xếp</span>
+            <DropdownMenu>
+              <DropdownMenuTrigger className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                {SORT_LABEL[effectiveSort(filters)]}
+                <ChevronDown className="size-4 text-ink-secondary" aria-hidden />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                sideOffset={8}
+                className="min-w-44 rounded-md border-white/12 bg-surface/95 backdrop-blur-2xl"
+              >
+                <DropdownMenuRadioGroup
+                  value={effectiveSort(filters)}
+                  onValueChange={(v) => setFilters({ ...filters, sort: v as SearchEventsSort })}
+                >
+                  {sortOptions(filters).map((s) => (
+                    <DropdownMenuRadioItem key={s} value={s}>
+                      {SORT_LABEL[s]}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          <Sheet>
-            <SheetTrigger className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
-              <SlidersHorizontal className="size-4 text-agent" aria-hidden />
-              Bộ lọc
-              {hasActiveFilters(filters) && (
-                <span className="size-1.5 rounded-pill bg-agent shadow-[0_0_8px_#c6f24e]" />
-              )}
-            </SheetTrigger>
-            <SheetContent side="left" className="w-full overflow-y-auto border-white/10 bg-canvas p-4 sm:max-w-[340px]">
-              <SheetTitle className="sr-only">Bộ lọc</SheetTitle>
-              {panel('mt-8')}
-            </SheetContent>
-          </Sheet>
-
-          <span className="hidden type-body-m text-ink-secondary sm:inline">Sắp xếp</span>
-          <DropdownMenu>
-            <DropdownMenuTrigger className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              {SORT_LABEL[effectiveSort(filters)]}
-              <ChevronDown className="size-4 text-ink-secondary" aria-hidden />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              sideOffset={8}
-              className="min-w-44 rounded-md border-white/12 bg-surface/95 backdrop-blur-2xl"
-            >
-              <DropdownMenuRadioGroup
-                value={effectiveSort(filters)}
-                onValueChange={(v) => setFilters({ ...filters, sort: v as SearchEventsSort })}
-              >
-                {sortOptions(filters).map((s) => (
-                  <DropdownMenuRadioItem key={s} value={s}>
-                    {SORT_LABEL[s]}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuContent>
-          </DropdownMenu>
+        <div
+          aria-hidden="true"
+          className="relative z-10 flex flex-wrap items-center justify-between gap-3 border-t border-cyan-400/15 pt-3.5 font-mono text-[10px] tracking-[0.16em] text-cyan-200/70 uppercase"
+        >
+          <div className="flex flex-wrap items-center gap-4">
+            <span className="inline-flex items-center gap-1.5 text-cyan-300">
+              <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />[ ASTRO-SCANNER: ONLINE ]
+            </span>
+            <span className="hidden sm:inline">[ HOLO-FABRICATOR: ARMED ]</span>
+            <span className="hidden md:inline">[ ATOMIC SEAT-LOCK: 600.0S ]</span>
+          </div>
+          <span className="text-lime-300/80">PROTOCOL // V2126.4</span>
         </div>
       </header>
 
@@ -137,8 +171,8 @@ export default function EventsPage() {
             />
           ) : (
             <Grid className={cn(query.isPlaceholderData && 'opacity-60 transition-opacity')}>
-              {events.map((e) => (
-                <EventCard key={e.id} event={e} />
+              {events.map((e, index) => (
+                <EventCard key={e.id} event={e} index={index} />
               ))}
             </Grid>
           )}

@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 
 import { useAuth } from '@/auth/auth-context'
 import { AdminNotifications } from '@/design/admin/AdminNotifications'
+import { Logo } from '@/design/Logo'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,42 +12,40 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/design/ui/dropdown-menu'
-import { logoMark } from '@/design/brand'
 import { cn } from '@/lib/cn'
 import { initials } from '@/lib/initials'
 
-/** Thanh trên của màn Copilot (Figma C1): logo + ADMIN, công tắc "Quản trị | Copilot", chuông, tài khoản. */
+/** Thanh điều hướng trên của màn Admin Copilot: đồng bộ giao diện kính không gian Orbital HUD. */
 export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
   const { user, logout } = useAuth()
   const name = user?.full_name ?? user?.email ?? ''
   return (
-    <nav aria-label="Điều hướng quản trị" className="flex items-center justify-between gap-3 px-3 pt-3 sm:px-8 sm:pt-4">
+    <nav
+      aria-label="Điều hướng quản trị"
+      className="relative z-20 flex items-center justify-between gap-3 px-3 pt-2 sm:px-6 sm:pt-3"
+    >
       <Link
         to="/admin"
         aria-label="Vingo Admin, về màn quản trị"
-        className="flex min-w-0 shrink-0 items-center gap-3 rounded-pill bg-surface p-2 sm:py-2 sm:pr-3 sm:pl-4"
+        className="cosmic-nav-pill flex min-w-0 shrink-0 items-center gap-3 rounded-pill p-2 sm:py-1.5 sm:pr-3.5 sm:pl-4"
       >
-        <img src={logoMark.light} alt="" className="h-[30px] w-auto sm:h-[30px]" />
-        <span className="hidden font-brand text-[26px] leading-[1.2] font-semibold tracking-[-0.02em] sm:inline">
-          vingo
-        </span>
-        <span className="hidden items-center gap-1.5 rounded-pill bg-ink px-2.5 py-1 type-mono-small text-on-ink uppercase sm:inline-flex">
-          <span aria-hidden className="size-1.5 rounded-full bg-agent" />
+        <Logo />
+        <span className="hidden items-center gap-1.5 rounded-pill border border-cyan-400/35 bg-cyan-400/12 px-2.5 py-1 font-mono text-[10px] tracking-[0.12em] text-cyan-200 uppercase sm:inline-flex">
+          <span aria-hidden className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
           Admin
         </span>
       </Link>
+
       <div className="flex shrink-0 items-center gap-2.5">
-        <div
-          role="group"
-          aria-label="Chế độ quản trị"
-          className="flex items-center gap-0.5 rounded-pill bg-surface p-1"
-        >
+        <fieldset aria-label="Chế độ quản trị" className="cosmic-nav-pill flex items-center gap-1 rounded-pill p-1">
           <Link
             to="/admin"
             aria-current={mode === 'admin' ? 'page' : undefined}
             className={cn(
-              'rounded-pill px-3.5 py-2.5 type-body-m-strong sm:px-4',
-              mode === 'admin' ? 'bg-ink text-on-ink' : 'text-ink-secondary',
+              'rounded-pill px-3.5 py-2 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase transition-all sm:px-4',
+              mode === 'admin'
+                ? 'bg-linear-to-r from-cyan-300 to-indigo-300 text-[#020617] shadow-[0_0_20px_rgb(34_211_238/0.35)]'
+                : 'text-ink-secondary hover:text-foreground',
             )}
           >
             Quản trị
@@ -55,38 +54,42 @@ export function AdminNav({ mode }: { mode: 'admin' | 'copilot' }) {
             to="/admin/copilot"
             aria-current={mode === 'copilot' ? 'page' : undefined}
             className={cn(
-              'flex items-center gap-1.5 rounded-pill px-3.5 py-2.5 type-body-m-strong sm:px-4',
-              mode === 'copilot' ? 'bg-ink text-on-ink' : 'text-ink-secondary',
+              'flex items-center gap-1.5 rounded-pill px-3.5 py-2 font-mono text-[11px] font-semibold tracking-[0.08em] uppercase transition-all sm:px-4',
+              mode === 'copilot'
+                ? 'bg-linear-to-r from-cyan-300 to-indigo-300 text-[#020617] shadow-[0_0_20px_rgb(34_211_238/0.35)]'
+                : 'text-ink-secondary hover:text-foreground',
             )}
           >
-            <Sparkles className={cn('size-3.5', mode === 'copilot' && 'text-agent')} aria-hidden />
+            <Sparkles className="size-3.5" aria-hidden />
             Copilot
           </Link>
-        </div>
-        <AdminNotifications triggerClassName="relative hidden size-12 cursor-pointer items-center justify-center rounded-pill bg-surface sm:flex" />
+        </fieldset>
+
+        <AdminNotifications triggerClassName="cosmic-nav-pill relative hidden size-12 cursor-pointer items-center justify-center rounded-pill text-cyan-200 transition-colors hover:border-cyan-400/55 hover:text-white sm:flex" />
+
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
               aria-label="Tài khoản"
-              className="flex items-center gap-2.5 rounded-pill bg-surface p-1.5 sm:pr-4"
+              className="cosmic-nav-pill flex h-12 items-center gap-2.5 rounded-pill p-1.5 transition-colors hover:border-cyan-400/50 sm:pr-4"
             >
-              <span className="flex size-9 items-center justify-center rounded-pill bg-agent type-mono-small">
+              <span className="flex size-9 items-center justify-center rounded-pill bg-cyan-400 font-mono text-[11px] font-bold text-[#020617] shadow-[0_0_16px_rgb(34_211_238/0.4)]">
                 {initials(name)}
               </span>
-              <span className="hidden max-w-40 truncate type-body-m-strong sm:inline">{name}</span>
+              <span className="hidden max-w-40 truncate type-body-m-strong text-foreground sm:inline">{name}</span>
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
             sideOffset={8}
             collisionPadding={12}
-            className="max-w-[calc(100vw-24px)] min-w-48"
+            className="max-w-[calc(100vw-24px)] min-w-52 border-cyan-400/22 bg-[#070e20]/95 backdrop-blur-2xl"
           >
             <DropdownMenuLabel className="grid gap-1 break-words">
               <strong>{name}</strong>
               <span className="text-ink-secondary">{user?.email}</span>
-              <span className="type-mono-small">Admin</span>
+              <span className="type-mono-small text-cyan-300">Admin</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>

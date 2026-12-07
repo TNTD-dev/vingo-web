@@ -4,7 +4,7 @@
  * Bảng màu: Void #02030a · Cyan Lượng Tử #22d3ee · Plasma Tím #818cf8 · Cyber-Lime #c6f24e · Bạch Kim #f8fafc
  */
 
-:is(html[data-cosmic='true'], .cosmic-theme) {
+:is(:root, html[data-cosmic='true'], .cosmic-theme, .admin) {
   color-scheme: dark;
 
   /* ---- Nền Không Gian Sâu & Vật Liệu Kính Khoa Học ---- */
@@ -401,4 +401,560 @@ html[data-cosmic='true'] body {
 :is(html[data-cosmic='true'], .cosmic-theme) .seatmap [id^='SEAT__'][data-status='SELECTED'] {
   fill: #22d3ee;
   stroke: #ffffff;
+}
+
+/* ==========================================================================
+   QUANTUM MECHANICAL ASSEMBLY & 2126 SCI-FI HOLOGRAPHIC ENGINE (v3.5)
+   Cơ chế lắp ráp mô-đun cơ khí lượng tử, ngàm khóa quang học, đường dẫn Plasma & lò rèn vé QR.
+   ========================================================================== */
+
+@keyframes qm-module-assemble {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0) scale(0.978);
+    filter: brightness(1.55) saturate(1.3);
+    box-shadow:
+      0 0 0 1px rgb(34 211 238 / 85%),
+      0 0 38px rgb(34 211 238 / 38%);
+  }
+  58% {
+    opacity: 1;
+    transform: translate3d(0, -2px, 0) scale(1.003);
+    filter: brightness(1.08);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes qm-cartridge-dock {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0) scale(0.985);
+    filter: brightness(1.45);
+  }
+  65% {
+    opacity: 1;
+    transform: translate3d(-2px, 0, 0) scale(1.002);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes qm-ticket-forge {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(12deg) translate3d(0, 24px, 0) scale(0.96);
+    filter: brightness(1.7);
+  }
+  62% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(-1.5deg) translate3d(0, -2px, 0) scale(1.005);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg) translate3d(0, 0, 0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes qm-clamp-tl-snap {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, -12px, 0) scale(1.25);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(1.5px, 1.5px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes qm-clamp-tr-snap {
+  0% {
+    opacity: 0;
+    transform: translate3d(12px, -12px, 0) scale(1.25);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(-1.5px, 1.5px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes qm-clamp-bl-snap {
+  0% {
+    opacity: 0;
+    transform: translate3d(-12px, 12px, 0) scale(1.25);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(1.5px, -1.5px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes qm-clamp-br-snap {
+  0% {
+    opacity: 0;
+    transform: translate3d(12px, 12px, 0) scale(1.25);
+  }
+  70% {
+    opacity: 1;
+    transform: translate3d(-1.5px, -1.5px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 0.85;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes qm-laser-sweep-y {
+  0%,
+  15% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  30% {
+    opacity: 0.85;
+  }
+  70% {
+    opacity: 0.6;
+  }
+  88%,
+  100% {
+    transform: translateY(380%);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-laser-sweep-x {
+  0% {
+    transform: translateX(-115%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(260%);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-wave-dash {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes qm-piston-bounce {
+  0%,
+  100% {
+    transform: scaleY(0.28);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+@keyframes qm-plasma-stream {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes qm-sheen-blade {
+  0%,
+  60% {
+    transform: translateX(-170%) skewX(-24deg);
+  }
+  100% {
+    transform: translateX(290%) skewX(-24deg);
+  }
+}
+
+@keyframes qm-beacon-ring {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(198 242 78 / 65%);
+  }
+  55% {
+    transform: scale(1.14);
+    box-shadow: 0 0 0 7px rgb(198 242 78 / 0%);
+  }
+}
+
+@keyframes qm-aurora-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-50%, 12px, 0) scale(1.06);
+  }
+}
+
+.qm-aurora-drift {
+  animation: qm-aurora-breathe 9s ease-in-out infinite;
+}
+
+/* ---- Mô-đun Lắp Ráp Cơ Khí & Spotlight Khúc Xạ Con Trỏ ---- */
+.qm-assemble {
+  animation: qm-module-assemble 580ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--qm-delay, 0ms);
+}
+
+.qm-dock {
+  animation: qm-cartridge-dock 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--qm-delay, 0ms);
+}
+
+.qm-forge {
+  animation: qm-ticket-forge 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: var(--qm-delay, 0ms);
+}
+
+.qm-spotlight {
+  --qx: 50%;
+  --qy: 0%;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      380px circle at var(--qx) var(--qy),
+      rgb(34 211 238 / 15%),
+      rgb(198 242 78 / 5%) 38%,
+      transparent 70%
+    ),
+    radial-gradient(80% 55% at 50% 0%, rgb(34 211 238 / 10%) 0%, transparent 72%),
+    linear-gradient(155deg, rgb(13 22 44 / 88%) 0%, rgb(6 10 22 / 95%) 55%, rgb(3 5 13 / 98%) 100%);
+}
+
+/* Chùm sáng quét chế tạo Hologram dọc theo khoang */
+.qm-laser-bay {
+  position: relative;
+  overflow: hidden;
+}
+.qm-laser-bay::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 34%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(34 211 238 / 5%) 46%,
+    rgb(103 232 249 / 12%) 50%,
+    transparent 100%
+  );
+  animation: qm-laser-sweep-y 7.2s ease-in-out infinite;
+}
+
+/* Tia laser quét ngang đường chân trời dưới Header */
+.qm-horizon-laser {
+  position: relative;
+  overflow: hidden;
+}
+.qm-horizon-laser::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 36%;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #22d3ee 45%, #c6f24e 70%, transparent 100%);
+  box-shadow: 0 0 16px rgb(34 211 238 / 85%);
+  animation: qm-laser-sweep-x 4.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* ---- 4 Ngàm Kẹp Cơ Khí Lượng Tử (QuantumClamps) ---- */
+.qm-clamps {
+  position: absolute;
+  inset: 7px;
+  z-index: 2;
+  --clamp-c: rgb(34 211 238 / 78%);
+  --clamp-g: rgb(34 211 238 / 45%);
+}
+.qm-clamps[data-variant='lime'] {
+  --clamp-c: rgb(198 242 78 / 88%);
+  --clamp-g: rgb(198 242 78 / 45%);
+}
+.qm-clamps[data-variant='plasma'] {
+  --clamp-c: rgb(129 140 248 / 85%);
+  --clamp-g: rgb(129 140 248 / 45%);
+}
+
+.qm-clamp {
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  border-color: var(--clamp-c);
+  filter: drop-shadow(0 0 6px var(--clamp-g));
+  transition:
+    transform 240ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 220ms ease,
+    opacity 220ms ease;
+}
+.qm-clamp-tl {
+  top: 0;
+  left: 0;
+  border-top: 1.75px solid var(--clamp-c);
+  border-left: 1.75px solid var(--clamp-c);
+  border-top-left-radius: 5px;
+  animation: qm-clamp-tl-snap 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--qm-delay, 0ms) + 70ms);
+}
+.qm-clamp-tr {
+  top: 0;
+  right: 0;
+  border-top: 1.75px solid var(--clamp-c);
+  border-right: 1.75px solid var(--clamp-c);
+  border-top-right-radius: 5px;
+  animation: qm-clamp-tr-snap 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--qm-delay, 0ms) + 100ms);
+}
+.qm-clamp-bl {
+  bottom: 0;
+  left: 0;
+  border-bottom: 1.75px solid var(--clamp-c);
+  border-left: 1.75px solid var(--clamp-c);
+  border-bottom-left-radius: 5px;
+  animation: qm-clamp-bl-snap 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--qm-delay, 0ms) + 130ms);
+}
+.qm-clamp-br {
+  bottom: 0;
+  right: 0;
+  border-bottom: 1.75px solid var(--clamp-c);
+  border-right: 1.75px solid var(--clamp-c);
+  border-bottom-right-radius: 5px;
+  animation: qm-clamp-br-snap 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  animation-delay: calc(var(--qm-delay, 0ms) + 160ms);
+}
+
+/* Khi di chuột vào thẻ: 4 ngàm cơ khí siết nhẹ vào tâm và bừng sáng Cyber-Lime */
+:is(.group:hover, .cosmic-card-interactive:hover) > .qm-clamps .qm-clamp-tl {
+  transform: translate3d(2px, 2px, 0);
+  border-color: #c6f24e;
+}
+:is(.group:hover, .cosmic-card-interactive:hover) > .qm-clamps .qm-clamp-tr {
+  transform: translate3d(-2px, 2px, 0);
+  border-color: #c6f24e;
+}
+:is(.group:hover, .cosmic-card-interactive:hover) > .qm-clamps .qm-clamp-bl {
+  transform: translate3d(2px, -2px, 0);
+  border-color: #c6f24e;
+}
+:is(.group:hover, .cosmic-card-interactive:hover) > .qm-clamps .qm-clamp-br {
+  transform: translate3d(-2px, -2px, 0);
+  border-color: #c6f24e;
+}
+
+/* ---- Dải Telemetry Sóng Lượng Tử & Piston (QuantumTelemetryStrip) ---- */
+.qm-telemetry-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  max-width: 100%;
+  height: 24px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: rgb(6 14 32 / 82%);
+  border: 1px solid rgb(34 211 238 / 32%);
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 16%),
+    0 0 20px rgb(34 211 238 / 12%);
+}
+
+.qm-telemetry-beacon {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #c6f24e;
+  animation: qm-beacon-ring 2s ease-in-out infinite;
+}
+
+.qm-telemetry-sector {
+  font: 600 9.5px/1 var(--font-mono);
+  letter-spacing: 0.16em;
+  color: #67e8f9;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.qm-telemetry-wave {
+  width: 58px;
+  height: 13px;
+  flex-shrink: 0;
+  overflow: visible;
+}
+.qm-wave-base {
+  stroke: rgb(56 189 248 / 24%);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.qm-wave-live {
+  stroke: #22d3ee;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 26 94;
+  filter: drop-shadow(0 0 4px rgb(34 211 238 / 90%));
+  animation: qm-wave-dash 2.1s linear infinite;
+}
+
+.qm-pistons {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+}
+.qm-pistons i {
+  width: 2px;
+  height: 100%;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #c6f24e 0%, #22d3ee 100%);
+  transform-origin: bottom;
+  animation: qm-piston-bounce 1.1s ease-in-out infinite;
+}
+
+.qm-telemetry-status {
+  font: 500 9px/1 var(--font-mono);
+  letter-spacing: 0.14em;
+  color: rgb(203 218 245 / 72%);
+  white-space: nowrap;
+}
+
+/* ---- Thanh Ray Bản Vẽ Cơ Khí (QuantumBlueprintRail) ---- */
+.qm-blueprint-rail {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+.qm-rail-node {
+  width: 5px;
+  height: 5px;
+  flex-shrink: 0;
+  transform: rotate(45deg);
+  border: 1px solid rgb(34 211 238 / 65%);
+  background: #040918;
+}
+.qm-rail-track {
+  position: relative;
+  flex: 1;
+  height: 1px;
+  overflow: hidden;
+  background: linear-gradient(90deg, rgb(56 189 248 / 28%), rgb(129 140 248 / 22%), rgb(56 189 248 / 28%));
+}
+.qm-rail-photon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 34%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, #22d3ee 55%, #c6f24e 80%, transparent);
+  animation: qm-laser-sweep-x 3.6s linear infinite;
+}
+
+/* ---- La Bàn Gyroscope Đa Trục (QuantumGyroCompass) ---- */
+.qm-gyro-outer {
+  animation: cosmic-orbit-spin 34s linear infinite;
+}
+.qm-gyro-mid {
+  animation: cosmic-orbit-reverse 22s linear infinite;
+}
+.qm-gyro-inner {
+  animation: cosmic-orbit-spin 16s linear infinite;
+}
+
+/* ---- Đường Dẫn Năng Lượng Plasma & Nút Lưỡi Sáng (Steps / Progress / CTAs) ---- */
+.qm-plasma-bar {
+  background: linear-gradient(90deg, #22d3ee 0%, #818cf8 36%, #c6f24e 68%, #22d3ee 100%);
+  background-size: 220% 100%;
+  box-shadow: 0 0 16px rgb(34 211 238 / 45%);
+  animation: qm-plasma-stream 3.2s linear infinite;
+}
+
+.qm-conduit-pipe {
+  position: relative;
+  overflow: hidden;
+  background: rgb(56 189 248 / 20%);
+}
+.qm-conduit-pipe::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 50%;
+  background: linear-gradient(90deg, transparent, #22d3ee, #c6f24e, transparent);
+  animation: qm-laser-sweep-x 2.2s linear infinite;
+}
+
+.qm-sheen-btn {
+  position: relative;
+  overflow: hidden;
+}
+.qm-sheen-btn::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 36%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 72%) 50%, transparent 100%);
+  animation: qm-sheen-blade 4.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qm-aurora-drift,
+  .qm-assemble,
+  .qm-dock,
+  .qm-forge,
+  .qm-laser-bay::after,
+  .qm-horizon-laser::after,
+  .qm-clamp,
+  .qm-telemetry-beacon,
+  .qm-wave-live,
+  .qm-pistons i,
+  .qm-rail-photon,
+  .qm-gyro-outer,
+  .qm-gyro-mid,
+  .qm-gyro-inner,
+  .qm-plasma-bar,
+  .qm-conduit-pipe::after,
+  .qm-sheen-btn::after {
+    animation: none !important;
+  }
 }

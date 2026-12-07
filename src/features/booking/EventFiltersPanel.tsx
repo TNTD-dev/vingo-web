@@ -2,6 +2,7 @@ import { Calendar, Check, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { EventCategory } from '@/api/generated/model'
+import { QuantumBlueprintRail, QuantumClamps, trackQuantumSpotlight } from '@/design/QuantumAssembly'
 import { cn } from '@/lib/cn'
 import { formatVnd } from '@/lib/money'
 import { formatDateRange, vnDate } from '@/lib/time'
@@ -40,20 +41,30 @@ export function EventFiltersPanel({ filters: f, onChange, now, className }: Prop
   const year = vnDate(now).year
 
   return (
-    <div className={cn('cosmic-card flex flex-col gap-7 rounded-[24px] p-6', className)}>
-      <div className="flex items-center justify-between border-b border-white/10 pb-4">
-        <div className="flex items-center gap-2">
-          <SlidersHorizontal className="size-4 text-agent" aria-hidden />
-          <h2 className="type-h4 text-foreground">Bộ lọc</h2>
+    <div
+      onPointerMove={trackQuantumSpotlight}
+      className={cn('cosmic-card qm-assemble qm-spotlight relative flex flex-col gap-6 rounded-[24px] p-6', className)}
+    >
+      <QuantumClamps variant="plasma" />
+      <div className="flex flex-col gap-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <SlidersHorizontal className="size-4 text-agent" aria-hidden />
+            <h2 className="cosmic-display type-h4 text-foreground">Bộ lọc</h2>
+          </div>
+          <button
+            type="button"
+            disabled={!hasActiveFilters(f)}
+            onClick={() => onChange({ q: f.q, sort: f.sort, available: false })}
+            className="type-caption text-agent hover:underline disabled:pointer-events-none disabled:text-ink-tertiary"
+          >
+            Xoá lọc
+          </button>
         </div>
-        <button
-          type="button"
-          disabled={!hasActiveFilters(f)}
-          onClick={() => onChange({ q: f.q, sort: f.sort, available: false })}
-          className="type-caption text-agent hover:underline disabled:pointer-events-none disabled:text-ink-tertiary"
-        >
-          Xoá lọc
-        </button>
+        <span aria-hidden="true" className="font-mono text-[9px] tracking-[0.18em] text-cyan-300/65 uppercase">
+          CALIBRATION RACK // V2126
+        </span>
+        <QuantumBlueprintRail />
       </div>
 
       <Section title="Thành phố" className="gap-3">
@@ -214,11 +225,8 @@ function PriceSlider({ value, onCommit }: { value?: number; onCommit: (v: number
           {draft >= PRICE_LIMIT ? 'Mọi mức giá' : `≤ ${formatVnd(draft)}`}
         </span>
       </div>
-      <div className="relative h-1.5 rounded-[4px] bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring">
-        <div
-          className="h-1.5 rounded-[4px] bg-linear-to-r from-agent to-sky-400 shadow-[0_0_12px_rgb(198_242_78/0.5)]"
-          style={{ width: `${(draft / PRICE_LIMIT) * 100}%` }}
-        />
+      <div className="relative h-2 rounded-pill bg-muted/90 has-focus-visible:ring-2 has-focus-visible:ring-ring">
+        <div className="qm-plasma-bar h-2 rounded-pill" style={{ width: `${(draft / PRICE_LIMIT) * 100}%` }} />
         <input
           type="range"
           min={0}

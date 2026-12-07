@@ -1,10 +1,9 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { Popover } from 'radix-ui'
-import { CheckCheck } from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useAdminListOrders } from '@/api/generated/endpoints/admin-operations/admin-operations'
 import type { Order } from '@/api/generated/model'
-import { icons } from '@/design/icons'
 import { formatVnd } from '@/lib/money'
 import { elapsedText, initials } from './format'
 import './admin-redesign.css'
@@ -60,7 +59,7 @@ export function AdminNotifications({ triggerClassName = 'admin-bell' }: { trigge
     >
       <Popover.Trigger asChild>
         <button type="button" className={triggerClassName} aria-label={label}>
-          <img src={icons.bell} alt="" width={18} height={18} />
+          <Bell size={18} aria-hidden />
           {unread > 0 && (
             <span className="admin-bell-count" aria-hidden>
               {unread > 9 ? '9+' : unread}

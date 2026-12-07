@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Clock } from 'lucide-react'
+import { ChevronsRight, Clock } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -14,6 +14,13 @@ import { isApiError } from '@/api/problem'
 import { useAuth } from '@/auth/auth-context'
 import { ArrowButton } from '@/design/ArrowButton'
 import { Mascot } from '@/design/Mascot'
+import {
+  QuantumBlueprintRail,
+  QuantumClamps,
+  QuantumGyroCompass,
+  QuantumTelemetryStrip,
+  trackQuantumSpotlight,
+} from '@/design/QuantumAssembly'
 import vnpayLogo from '@/design/brand/vnpay.png'
 import { icons } from '@/design/icons'
 import { StatusBadge } from '@/design/StatusBadge'
@@ -188,55 +195,83 @@ function Checkout({ order }: { order: Order }) {
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex flex-col gap-1">
-          <p className="type-mono-label text-ink-secondary">
-            {'// ĐƠN '}
-            {order.code ? `#${order.code}` : ''} · {order.status}
-          </p>
-          <h1 className="type-h1 text-foreground">Thanh toán</h1>
+      <header className="qm-assemble qm-horizon-laser flex flex-wrap items-end justify-between gap-4 border-b border-cyan-400/16 pb-5">
+        <div className="flex flex-col gap-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <QuantumTelemetryStrip sector="SECTOR 04 // ATOMIC SETTLEMENT" status="TLS 1.3 // LOCKED" />
+            <p className="type-mono-label text-agent">
+              {'// ĐƠN '}
+              {order.code ? `#${order.code}` : ''} · {order.status}
+            </p>
+          </div>
+          <h1 className="cosmic-display cosmic-text-platinum type-h1 font-bold">Thanh toán</h1>
         </div>
         <Steps current={2} />
       </header>
 
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[20px] px-5 py-3.5',
-          expired ? 'bg-danger text-on-ink' : 'cosmic-card border-agent/35 text-foreground',
+          'qm-assemble relative flex flex-col gap-3 overflow-hidden rounded-[22px] px-5 py-4',
+          expired ? 'bg-danger text-on-ink' : 'cosmic-card border-cyan-400/35 text-foreground',
         )}
       >
-        <div className="flex items-center gap-3">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-pill bg-agent">
-            <img src={icons.lock} alt="" className="size-4" />
-          </span>
-          <p className="type-body-m-strong">{expired ? 'Hết thời gian giữ ghế' : holdText}</p>
-        </div>
-        <div className="flex items-center gap-2.5">
-          {order.expires_at && (
-            <span className={cn('type-caption', expired ? 'text-on-ink-secondary' : 'text-ink-secondary')}>
-              {expired ? 'Đã trả ghế lúc' : 'Hết hạn lúc'} {formatTimeRange(order.expires_at)}
+        {!expired && <QuantumClamps variant="lime" />}
+        <div className="relative z-10 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+          <div className="flex items-center gap-3">
+            <span className="relative flex size-9 shrink-0 items-center justify-center rounded-pill bg-agent shadow-[0_0_18px_rgb(34_211_238/0.45)]">
+              {!expired && (
+                <span
+                  aria-hidden="true"
+                  className="cosmic-spin-reverse pointer-events-none absolute -inset-1 rounded-full border border-dashed border-cyan-300/70"
+                />
+              )}
+              <img src={icons.lock} alt="" className="size-4" />
             </span>
-          )}
-          <span
-            className={cn(
-              'rounded-md px-3 py-1.5 font-mono text-[21px] leading-[1.2] tracking-[-0.01em] tabular-nums',
-              expired
-                ? 'bg-black/25 text-on-ink'
-                : 'border border-agent/35 bg-black/55 text-agent shadow-[0_0_20px_rgb(198_242_78/0.2)]',
+            <p className="type-body-m-strong">{expired ? 'Hết thời gian giữ ghế' : holdText}</p>
+          </div>
+          <div className="flex items-center gap-2.5">
+            {order.expires_at && (
+              <span className={cn('type-caption', expired ? 'text-on-ink-secondary' : 'text-ink-secondary')}>
+                {expired ? 'Đã trả ghế lúc' : 'Hết hạn lúc'} {formatTimeRange(order.expires_at)}
+              </span>
             )}
-            role="timer"
-            aria-label="Thời gian giữ ghế còn lại"
-          >
-            {formatCountdown(left)}
-          </span>
+            <span
+              className={cn(
+                'rounded-[10px] px-3.5 py-1.5 font-mono text-[21px] leading-[1.2] tracking-[-0.01em] tabular-nums',
+                expired
+                  ? 'bg-black/25 text-on-ink'
+                  : 'border border-cyan-300/40 bg-[#030714]/85 text-agent shadow-[0_0_22px_rgb(34_211_238/0.25)]',
+              )}
+              role="timer"
+              aria-label="Thời gian giữ ghế còn lại"
+            >
+              {formatCountdown(left)}
+            </span>
+          </div>
         </div>
+        {!expired && (
+          <div aria-hidden="true" className="relative z-10 h-1.5 w-full overflow-hidden rounded-pill bg-cyan-400/12">
+            <div
+              className="qm-plasma-bar h-full rounded-pill transition-[width] duration-700"
+              style={{ width: `${Math.min(100, Math.max(4, (left / 600) * 100))}%` }}
+            />
+          </div>
+        )}
       </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
-          <fieldset disabled={pay.isPending} className="flex min-w-0 flex-col gap-5 rounded-lg bg-surface p-5 sm:p-7">
+          <fieldset
+            disabled={pay.isPending}
+            onPointerMove={trackQuantumSpotlight}
+            className="cosmic-card qm-assemble qm-spotlight relative flex min-w-0 flex-col gap-5 rounded-[24px] p-5 sm:p-7"
+          >
+            <QuantumClamps />
             <div className="flex items-start justify-between gap-4">
-              <h2 className="type-h3 text-foreground">Thông tin người nhận vé</h2>
+              <h2 className="cosmic-display type-h3 text-foreground">Thông tin người nhận vé</h2>
+              <span aria-hidden="true" className="font-mono text-[9px] tracking-[0.16em] text-cyan-300/70 uppercase">
+                BIOMETRIC // PASS
+              </span>
             </div>
             {attendees.isSuccess && attendees.data.length > 0 && (
               <label className="flex min-w-0 flex-col gap-2 type-mono-label text-ink-secondary">
@@ -244,7 +279,7 @@ function Checkout({ order }: { order: Order }) {
                 <select
                   value={selectedId}
                   onChange={(e) => chooseAttendee(e.target.value)}
-                  className="h-[52px] w-full rounded-md border border-line bg-surface px-4 type-body-m text-foreground"
+                  className="h-[52px] w-full rounded-[12px] border border-cyan-400/22 bg-[#040918]/90 px-4 type-body-m text-foreground outline-none focus-visible:border-cyan-300 focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <option value="" disabled>
                     Chọn người đi xem
@@ -284,15 +319,24 @@ function Checkout({ order }: { order: Order }) {
             />
           </fieldset>
 
-          <section className="flex flex-col gap-3.5 rounded-lg bg-surface p-5 sm:p-7">
-            <h2 className="type-h3 text-foreground">Phương thức thanh toán</h2>
-            <div className="flex items-center gap-3.5 rounded-[16px] border-2 border-foreground p-[15px]">
-              <span className="flex h-11 w-14 shrink-0 items-center justify-center rounded-[12px] border border-line bg-white p-1.5">
+          <section
+            onPointerMove={trackQuantumSpotlight}
+            className="cosmic-card qm-assemble qm-spotlight relative flex flex-col gap-4 rounded-[24px] p-5 sm:p-7"
+          >
+            <QuantumClamps variant="plasma" />
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="cosmic-display type-h3 text-foreground">Phương thức thanh toán</h2>
+              <span aria-hidden="true" className="font-mono text-[9px] tracking-[0.16em] text-lime-300/80 uppercase">
+                GATEWAY // ENCRYPTED
+              </span>
+            </div>
+            <div className="flex items-center gap-3.5 rounded-[18px] border border-cyan-300/45 bg-linear-to-r from-cyan-400/12 via-indigo-500/8 to-transparent p-[15px] shadow-[0_0_26px_rgb(34_211_238/0.12)]">
+              <span className="flex h-11 w-14 shrink-0 items-center justify-center rounded-[12px] border border-white/20 bg-white p-1.5 shadow-[0_0_16px_rgb(255_255_255/0.25)]">
                 <img src={vnpayLogo} alt="VNPay" className="max-h-full max-w-full object-contain" />
               </span>
               <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                 <span className="type-body-m-strong text-foreground">Cổng thanh toán VNPay</span>
-                <span className="type-caption text-ink-tertiary">
+                <span className="type-caption text-ink-secondary">
                   Chọn VNPay QR, thẻ ATM nội địa hoặc thẻ quốc tế (Visa, Mastercard, JCB) ở bước tiếp theo
                 </span>
               </span>
@@ -300,15 +344,23 @@ function Checkout({ order }: { order: Order }) {
           </section>
         </div>
 
-        <aside className="flex w-full shrink-0 flex-col gap-[18px] rounded-lg bg-surface p-6 lg:w-[420px]">
+        <aside
+          onPointerMove={trackQuantumSpotlight}
+          className="cosmic-card qm-dock qm-spotlight relative flex w-full shrink-0 flex-col gap-[18px] rounded-[24px] p-6 lg:w-[420px]"
+        >
+          <QuantumClamps variant="lime" />
           <div className="flex items-center gap-3.5">
             {order.event?.poster_url ? (
-              <img src={order.event.poster_url} alt="" className="size-16 shrink-0 rounded-[12px] object-cover" />
+              <img
+                src={order.event.poster_url}
+                alt=""
+                className="size-16 shrink-0 rounded-[12px] border border-cyan-400/25 object-cover"
+              />
             ) : (
               <div className="size-16 shrink-0 rounded-[12px] bg-muted" />
             )}
             <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="type-h4 text-foreground">{order.event?.title}</h2>
+              <h2 className="cosmic-display type-h4 text-foreground">{order.event?.title}</h2>
               <p className="type-caption text-ink-secondary">
                 {[order.showtime?.starts_at && formatEventDateTime(order.showtime.starts_at), order.event?.venue_name]
                   .filter(Boolean)
@@ -316,13 +368,16 @@ function Checkout({ order }: { order: Order }) {
               </p>
             </div>
           </div>
-          <div className="h-px bg-line" />
-          <h3 className="type-mono-label text-ink-secondary">Chi tiết đơn</h3>
-          <ul className="flex flex-col gap-3.5">
+          <QuantumBlueprintRail />
+          <h3 className="type-mono-label text-agent">{'// Chi tiết đơn'}</h3>
+          <ul className="flex flex-col gap-2.5">
             {items.map((item) => {
               const seat = seatLabel(item)
               return (
-                <li key={item.id} className="flex items-center justify-between gap-3">
+                <li
+                  key={item.id}
+                  className="flex items-center justify-between gap-3 rounded-[12px] border border-cyan-400/16 bg-[#040918]/75 px-3.5 py-2.5"
+                >
                   <span className="type-body-m text-ink-secondary">
                     Khu {item.zone}
                     {seat ? ` · ${seat}` : ` · ${item.quantity ?? 1} vé`}
@@ -334,20 +389,22 @@ function Checkout({ order }: { order: Order }) {
               )
             })}
           </ul>
-          <div className="h-px bg-line" />
+          <QuantumBlueprintRail />
           <div className="flex items-center justify-between">
             <span className="type-body-m text-ink-secondary">Tổng cộng</span>
-            <span className="type-h3 text-foreground">{total !== undefined ? formatVnd(total) : '—'}</span>
+            <span className="cosmic-display type-h2 font-bold text-agent">
+              {total !== undefined ? formatVnd(total) : '—'}
+            </span>
           </div>
 
           <button
             type="button"
             disabled={pay.isPending || expired}
             onClick={submit}
-            className="flex items-center gap-5 rounded-md bg-ink py-[5px] pr-6 pl-[5px] text-on-ink outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            className="cosmic-pill-light qm-sheen-btn flex items-center gap-5 rounded-[16px] py-[5px] pr-6 pl-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
           >
-            <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-sm bg-surface">
-              <img src={icons.chevronsRightDark} alt="" className="size-5" />
+            <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-[11px] bg-[#05070d] text-agent">
+              <ChevronsRight className="size-5" aria-hidden />
             </span>
             <span className="type-body-m-strong">
               {pay.isPending
@@ -409,8 +466,8 @@ function Field({
         aria-invalid={Boolean(error)}
         aria-describedby={error ? `${id}-error` : undefined}
         className={cn(
-          'h-[52px] w-full rounded-md border bg-surface px-4 type-body-m text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          error ? 'border-danger' : 'border-line',
+          'h-[52px] w-full rounded-[12px] border bg-[#040918]/90 px-4 type-body-m text-foreground transition-colors outline-none focus-visible:border-cyan-300 focus-visible:ring-2 focus-visible:ring-ring',
+          error ? 'border-danger' : 'border-cyan-400/22 hover:border-cyan-300/40',
         )}
         {...rest}
       />
@@ -443,19 +500,23 @@ function WaitingDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-[480px] gap-5 rounded-xl border-0 bg-canvas p-6">
-        <DialogTitle className="type-h3 text-foreground">Thanh toán qua VNPay</DialogTitle>
+      <DialogContent className="cosmic-terminal relative max-w-[480px] gap-5 overflow-hidden rounded-[24px] p-6">
+        <QuantumClamps />
+        <QuantumGyroCompass className="pointer-events-none absolute -top-12 -right-12 size-48 opacity-45" />
+        <DialogTitle className="cosmic-display relative z-10 type-h3 text-foreground">Thanh toán qua VNPay</DialogTitle>
         <DialogDescription className="sr-only">
           Mở cổng VNPay để hoàn tất thanh toán. Trang sẽ tự cập nhật khi VNPay xác nhận.
         </DialogDescription>
-        <div className="flex flex-col gap-5 rounded-lg bg-surface p-5">
+        <div className="relative z-10 flex flex-col gap-5 rounded-[18px] border border-cyan-400/22 bg-[#040918]/85 p-5">
           <div className="flex items-center justify-between">
-            <span className="type-mono-small text-foreground">VNPay</span>
+            <span className="type-mono-small text-agent">VNPAY // QUANTUM UPLINK</span>
             <StatusBadge tone="warning">PENDING</StatusBadge>
           </div>
           <div className="flex flex-col gap-2">
             <span className="type-mono-small text-ink-tertiary">Tổng thanh toán</span>
-            <span className="type-h1 text-foreground">{total !== undefined ? formatVnd(total) : '—'}</span>
+            <span className="cosmic-display type-h1 text-foreground">
+              {total !== undefined ? formatVnd(total) : '—'}
+            </span>
             <span className="flex items-center gap-1.5 type-body-m text-warning">
               <Clock className="size-4" /> Còn {formatCountdown(left)} để thanh toán
             </span>
@@ -467,7 +528,7 @@ function WaitingDialog({
             <button
               type="button"
               onClick={onOpenGateway}
-              className="rounded-pill bg-ink px-5 py-3 type-body-m-strong text-on-ink outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className="cosmic-pill-light qm-sheen-btn rounded-pill px-5 py-3 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               Mở cổng VNPay
             </button>
@@ -475,7 +536,7 @@ function WaitingDialog({
               type="button"
               disabled={cancelling}
               onClick={onCancel}
-              className="rounded-pill border border-line bg-surface px-5 py-3 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              className="cosmic-pill-dark rounded-pill px-5 py-3 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
             >
               {cancelling ? 'Đang huỷ…' : 'Huỷ đơn'}
             </button>

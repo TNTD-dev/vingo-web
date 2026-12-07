@@ -16,6 +16,13 @@ import { newIdempotencyKey } from '@/api/idempotency'
 import { isApiError } from '@/api/problem'
 import { useAuth } from '@/auth/auth-context'
 import { Mascot } from '@/design/Mascot'
+import {
+  QuantumBlueprintRail,
+  QuantumClamps,
+  QuantumGyroCompass,
+  QuantumTelemetryStrip,
+  trackQuantumSpotlight,
+} from '@/design/QuantumAssembly'
 import { icons } from '@/design/icons'
 import { Skeleton } from '@/design/ui/skeleton'
 import { cn } from '@/lib/cn'
@@ -312,30 +319,38 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
 
   return (
     <div className="flex flex-col gap-7">
-      <header className="flex flex-wrap items-end justify-between gap-4">
+      <header className="qm-assemble qm-horizon-laser flex flex-wrap items-end justify-between gap-4 border-b border-cyan-400/16 pb-5">
         <div className="flex min-w-0 items-center gap-4">
           <button
             type="button"
             aria-label="Quay lại"
             onClick={() => navigate(`/events/${event.id}`)}
-            className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-surface outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="cosmic-pill-dark flex size-11 shrink-0 items-center justify-center rounded-pill text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <img src={icons.chevronLeft} alt="" className="size-[18px]" />
+            <img src={icons.chevronLeft} alt="" className="size-[18px] invert" />
           </button>
-          <div className="flex min-w-0 flex-col gap-1">
-            <p className="truncate type-mono-label text-ink-secondary">
-              {'// '}
-              {title.toUpperCase()}
-              {showtime?.starts_at && ` · ${formatShortDateTime(showtime.starts_at)}`}
-            </p>
-            <h1 className="type-h1 text-foreground">Chọn chỗ ngồi</h1>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <QuantumTelemetryStrip sector="SECTOR 03 // TACTICAL SEAT RADAR" status="VECTOR LOCK // 2D" />
+              <p className="truncate type-mono-label text-agent">
+                {'// '}
+                {title.toUpperCase()}
+                {showtime?.starts_at && ` · ${formatShortDateTime(showtime.starts_at)}`}
+              </p>
+            </div>
+            <h1 className="cosmic-display cosmic-text-platinum type-h1 font-bold">Chọn chỗ ngồi</h1>
           </div>
         </div>
         <Steps current={1} />
       </header>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <section className="flex min-w-0 flex-1 flex-col gap-4 rounded-lg bg-surface p-4 sm:p-7">
+        <section
+          onPointerMove={trackQuantumSpotlight}
+          className="cosmic-card qm-assemble qm-spotlight qm-laser-bay relative flex min-w-0 flex-1 flex-col gap-4 rounded-[26px] p-4 sm:p-7"
+        >
+          <QuantumClamps />
+          <QuantumGyroCompass className="pointer-events-none absolute top-1/2 left-1/2 size-80 -translate-x-1/2 -translate-y-1/2 opacity-20" />
           {availability.isError || (svg.isError && !availability.data) ? (
             <Message
               inline
@@ -406,19 +421,23 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
           )}
         </section>
 
-        <aside className="cosmic-card flex w-full shrink-0 flex-col gap-5 rounded-[24px] p-6 lg:w-[400px]">
+        <aside
+          onPointerMove={trackQuantumSpotlight}
+          className="cosmic-card qm-dock qm-spotlight relative flex w-full shrink-0 flex-col gap-5 rounded-[24px] p-6 lg:w-[404px]"
+        >
+          <QuantumClamps variant={count > 0 ? 'lime' : 'cyan'} />
           <div className="flex items-center gap-3.5">
             {event.poster_mobile_url || event.poster_desktop_url ? (
               <img
                 src={event.poster_mobile_url ?? event.poster_desktop_url}
                 alt=""
-                className="size-16 shrink-0 rounded-md object-cover"
+                className="size-16 shrink-0 rounded-[12px] border border-cyan-400/25 object-cover"
               />
             ) : (
-              <div className="size-16 shrink-0 rounded-md bg-muted" />
+              <div className="size-16 shrink-0 rounded-[12px] bg-muted" />
             )}
             <div className="flex min-w-0 flex-col gap-1">
-              <h2 className="type-h4 text-foreground">{title}</h2>
+              <h2 className="cosmic-display type-h4 text-foreground">{title}</h2>
               <p className="type-caption text-ink-secondary">
                 {[showtime?.starts_at && formatEventDateTime(showtime.starts_at), event.venue?.name]
                   .filter(Boolean)
@@ -426,7 +445,30 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
               </p>
             </div>
           </div>
-          <div className="h-px bg-line" />
+
+          {/* Lò phản ứng dung lượng vé (Quantum Capacity Reactor Cells) */}
+          <div aria-hidden="true" className="flex flex-col gap-1.5">
+            <div className="flex items-center justify-between font-mono text-[9.5px] tracking-[0.16em] text-cyan-300/75 uppercase">
+              <span>QUANTUM SLOT REACTOR</span>
+              <span>{`${count}/${max} SLOTS`}</span>
+            </div>
+            <div className="grid grid-cols-8 gap-1.5">
+              {Array.from({ length: Math.min(Math.max(max, 1), 8) }, (_, idx) => {
+                const filled = idx < Math.round((count / Math.max(max, 1)) * Math.min(Math.max(max, 1), 8))
+                return (
+                  <span
+                    key={idx}
+                    className={cn(
+                      'h-1.5 rounded-pill transition-all duration-300',
+                      filled ? 'qm-plasma-bar' : 'bg-cyan-400/12',
+                    )}
+                  />
+                )
+              })}
+            </div>
+          </div>
+
+          <QuantumBlueprintRail />
 
           {count > 0 ? (
             <Selection
@@ -496,7 +538,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
             type="button"
             disabled={!body || hold.isPending}
             onClick={submitHold}
-            className="cosmic-pill-light flex items-center gap-4 rounded-[16px] py-[5px] pr-6 pl-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+            className="cosmic-pill-light qm-sheen-btn flex items-center gap-4 rounded-[16px] py-[5px] pr-6 pl-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
           >
             <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-[11px] bg-[#05070d] text-agent">
               <ChevronsRight className="size-5" aria-hidden />
@@ -566,8 +608,10 @@ function MapHead({
       aria-pressed={tierFilter === key}
       onClick={() => onFilter(key)}
       className={cn(
-        'rounded-pill px-3.5 py-2 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        tierFilter === key ? 'bg-ink text-on-ink' : 'bg-canvas text-foreground hover:bg-muted',
+        'rounded-pill border px-3.5 py-2 type-body-m-strong transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        tierFilter === key
+          ? 'border-transparent bg-linear-to-r from-cyan-400 to-indigo-400 text-[#020617] shadow-[0_0_20px_rgb(34_211_238/0.35)]'
+          : 'border-cyan-400/20 bg-[#050b1b]/85 text-foreground hover:border-cyan-300/45',
       )}
     >
       {label}
@@ -745,27 +789,33 @@ function Selection({
       </div>
 
       {picks.map((p) => (
-        <div key={p.seatId} className="flex items-center gap-3 rounded-md bg-canvas p-3">
-          <span className="size-3.5 shrink-0 rounded-[4px] bg-ink" />
+        <div
+          key={p.seatId}
+          className="qm-dock flex items-center gap-3 rounded-[14px] border border-cyan-400/25 bg-[#050b1a]/90 p-3 shadow-[0_0_20px_rgb(34_211_238/0.08)]"
+        >
+          <span className="size-3.5 shrink-0 rounded-[4px] bg-agent shadow-[0_0_10px_#22d3ee]" />
           <div className="flex min-w-0 flex-1 flex-col gap-0.5">
             <span className="truncate type-body-m-strong text-foreground">
               Khu {p.zoneName.replace(/-T\d+$/, '')} · Hàng {p.row} · Ghế {String(p.number).padStart(2, '0')}
             </span>
             <span className="type-caption text-ink-tertiary">{p.tierName ?? 'Ghế tiêu chuẩn'}</span>
           </div>
-          <span className="shrink-0 type-body-m-strong text-foreground">{formatVnd(p.price)}</span>
+          <span className="shrink-0 type-body-m-strong text-agent">{formatVnd(p.price)}</span>
           <button
             type="button"
             aria-label={`Bỏ ghế ${p.row}${p.number}`}
             onClick={() => onRemove(p.seatId)}
-            className="flex size-6 shrink-0 items-center justify-center rounded-pill text-ink-secondary outline-none hover:bg-surface focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex size-6 shrink-0 items-center justify-center rounded-pill text-ink-secondary outline-none hover:bg-rose-500/15 hover:text-rose-300 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <X className="size-3.5" />
           </button>
         </div>
       ))}
       {standings.map((standing) => (
-        <div key={standing.zoneId} className="flex items-center justify-between gap-3 rounded-md bg-canvas p-3.5">
+        <div
+          key={standing.zoneId}
+          className="qm-dock flex items-center justify-between gap-3 rounded-[14px] border border-cyan-400/25 bg-[#050b1a]/90 p-3.5 shadow-[0_0_20px_rgb(34_211_238/0.08)]"
+        >
           <div className="flex flex-col gap-0.5">
             <span className="type-body-m-strong text-foreground">
               Khu {standing.zoneName.replace(/-T\d+$/, '')} · Đứng

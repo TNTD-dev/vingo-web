@@ -1,5 +1,5 @@
 import { ArrowRight, Calendar, ChevronRight, ChevronsRight, Heart, MapPin, Share2, Sparkles } from 'lucide-react'
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
 
@@ -8,6 +8,13 @@ import type { EventDetail, Showtime } from '@/api/generated/model'
 import { isApiError } from '@/api/problem'
 import { ArrowButton } from '@/design/ArrowButton'
 import { Mascot } from '@/design/Mascot'
+import {
+  QuantumBlueprintRail,
+  QuantumClamps,
+  QuantumGyroCompass,
+  QuantumTelemetryStrip,
+  trackQuantumSpotlight,
+} from '@/design/QuantumAssembly'
 import { StatusBadge } from '@/design/StatusBadge'
 import { Skeleton } from '@/design/ui/skeleton'
 import { cn } from '@/lib/cn'
@@ -72,7 +79,11 @@ function EventDetailView({ event }: { event: EventDetail }) {
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="cosmic-card relative flex min-h-[470px] flex-col justify-end gap-8 overflow-hidden rounded-[28px] p-5 sm:p-10 lg:flex-row lg:items-end lg:justify-between">
+      <section
+        onPointerMove={trackQuantumSpotlight}
+        className="cosmic-card qm-assemble qm-spotlight qm-laser-bay relative flex min-h-[480px] flex-col justify-end gap-8 overflow-hidden rounded-[28px] p-5 sm:p-10 lg:flex-row lg:items-end lg:justify-between"
+      >
+        <QuantumClamps />
         <picture className="absolute inset-0">
           {event.poster_mobile_url && <source media="(max-width: 639px)" srcSet={event.poster_mobile_url} />}
           {poster ? (
@@ -81,10 +92,12 @@ function EventDetailView({ event }: { event: EventDetail }) {
             <div className="size-full bg-surface" />
           )}
         </picture>
-        <div className="absolute inset-0 bg-linear-to-b from-[#030408]/25 via-[#030408]/60 to-[#030408]/95" />
+        <div className="absolute inset-0 bg-linear-to-b from-[#02040a]/30 via-[#02040a]/65 to-[#02040a]/96" />
+        <QuantumGyroCompass className="pointer-events-none absolute -top-12 -right-10 hidden size-72 opacity-60 lg:block" />
 
-        <div className="relative flex min-w-0 flex-col items-start gap-5">
-          <div className="flex flex-wrap gap-2">
+        <div className="relative z-10 flex min-w-0 flex-col items-start gap-5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <QuantumTelemetryStrip sector="SECTOR 02 // EVENT HOLODECK" status="TELEMETRY // LIVE" />
             {event.category && (
               <StatusBadge tone="dark" className="!bg-agent !text-[#04060c]">
                 {CATEGORY_LABEL[event.category].toUpperCase()}
@@ -112,12 +125,19 @@ function EventDetailView({ event }: { event: EventDetail }) {
           </div>
         </div>
 
-        <div className="cosmic-nav-pill relative flex w-full shrink-0 flex-col gap-2 rounded-[22px] p-2.5 lg:w-[352px]">
-          <div className="flex flex-col gap-1.5 rounded-[16px] border border-white/10 bg-black/55 p-5">
-            <span className="type-mono-label text-agent">{'// GIÁ KHỞI ĐIỂM'}</span>
+        <div className="cosmic-nav-pill qm-dock relative z-10 flex w-full shrink-0 flex-col gap-2.5 rounded-[22px] p-2.5 lg:w-[362px]">
+          <QuantumClamps variant="lime" />
+          <div className="flex flex-col gap-2 rounded-[16px] border border-cyan-400/20 bg-[#030714]/75 p-5">
+            <div className="flex items-center justify-between">
+              <span className="type-mono-label text-agent">{'// GIÁ KHỞI ĐIỂM'}</span>
+              <span aria-hidden="true" className="font-mono text-[9px] tracking-[0.16em] text-lime-300/80">
+                DOCK // READY
+              </span>
+            </div>
             <span className="cosmic-display type-h1 font-bold text-white">
               {from !== undefined ? formatVnd(from) : '—'}
             </span>
+            <QuantumBlueprintRail />
             <span className="type-caption text-ink-secondary">
               {[tiers.length > 0 && `${tiers.length} hạng vé`, maxPerOrder && `tối đa ${maxPerOrder} vé/đơn`]
                 .filter(Boolean)
@@ -129,7 +149,7 @@ function EventDetailView({ event }: { event: EventDetail }) {
               type="button"
               disabled={!seatsPath}
               onClick={() => seatsPath && navigate(seatsPath)}
-              className="cosmic-pill-light flex min-w-0 flex-1 items-center gap-3 rounded-[14px] py-[5px] pr-4 pl-[5px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:gap-4 sm:pr-6"
+              className="cosmic-pill-light qm-sheen-btn flex min-w-0 flex-1 items-center gap-3 rounded-[14px] py-[5px] pr-4 pl-[5px] whitespace-nowrap outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 sm:gap-4 sm:pr-6"
             >
               <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-[10px] bg-[#05070d] text-agent">
                 <ChevronsRight className="size-5" aria-hidden />
@@ -201,6 +221,7 @@ function EventDetailView({ event }: { event: EventDetail }) {
             <div key={s.id} className="flex flex-col gap-3">
               <ShowtimeRow
                 showtime={s}
+                index={i}
                 active={s.id === selected?.id}
                 seatsLeft={s.id === selected?.id ? seatsLeft : undefined}
                 onPick={() => setPicked(s.id)}
@@ -258,7 +279,15 @@ function IconTile({
 }
 
 function Card({ children }: { children: ReactNode }) {
-  return <div className="cosmic-card flex flex-col gap-4 rounded-[24px] p-5 sm:p-8">{children}</div>
+  return (
+    <div
+      onPointerMove={trackQuantumSpotlight}
+      className="cosmic-card qm-assemble qm-spotlight relative flex flex-col gap-4 rounded-[24px] p-5 sm:p-8"
+    >
+      <QuantumClamps />
+      {children}
+    </div>
+  )
 }
 
 type TierRow = { id?: string; name?: string; price?: number; seatsLeft?: number }
@@ -280,7 +309,11 @@ function TiersCard({
   const rows: TierRow[] = zones?.length ? groupByTier(zones) : fallback
   if (!loading && rows.length === 0) return null
   return (
-    <div className="cosmic-card flex flex-col rounded-[24px] p-5 sm:p-8">
+    <div
+      onPointerMove={trackQuantumSpotlight}
+      className="cosmic-card qm-assemble qm-spotlight relative flex flex-col rounded-[24px] p-5 sm:p-8"
+    >
+      <QuantumClamps variant="plasma" />
       <div className="flex items-start justify-between gap-4 pb-4">
         <h2 className="type-mono-label text-agent">{'// Hạng vé & khu'}</h2>
         <span className="type-caption text-ink-tertiary">Giá đã gồm VAT</span>
@@ -327,11 +360,13 @@ function groupByTier(
 
 function ShowtimeRow({
   showtime: s,
+  index = 0,
   active,
   seatsLeft,
   onPick,
 }: {
   showtime: Showtime
+  index?: number
   active: boolean
   seatsLeft?: number
   onPick: () => void
@@ -340,6 +375,7 @@ function ShowtimeRow({
   const status = SHOWTIME_STATUS[s.status ?? ''] ?? SHOWTIME_STATUS.FINISHED
   const selectable = isSelectable(s)
   const soldOut = s.status === 'ON_SALE' && s.sold_out
+  const staggerStyle = { '--qm-delay': `${Math.min(index, 8) * 65}ms` } as CSSProperties
   const note =
     s.status === 'FINISHED'
       ? 'Đã diễn ra'
@@ -355,10 +391,13 @@ function ShowtimeRow({
 
   const body = (
     <>
+      <QuantumClamps variant={active ? 'lime' : 'cyan'} />
       <div
         className={cn(
           'flex h-20 w-[72px] shrink-0 flex-col items-center justify-center rounded-[14px] transition-colors',
-          active ? 'bg-agent text-on-ink shadow-[0_0_24px_rgb(198_242_78/0.35)]' : 'bg-white/[0.05]',
+          active
+            ? 'bg-agent text-on-ink shadow-[0_0_26px_rgb(34_211_238/0.45)]'
+            : 'border border-cyan-400/15 bg-white/[0.05]',
         )}
       >
         {box && (
@@ -372,7 +411,7 @@ function ShowtimeRow({
         )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-1.5 text-left">
-        <span className="type-h4 tracking-[-0.02em] text-foreground">
+        <span className="cosmic-display type-h4 tracking-[-0.02em] text-foreground">
           {s.starts_at ? formatTimeRange(s.starts_at, s.ends_at) : '—'}
         </span>
         <span className="flex flex-wrap items-center gap-2">
@@ -381,24 +420,36 @@ function ShowtimeRow({
         </span>
       </div>
       {active && (
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-pill bg-agent text-on-ink shadow-[0_0_16px_rgb(198_242_78/0.4)]">
+        <span className="relative flex size-11 shrink-0 items-center justify-center rounded-pill bg-agent text-on-ink shadow-[0_0_20px_rgb(34_211_238/0.5)]">
+          <span
+            aria-hidden="true"
+            className="cosmic-spin-reverse pointer-events-none absolute -inset-1 rounded-full border border-dashed border-cyan-300/65"
+          />
           <ChevronRight className="size-[18px]" aria-hidden />
         </span>
       )}
     </>
   )
 
-  const base = 'cosmic-card flex items-center gap-4 rounded-[22px] p-4 transition-all'
-  if (!selectable) return <div className={cn(base, 'opacity-65')}>{body}</div>
+  const base =
+    'cosmic-card qm-dock qm-spotlight group relative flex items-center gap-4 rounded-[22px] p-4 transition-all'
+  if (!selectable)
+    return (
+      <div style={staggerStyle} className={cn(base, 'opacity-65')}>
+        {body}
+      </div>
+    )
   return (
     <button
       type="button"
+      style={staggerStyle}
       aria-pressed={active}
+      onPointerMove={trackQuantumSpotlight}
       onClick={onPick}
       className={cn(
         base,
         'w-full outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active ? 'border-agent/65 shadow-[0_0_32px_rgb(198_242_78/0.14)]' : 'hover:border-white/25',
+        active ? 'border-agent/75 shadow-[0_0_36px_rgb(34_211_238/0.18)]' : 'hover:border-cyan-300/35',
       )}
     >
       {body}

@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
-import { X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { Link } from 'react-router'
 import { useAdminListOrders, useAdminListTickets } from '@/api/generated/endpoints/admin-operations/admin-operations'
 import { useListAdminEvents } from '@/api/generated/endpoints/admin-catalog/admin-catalog'
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/design/ui/dialog'
-import { icons } from '@/design/icons'
 /** Phạm vi tìm trong một danh sách: chip “Trong: …”; xoá chip hoặc Ctrl+K thì tìm toàn hệ thống. */
 export type SearchScope = { label: string; placeholder: string; value: string; onChange: (value: string) => void }
 
@@ -42,7 +41,7 @@ export function AdminSearch({ scope }: { scope?: SearchScope }) {
           setOpen(true)
         }}
       >
-        <img src={icons.search} alt="" width={16} height={16} />
+        <Search className="size-4 shrink-0 text-cyan-300/80" aria-hidden />
         {inScope && (
           <span className="wz-scope-chip">
             Trong: {scope.label}

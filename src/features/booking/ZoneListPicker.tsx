@@ -54,17 +54,19 @@ export function ZoneListPicker({ showtimeId, zones, selected, standingZoneIds, o
                   } else setOpenId(z.zone_id)
                 }}
                 className={cn(
-                  'flex w-full items-center justify-between gap-3 rounded-md px-4 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
-                  active ? 'bg-ink text-on-ink' : 'bg-canvas hover:bg-muted',
+                  'qm-assemble flex w-full items-center justify-between gap-3 rounded-[14px] border px-4 py-3 text-left transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40',
+                  active
+                    ? 'border-cyan-300/70 bg-linear-to-r from-cyan-400/22 to-indigo-500/18 text-white shadow-[0_0_24px_rgb(34_211_238/0.2)]'
+                    : 'border-cyan-400/16 bg-[#050b1b]/85 text-foreground hover:border-cyan-300/45 hover:bg-cyan-400/[0.07]',
                 )}
               >
                 <span className="flex min-w-0 flex-col gap-0.5">
                   <span className="truncate type-body-m-strong">{z.name}</span>
-                  <span className={cn('type-caption', active ? 'text-on-ink-secondary' : 'text-ink-tertiary')}>
+                  <span className={cn('type-caption', active ? 'text-cyan-200/85' : 'text-ink-tertiary')}>
                     {soldOut ? 'Hết chỗ' : `Còn ${z.seats_left} chỗ`}
                   </span>
                 </span>
-                <span className="shrink-0 type-body-m-strong">{z.tier ? formatVnd(z.tier.price) : ''}</span>
+                <span className="shrink-0 type-body-m-strong text-agent">{z.tier ? formatVnd(z.tier.price) : ''}</span>
               </button>
             </li>
           )
@@ -72,7 +74,7 @@ export function ZoneListPicker({ showtimeId, zones, selected, standingZoneIds, o
       </ul>
 
       {open && (
-        <div className="flex flex-col gap-3 rounded-md border border-line p-4">
+        <div className="qm-assemble flex flex-col gap-3 rounded-[18px] border border-cyan-400/25 bg-[#040917]/85 p-4">
           {seatmap.isPending ? (
             <Skeleton className="h-32 rounded-md" aria-busy="true" />
           ) : seatmap.isError || !zoneMap ? (

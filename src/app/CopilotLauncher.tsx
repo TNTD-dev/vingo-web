@@ -1,7 +1,8 @@
 import { MessageSquareText, X } from 'lucide-react'
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Link } from 'react-router'
-import { MascotLive } from '@/design/MascotLive'
+
+import { QuantumAtomMark } from '@/design/Logo'
 import { cn } from '@/lib/cn'
 
 type Position = { x: number; y: number }
@@ -24,7 +25,7 @@ function readPosition(): Position | null {
     const saved = JSON.parse(localStorage.getItem(POSITION_KEY) ?? 'null') as Position | null
     if (saved && [saved.x, saved.y].every((value) => Number.isFinite(value) && value >= 0 && value <= 1)) return saved
   } catch {
-    // The default position also works when storage is unavailable.
+    // Default position fallback
   }
   return null
 }
@@ -56,9 +57,9 @@ function clampPosition(placement: Placement, dx: number, dy: number): Position {
   }
 }
 
-// Percentages keep the same relative placement when the window or launcher changes size.
 const insetPosition = (fraction: number) => `calc(${fraction * 100}% + ${INSET}px - ${2 * fraction * INSET}px)`
 
+/** Quả Cầu Lõi Copilot Kéo Thả Vật Lý trên màn Quản Trị. */
 export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
   const [position, setPosition] = useState(readPosition)
   const [labelHidden, setLabelHidden] = useState(readLabelHidden)
@@ -79,9 +80,9 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
     const animation = element.animate(
       [
         { transform: `translateY(${-distance}px)`, offset: 0, easing: 'cubic-bezier(0.45, 0, 0.85, 0.5)' },
-        { transform: 'translateY(0)', offset: fallMs / duration, easing: 'ease-out' },
+        { transform: `translateY(0)`, offset: fallMs / duration, easing: 'ease-out' },
         { transform: `translateY(${-bounce}px)`, offset: (fallMs + 70) / duration, easing: 'ease-in' },
-        { transform: 'translateY(0)', offset: 1 },
+        { transform: `translateY(0)`, offset: 1 },
       ],
       duration,
     )
@@ -99,7 +100,7 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
       if (next) localStorage.setItem(POSITION_KEY, JSON.stringify(next))
       else localStorage.removeItem(POSITION_KEY)
     } catch {
-      // The launcher still moves for the current visit.
+      // Keep in-memory position
     }
   }
 
@@ -135,7 +136,7 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
     try {
       event.currentTarget.setPointerCapture(event.pointerId)
     } catch {
-      // Pointer capture can be unavailable after an interrupted gesture.
+      // Ignore pointer capture interruption
     }
   }
 
@@ -182,7 +183,7 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
     try {
       localStorage.setItem(LABEL_KEY, hidden ? '1' : '0')
     } catch {
-      // The preference still applies for the current visit.
+      // Keep in-memory preference
     }
   }
 
@@ -190,7 +191,7 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
   return (
     <div
       ref={elementRef}
-      className={cn('group fixed z-40 w-max', compact ? 'right-4 bottom-3' : 'right-3 bottom-3 sm:right-5 sm:bottom-5')}
+      className={cn('group fixed z-40 w-max', compact ? 'right-4 bottom-3' : 'right-3 bottom-3 sm:right-6 sm:bottom-6')}
       style={
         position
           ? {
@@ -208,8 +209,8 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
         aria-label="Mở Copilot"
         aria-description="Kéo hoặc dùng phím mũi tên để di chuyển. Nhấn Home để về góc mặc định."
         className={cn(
-          'flex cursor-grab touch-none items-center rounded-lg select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
-          compact && !labelHidden && 'rounded-md border border-line bg-surface px-3 py-2 text-xs shadow-float',
+          'flex cursor-grab touch-none items-center gap-2.5 rounded-full select-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing',
+          compact && !labelHidden && 'cosmic-pill-dark rounded-pill px-4 py-2 text-xs text-cyan-100',
         )}
         draggable={false}
         onDragStart={(event) => event.preventDefault()}
@@ -232,14 +233,25 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
         ) : (
           <>
             {!labelHidden && (
-              <span className="mr-1 hidden items-center gap-2 rounded-[16px] border border-line bg-surface py-2.5 pr-2.5 pl-3.5 shadow-float sm:flex">
-                <span className="type-body-m-strong">Mở Copilot</span>
+              <span className="cosmic-terminal hidden flex-col rounded-[14px] px-3.5 py-2 sm:flex">
+                <span className="font-mono text-[9px] tracking-[0.14em] text-cyan-300 uppercase">
+                  OPS_COPILOT // ⌘J
+                </span>
+                <span className="type-body-m-strong text-foreground">Mở Copilot</span>
               </span>
             )}
-            <MascotLive
-              mood="rest"
-              className={compact ? 'size-12 drop-shadow-md' : 'size-[72px] drop-shadow-md sm:size-[91px]'}
-            />
+            <span
+              className={cn(
+                'relative flex items-center justify-center rounded-full border border-cyan-400/45 bg-[#040a1c]/90 shadow-[0_0_36px_rgb(34_211_238/0.4)] backdrop-blur-xl transition-transform duration-300 group-hover:scale-105',
+                compact ? 'size-12' : 'size-[68px] sm:size-[76px]',
+              )}
+            >
+              <span
+                aria-hidden
+                className="cosmic-spin-reverse pointer-events-none absolute inset-1 rounded-full border border-dashed border-cyan-300/35"
+              />
+              <QuantumAtomMark className={cn('cosmic-spin-slow', compact ? 'size-7' : 'size-10 sm:size-11')} />
+            </span>
           </>
         )}
       </Link>
@@ -249,7 +261,7 @@ export function CopilotLauncher({ compact = false }: { compact?: boolean }) {
         aria-label={labelAction}
         title={labelAction}
         className={cn(
-          'absolute -top-2 right-0 size-7 place-items-center rounded-full border border-line bg-surface text-ink-secondary opacity-0 shadow-float group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
+          'absolute -top-2 right-0 size-7 place-items-center rounded-full border border-cyan-400/35 bg-[#060d20] text-cyan-200 opacity-0 shadow-float group-focus-within:opacity-100 group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100',
           compact ? 'grid' : 'hidden sm:grid',
         )}
       >

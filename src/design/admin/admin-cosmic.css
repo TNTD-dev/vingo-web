@@ -1,0 +1,1030 @@
+/*
+ * VINGO ADMIN — YEAR 2126 ORBITAL MISSION CONTROL HUD (v3.5 KINETIC EDITION)
+ * Đồng bộ toàn diện hệ thống Quản trị (/admin/*), Copilot (/admin/copilot) và Check-in (/checkin)
+ * theo ngôn ngữ thiết kế Trạm Chỉ Huy Lượng Tử 100 Năm Tương Lai (2126 Sci-Fi Telemetry & Holography).
+ */
+
+/* ==========================================================================
+   1. KEYFRAMES KHOA HỌC VIỄN TƯỞNG 2126 (GPU-ACCELERATED)
+   ========================================================================== */
+
+@keyframes admin-holo-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0) scale(0.992);
+    filter: brightness(1.35);
+  }
+  65% {
+    opacity: 1;
+    filter: brightness(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+    filter: brightness(1);
+  }
+}
+
+@keyframes admin-laser-horizon {
+  0% {
+    transform: translateX(-110%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(240%);
+    opacity: 0;
+  }
+}
+
+@keyframes admin-sidebar-beam {
+  0% {
+    transform: translateY(-120%);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.95;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(360%);
+    opacity: 0;
+  }
+}
+
+@keyframes admin-holo-scan {
+  0%,
+  18% {
+    transform: translateY(-130%);
+    opacity: 0;
+  }
+  32% {
+    opacity: 0.65;
+  }
+  68% {
+    opacity: 0.45;
+  }
+  85%,
+  100% {
+    transform: translateY(340%);
+    opacity: 0;
+  }
+}
+
+@keyframes admin-atom-orbit {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes admin-wave-flow {
+  from {
+    stroke-dashoffset: 120;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes admin-beacon-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgb(198 242 78 / 65%);
+  }
+  55% {
+    transform: scale(1.12);
+    box-shadow: 0 0 0 7px rgb(198 242 78 / 0%);
+  }
+}
+
+@keyframes admin-alert-shockwave {
+  0% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 55%);
+  }
+  70% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 14px rgb(251 191 36 / 0%);
+  }
+  100% {
+    transform: scale(0.95);
+    box-shadow: 0 0 0 0 rgb(251 191 36 / 0%);
+  }
+}
+
+@keyframes admin-plasma-flow {
+  0% {
+    background-position: 0% 50%;
+  }
+  100% {
+    background-position: 200% 50%;
+  }
+}
+
+@keyframes admin-bar-rise {
+  from {
+    opacity: 0;
+    transform: scaleY(0.06);
+  }
+  to {
+    opacity: 0.92;
+    transform: scaleY(1);
+  }
+}
+
+@keyframes admin-cta-sheen {
+  0%,
+  62% {
+    transform: translateX(-160%) skewX(-24deg);
+  }
+  100% {
+    transform: translateX(280%) skewX(-24deg);
+  }
+}
+
+@keyframes admin-aurora-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: translate3d(-50%, 10px, 0) scale(1.06);
+  }
+}
+
+@keyframes admin-standby-wave {
+  0%,
+  100% {
+    transform: translateX(0) scaleY(0.85);
+  }
+  50% {
+    transform: translateX(-18px) scaleY(1.22);
+  }
+}
+
+/* ==========================================================================
+   2. KHUNG TRẠM CHỈ HUY & SIDEBAR QUỸ ĐẠO 2126
+   ========================================================================== */
+
+.admin {
+  position: relative;
+  isolation: isolate;
+  background: transparent;
+  color: var(--vg-text-primary);
+}
+
+.admin-orbital-aurora {
+  animation: admin-aurora-breathe 9s ease-in-out infinite;
+}
+
+.admin-sidebar {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(90% 45% at 50% 0%, rgb(34 211 238 / 14%) 0%, transparent 70%),
+    linear-gradient(180deg, rgb(8 15 34 / 90%) 0%, rgb(3 6 16 / 96%) 100%) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgb(56 189 248 / 26%);
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 22%),
+    0 24px 64px rgb(0 0 0 / 78%),
+    0 0 42px rgb(34 211 238 / 9%);
+  backdrop-filter: blur(36px) saturate(175%);
+}
+
+/* Tia dữ liệu photon chạy dọc mép phải Sidebar */
+.admin-sidebar::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 1.5px;
+  height: 28%;
+  pointer-events: none;
+  background: linear-gradient(180deg, transparent 0%, #22d3ee 48%, #c6f24e 75%, transparent 100%);
+  box-shadow: 0 0 12px rgb(34 211 238 / 80%);
+  animation: admin-sidebar-beam 6.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.admin-sidebar-top {
+  gap: 8px;
+  align-items: center;
+}
+
+.admin-sidebar-brand {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.admin-brand-logo svg,
+.admin-brand-gyro {
+  animation: admin-atom-orbit 18s linear infinite;
+}
+
+.admin-nav-label {
+  color: rgb(103 232 249 / 74%) !important;
+  letter-spacing: 0.14em;
+  font-weight: 500;
+}
+
+.admin-nav-link {
+  position: relative;
+  overflow: hidden;
+  color: rgb(203 218 245 / 74%) !important;
+  border: 1px solid transparent;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 200ms ease,
+    color 200ms ease,
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.admin-nav-link:hover {
+  color: #f8fafc !important;
+  background: rgb(34 211 238 / 10%) !important;
+  border-color: rgb(56 189 248 / 24%);
+  transform: translateX(3px);
+}
+
+.admin-nav-link:hover svg {
+  filter: drop-shadow(0 0 8px rgb(34 211 238 / 75%));
+}
+
+.admin-nav-link[aria-current='page'] {
+  color: #ecfeff !important;
+  background: linear-gradient(
+    90deg,
+    rgb(34 211 238 / 22%) 0%,
+    rgb(99 102 241 / 12%) 60%,
+    rgb(34 211 238 / 18%) 100%
+  ) !important;
+  background-size: 200% 100% !important;
+  animation: admin-plasma-flow 5s linear infinite;
+  border-color: rgb(34 211 238 / 46%);
+  box-shadow:
+    inset 3px 0 0 #22d3ee,
+    0 0 26px rgb(34 211 238 / 18%);
+  font-weight: 500;
+}
+
+.admin-nav-link[aria-current='page'] svg {
+  color: #67e8f9 !important;
+  filter: drop-shadow(0 0 8px rgb(34 211 238 / 85%));
+}
+
+.admin-sidebar-toggle {
+  flex: 0 0 auto;
+  color: rgb(186 230 253 / 82%) !important;
+  border: 1px solid rgb(56 189 248 / 16%);
+  border-radius: 10px;
+  transition:
+    background 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    color 180ms ease;
+}
+.admin-sidebar-toggle:hover {
+  color: #ffffff !important;
+  background: rgb(34 211 238 / 16%) !important;
+  border-color: rgb(34 211 238 / 45%);
+  box-shadow: 0 0 16px rgb(34 211 238 / 22%);
+}
+
+.admin-sidebar-user {
+  border-top: 1px solid rgb(56 189 248 / 16%) !important;
+  color: #f8fafc !important;
+}
+
+.admin-nav-tip {
+  background: #060d20 !important;
+  color: #ecfeff !important;
+  border: 1px solid rgb(34 211 238 / 35%);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 75%);
+}
+
+.admin-mobile-bar {
+  background: rgb(6 12 26 / 88%) !important;
+  border: 1px solid rgb(56 189 248 / 22%);
+  border-radius: 18px;
+  padding: 10px 14px;
+  backdrop-filter: blur(24px);
+}
+
+.admin-mobile-nav {
+  background: linear-gradient(180deg, #070f24 0%, #030612 100%) !important;
+  color: #f8fafc !important;
+  border-right: 1px solid rgb(56 189 248 / 25%) !important;
+}
+
+/* ==========================================================================
+   3. TIÊU ĐỀ TRANG & OSCILLOSCOPE TELEMETRY 2126
+   ========================================================================== */
+
+.admin-header {
+  position: relative;
+  overflow: hidden;
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgb(56 189 248 / 18%);
+  animation: admin-holo-enter 460ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* Tia laser quét ngang đường chân trời dưới Header */
+.admin-header::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 38%;
+  height: 1.5px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #22d3ee 45%, #c6f24e 68%, transparent 100%);
+  box-shadow: 0 0 14px rgb(34 211 238 / 85%);
+  animation: admin-laser-horizon 4.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.admin-header h1 {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: -0.02em;
+  background: linear-gradient(180deg, #ffffff 0%, #dbeafe 58%, #7dd3fc 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 24px rgb(34 211 238 / 16%));
+}
+
+.admin-caption {
+  color: #67e8f9 !important;
+  letter-spacing: 0.12em;
+}
+
+/* Dải sóng lượng tử thời gian thực cạnh Caption */
+.admin-telemetry-hud {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgb(6 14 32 / 78%);
+  border: 1px solid rgb(34 211 238 / 28%);
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 14%),
+    0 0 18px rgb(34 211 238 / 10%);
+}
+
+.admin-telemetry-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #c6f24e;
+  animation: admin-beacon-pulse 2.1s ease-in-out infinite;
+}
+
+.admin-telemetry-wave {
+  width: 64px;
+  height: 14px;
+  overflow: visible;
+}
+
+.admin-wave-track {
+  stroke: rgb(56 189 248 / 24%);
+  stroke-width: 1.1;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.admin-wave-pulse {
+  stroke: #22d3ee;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 28 92;
+  filter: drop-shadow(0 0 4px rgb(34 211 238 / 90%));
+  animation: admin-wave-flow 2.2s linear infinite;
+}
+
+.admin-telemetry-tag {
+  font: 500 9px/1 var(--font-mono);
+  letter-spacing: 0.16em;
+  color: rgb(186 230 253 / 82%);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   4. HOLOGRAPHIC PANELS — NGÀM NGẮM HUD, SPOTLIGHT CON TRỎ & QUÉT LASER
+   ========================================================================== */
+
+.admin-panel {
+  --holo-x: 50%;
+  --holo-y: 0%;
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      420px circle at var(--holo-x) var(--holo-y),
+      rgb(34 211 238 / 13%),
+      rgb(129 140 248 / 5%) 42%,
+      transparent 72%
+    ),
+    radial-gradient(80% 55% at 50% 0%, rgb(34 211 238 / 9%) 0%, transparent 72%),
+    linear-gradient(155deg, rgb(12 20 42 / 86%) 0%, rgb(5 9 21 / 94%) 65%, rgb(3 5 13 / 97%) 100%) !important;
+  border: 1px solid rgb(56 189 248 / 22%);
+  border-radius: 22px;
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 18%),
+    0 22px 56px rgb(0 0 0 / 68%);
+  backdrop-filter: blur(22px);
+  animation: admin-holo-enter 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  transition:
+    transform 260ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 240ms ease,
+    box-shadow 260ms ease;
+}
+
+.admin-panel:hover {
+  border-color: rgb(34 211 238 / 42%);
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 28%),
+    0 26px 64px rgb(0 0 0 / 74%),
+    0 0 32px rgb(34 211 238 / 12%);
+}
+
+.admin-stats > .admin-panel:hover {
+  transform: translate3d(0, -3px, 0);
+}
+
+/* Staggered Materialization cho các khối thẻ trên trang */
+.admin-stats > .admin-panel:nth-child(1),
+.overview-dashboard-grid > .admin-panel:nth-child(1) {
+  animation-delay: 55ms;
+}
+.admin-stats > .admin-panel:nth-child(2),
+.overview-dashboard-grid > .admin-panel:nth-child(2) {
+  animation-delay: 110ms;
+}
+.admin-stats > .admin-panel:nth-child(3),
+.overview-dashboard-grid > .admin-panel:nth-child(3) {
+  animation-delay: 165ms;
+}
+.admin-stats > .admin-panel:nth-child(4),
+.overview-dashboard-grid > .admin-panel:nth-child(4) {
+  animation-delay: 220ms;
+}
+.overview-dashboard-grid > .admin-panel:nth-child(5) {
+  animation-delay: 275ms;
+}
+
+/* Chùm sáng quét Hologram mỏng chạy dọc bên trong Panel */
+.admin-panel::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 36%;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(34 211 238 / 4.5%) 48%,
+    rgb(103 232 249 / 9%) 50%,
+    transparent 100%
+  );
+  opacity: 0;
+  animation: admin-holo-scan 8.5s ease-in-out infinite;
+}
+
+.admin-stats > .admin-panel:nth-child(2)::after {
+  animation-delay: 1.8s;
+}
+.admin-stats > .admin-panel:nth-child(3)::after {
+  animation-delay: 3.6s;
+}
+.admin-stats > .admin-panel:nth-child(4)::after {
+  animation-delay: 5.4s;
+}
+
+/* 4 Ngàm ngắm L-Corner chuẩn Trạm Vũ Trụ 2126 */
+.admin-panel-reticle {
+  pointer-events: none;
+  position: absolute;
+  inset: 8px;
+  border-radius: 15px;
+  background:
+    linear-gradient(90deg, rgb(34 211 238 / 55%) 0 10px, transparent 10px) top left / 24px 1.5px no-repeat,
+    linear-gradient(180deg, rgb(34 211 238 / 55%) 0 10px, transparent 10px) top left / 1.5px 24px no-repeat,
+    linear-gradient(270deg, rgb(34 211 238 / 55%) 0 10px, transparent 10px) top right / 24px 1.5px no-repeat,
+    linear-gradient(180deg, rgb(34 211 238 / 55%) 0 10px, transparent 10px) top right / 1.5px 24px no-repeat,
+    linear-gradient(90deg, rgb(129 140 248 / 45%) 0 10px, transparent 10px) bottom left / 24px 1.5px no-repeat,
+    linear-gradient(0deg, rgb(129 140 248 / 45%) 0 10px, transparent 10px) bottom left / 1.5px 24px no-repeat,
+    linear-gradient(270deg, rgb(129 140 248 / 45%) 0 10px, transparent 10px) bottom right / 24px 1.5px no-repeat,
+    linear-gradient(0deg, rgb(129 140 248 / 45%) 0 10px, transparent 10px) bottom right / 1.5px 24px no-repeat;
+  opacity: 0.58;
+  transition: opacity 220ms ease;
+}
+
+.admin-panel:hover > .admin-panel-reticle {
+  opacity: 1;
+}
+
+.admin-panel h2 {
+  font-family: var(--font-display);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.admin-stat-value,
+.overview-chart-total {
+  font-family: var(--font-display);
+  font-weight: 700 !important;
+  background: linear-gradient(180deg, #ffffff 0%, #bae6fd 65%, #67e8f9 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 0 18px rgb(34 211 238 / 22%));
+}
+
+/* ==========================================================================
+   5. Ô TÌM KIẾM, CHIP PHẠM VI, CHUÔNG THÔNG BÁO & NÚT LỆNH SHEEN
+   ========================================================================== */
+
+.admin-search {
+  background: rgb(7 13 28 / 88%) !important;
+  border: 1px solid rgb(56 189 248 / 24%) !important;
+  box-shadow: inset 0 1px 0 rgb(186 230 253 / 12%);
+  backdrop-filter: blur(20px);
+  transition:
+    border-color 200ms ease,
+    box-shadow 200ms ease;
+}
+.admin-search:focus-within {
+  border-color: rgb(34 211 238 / 72%) !important;
+  box-shadow: 0 0 26px rgb(34 211 238 / 24%);
+}
+
+/* Fix chip "Trong: Đơn hàng" / "Trong: Vé" trước đây dùng nền trắng --vg-bg-inverse */
+.wz-scope-chip {
+  background: linear-gradient(135deg, rgb(34 211 238 / 22%) 0%, rgb(99 102 241 / 20%) 100%) !important;
+  border: 1px solid rgb(34 211 238 / 45%) !important;
+  color: #ecfeff !important;
+  box-shadow: 0 0 14px rgb(34 211 238 / 18%);
+}
+.wz-scope-chip button {
+  color: #bae6fd !important;
+}
+.wz-scope-chip button:hover {
+  background: rgb(34 211 238 / 24%) !important;
+  color: #ffffff !important;
+}
+
+.admin-bell {
+  background: rgb(7 13 28 / 88%) !important;
+  border: 1px solid rgb(56 189 248 / 24%) !important;
+  color: #bae6fd !important;
+  transition:
+    transform 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.admin-bell:hover {
+  transform: translateY(-1px);
+  border-color: rgb(34 211 238 / 65%) !important;
+  box-shadow: 0 0 22px rgb(34 211 238 / 24%);
+  color: #ffffff !important;
+}
+
+.admin-action {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(135deg, #ecfeff 0%, #bae6fd 50%, #e0e7ff 100%) !important;
+  color: #020617 !important;
+  border: 1px solid rgb(255 255 255 / 88%) !important;
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 0 28px rgb(34 211 238 / 34%),
+    0 8px 24px rgb(0 0 0 / 55%);
+  font-weight: 600;
+  transition:
+    transform 200ms cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 200ms ease;
+}
+.admin-action:hover {
+  transform: translateY(-1.5px);
+  box-shadow:
+    inset 0 2px 0 #ffffff,
+    0 0 38px rgb(34 211 238 / 50%),
+    0 12px 28px rgb(0 0 0 / 62%);
+}
+.admin-action:not(.admin-action-secondary)::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 38%;
+  height: 100%;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, rgb(255 255 255 / 72%) 50%, transparent 100%);
+  animation: admin-cta-sheen 4.8s ease-in-out infinite;
+}
+.admin-action .admin-action-icon {
+  background: #030816 !important;
+  color: #22d3ee !important;
+}
+
+.admin-action.admin-action-secondary {
+  background: linear-gradient(180deg, rgb(14 24 48 / 90%) 0%, rgb(6 11 24 / 96%) 100%) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgb(56 189 248 / 28%) !important;
+  box-shadow: inset 0 1px 0 rgb(186 230 253 / 18%);
+}
+.admin-action.admin-action-secondary .admin-action-icon {
+  background: rgb(34 211 238 / 16%) !important;
+  color: #67e8f9 !important;
+}
+
+/* ==========================================================================
+   6. THẺ CẢNH BÁO TÁC CHIẾN 2126 (ĐƠN CẦN XỬ LÝ / ORDER REVIEW)
+   ========================================================================== */
+
+.admin-attention,
+.admin-summary.is-attention {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(65% 90% at 0% 50%, rgb(251 191 36 / 16%) 0%, transparent 68%),
+    radial-gradient(55% 85% at 100% 50%, rgb(34 211 238 / 12%) 0%, transparent 65%),
+    linear-gradient(135deg, rgb(20 17 12 / 94%) 0%, rgb(9 16 34 / 96%) 55%, rgb(4 9 22 / 98%) 100%) !important;
+  color: #f8fafc !important;
+  border: 1px solid rgb(251 191 36 / 44%) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(253 230 138 / 22%),
+    0 22px 54px rgb(0 0 0 / 72%),
+    0 0 36px rgb(251 191 36 / 12%);
+  animation: admin-holo-enter 500ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.admin-attention::after,
+.admin-summary.is-attention::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 42%;
+  height: 2px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent 0%, #fbbf24 45%, #c6f24e 70%, transparent 100%);
+  box-shadow: 0 0 16px rgb(251 191 36 / 85%);
+  animation: admin-laser-horizon 3.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.admin-attention-icon {
+  background: linear-gradient(135deg, #fde047 0%, #f59e0b 100%) !important;
+  color: #020617 !important;
+  box-shadow: 0 0 24px rgb(251 191 36 / 45%);
+  animation: admin-alert-shockwave 2.4s ease-out infinite;
+}
+
+.admin-attention-caption,
+.admin-summary-caption {
+  color: #fde047 !important;
+  letter-spacing: 0.12em;
+}
+
+.admin-attention-title,
+.admin-summary.is-attention .admin-summary-title {
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: #ffffff !important;
+}
+
+.admin-attention-sub,
+.admin-summary.is-attention .admin-summary-text {
+  color: rgb(203 218 245 / 82%) !important;
+}
+
+.admin-attention-action {
+  background: linear-gradient(135deg, #d9f99d 0%, #c6f24e 55%, #38bdf8 100%) !important;
+  color: #020617 !important;
+  font-weight: 700 !important;
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 26px rgb(198 242 78 / 36%);
+  transition:
+    transform 180ms ease,
+    box-shadow 180ms ease;
+}
+.admin-attention-action:hover {
+  transform: translateY(-1.5px) scale(1.02);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 0 34px rgb(198 242 78 / 55%);
+  filter: none !important;
+}
+
+/* ==========================================================================
+   7. BẢNG DỮ LIỆU, TABS, BIỂU ĐỒ LASER, STANDBY HOLOGRAM & THANH PLASMA
+   ========================================================================== */
+
+.admin-table th {
+  color: rgb(125 211 252 / 78%) !important;
+  letter-spacing: 0.1em;
+}
+.admin-table td {
+  border-top-color: rgb(56 189 248 / 12%) !important;
+}
+.admin-table tbody tr {
+  transition: background 160ms ease;
+}
+.admin-table tbody tr:hover {
+  background: rgb(34 211 238 / 7%) !important;
+}
+
+.admin-orderrow {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    background 180ms ease,
+    border-color 180ms ease;
+}
+.admin-orderrow:hover {
+  transform: translateX(3px);
+  background: rgb(34 211 238 / 8%) !important;
+}
+
+.admin-tabs button,
+.admin-zone-tabs button {
+  background: rgb(9 16 34 / 85%) !important;
+  border: 1px solid rgb(56 189 248 / 18%);
+  color: rgb(203 218 245 / 80%);
+  transition:
+    background 180ms ease,
+    color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+.admin-tabs button[aria-pressed='true'],
+.admin-zone-tabs button[aria-pressed='true'],
+.admin-segment button[aria-pressed='true'] {
+  background: linear-gradient(135deg, #22d3ee 0%, #38bdf8 55%, #818cf8 100%) !important;
+  color: #020617 !important;
+  border-color: transparent !important;
+  font-weight: 600;
+  box-shadow: 0 0 20px rgb(34 211 238 / 34%);
+}
+
+.admin-toolbar-row .admin-tabs button {
+  border-radius: 999px !important;
+  padding: 8px 14px !important;
+}
+
+.admin-segment {
+  background: rgb(4 9 22 / 90%) !important;
+  border: 1px solid rgb(56 189 248 / 20%);
+}
+
+/* Biểu đồ SVG & cột dữ liệu phát sáng mọc từ trục X */
+.overview-chart-gridline {
+  stroke: rgb(56 189 248 / 14%) !important;
+}
+.overview-chart-label {
+  fill: rgb(148 163 184 / 85%) !important;
+}
+.overview-chart-column {
+  fill: url(#vg-bar-quantum) !important;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: admin-bar-rise 680ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  filter: drop-shadow(0 0 10px rgb(34 211 238 / 32%));
+  transition:
+    opacity 160ms ease,
+    filter 160ms ease;
+}
+.overview-chart-column:hover,
+.overview-chart-column[data-active] {
+  fill: url(#vg-bar-active) !important;
+  opacity: 1;
+  filter: drop-shadow(0 0 16px rgb(198 242 78 / 65%));
+}
+
+/* Màn hình Hologram Standby khi biểu đồ chưa có giao dịch trong kỳ */
+.overview-chart-standby {
+  position: relative;
+  margin-top: 14px;
+  padding: 26px 20px 24px;
+  border-radius: 18px;
+  background: radial-gradient(65% 80% at 50% 50%, rgb(34 211 238 / 9%) 0%, transparent 72%), rgb(4 9 22 / 72%);
+  border: 1px dashed rgb(56 189 248 / 24%);
+  text-align: center;
+  overflow: hidden;
+}
+
+.overview-standby-holo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.overview-standby-svg {
+  width: min(100%, 540px);
+  height: 86px;
+}
+
+.overview-standby-wave {
+  transform-origin: center;
+  filter: drop-shadow(0 0 10px rgb(34 211 238 / 65%));
+  animation: admin-standby-wave 4.2s ease-in-out infinite;
+}
+
+.overview-standby-wave-alt {
+  transform-origin: center;
+  animation: admin-standby-wave 5.6s ease-in-out infinite reverse;
+}
+
+.overview-standby-tag {
+  font: 500 10px/1.4 var(--font-mono);
+  letter-spacing: 0.18em;
+  color: rgb(103 232 249 / 72%);
+}
+
+.overview-chart-standby .overview-chart-empty {
+  margin: 0;
+  padding: 0;
+  min-height: 0;
+  color: var(--vg-text-secondary);
+}
+
+/* Dòng chảy năng lượng Plasma trên các thanh tiến độ */
+.overview-meter,
+.admin-meter {
+  background: rgb(4 9 22 / 88%) !important;
+  border: 1px solid rgb(56 189 248 / 16%);
+}
+.overview-meter span,
+.admin-meter i {
+  background: linear-gradient(90deg, #22d3ee 0%, #818cf8 38%, #c6f24e 68%, #22d3ee 100%) !important;
+  background-size: 220% 100% !important;
+  box-shadow: 0 0 14px rgb(34 211 238 / 45%);
+  animation: admin-plasma-flow 3.6s linear infinite;
+}
+
+.admin-plot-bar {
+  background: linear-gradient(180deg, #22d3ee 0%, #6366f1 100%) !important;
+  transform-origin: bottom;
+  animation: admin-bar-rise 620ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.admin-plot-bar.is-previous,
+.admin-chart .admin-chart-bar.is-previous,
+.admin-chart-legend .previous {
+  background: rgb(148 163 184 / 24%) !important;
+}
+.admin-plot-col.is-today .admin-plot-bar:not(.is-previous) {
+  background: #c6f24e !important;
+  box-shadow: 0 0 16px rgb(198 242 78 / 45%);
+}
+
+/* ==========================================================================
+   8. Ô NHẬP LIỆU, WIZARD, LỊCH & ĐỒNG BỘ TOÀN BỘ TOKEN TỐI
+   ========================================================================== */
+
+.admin-field input,
+.admin-field select,
+.admin-field textarea,
+.admin-input,
+.admin-filter-select {
+  color-scheme: dark;
+  background-color: rgb(4 9 22 / 85%) !important;
+  border: 1px solid rgb(56 189 248 / 22%) !important;
+  color: #f8fafc !important;
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+/* Mũi tên Select màu Cyan phát sáng thay vì #1a1a1a tối chìm */
+.admin select:not([multiple]) {
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%2338bdf8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 14px center !important;
+  background-size: 14px 14px !important;
+}
+
+.admin-field input:focus,
+.admin-field select:focus,
+.admin-field textarea:focus,
+.admin-input:focus {
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 20px rgb(34 211 238 / 18%);
+  outline: none;
+}
+
+.admin-dialog,
+.admin.admin-notifications,
+.admin.admin-picker {
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgb(34 211 238 / 12%) 0%, transparent 70%),
+    linear-gradient(165deg, #091229 0%, #040814 100%) !important;
+  border: 1px solid rgb(56 189 248 / 28%) !important;
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 22%),
+    0 32px 80px rgb(0 0 0 / 85%) !important;
+  backdrop-filter: blur(32px);
+}
+
+/* Đồng bộ các phần tử Wizard, Lịch, Timeline trước đây dựa trên --vg-bg-inverse */
+.wz-step-dot[data-state='active'],
+.wz-chip[data-tone='dark'],
+.admin-picker-done,
+.admin-calendar-grid button[aria-selected='true'],
+.admin-time button[aria-pressed='true'] {
+  background: linear-gradient(135deg, #22d3ee 0%, #818cf8 100%) !important;
+  border-color: transparent !important;
+  color: #020617 !important;
+  font-weight: 600 !important;
+  box-shadow: 0 0 16px rgb(34 211 238 / 32%);
+}
+
+.admin-backlink:hover {
+  background: rgb(34 211 238 / 16%) !important;
+  border-color: rgb(34 211 238 / 45%) !important;
+  color: #ecfeff !important;
+}
+
+.admin-stat-button[aria-pressed='true'] {
+  border-color: #22d3ee !important;
+  box-shadow: 0 0 24px rgb(34 211 238 / 18%);
+}
+
+.admin-legend-dot,
+.admin-hline i {
+  background: #22d3ee !important;
+  box-shadow: 0 0 10px rgb(34 211 238 / 55%);
+}
+
+.admin-review-warning,
+.admin-seat-warning {
+  background: rgb(251 191 36 / 10%) !important;
+  border: 1px solid rgb(251 191 36 / 38%) !important;
+  color: #fde68a !important;
+}
+
+.admin-seat-legend .blocked,
+.admin-seat-legend .sold {
+  background: #1e293b !important;
+}
+.admin-seat-legend .held {
+  background: rgb(251 191 36 / 55%) !important;
+}
+
+/* Fix chữ phụ dùng class `text-muted` trên OverviewPage */
+.admin .text-muted {
+  color: var(--vg-text-tertiary) !important;
+}
+
+/* ==========================================================================
+   9. TÔN TRỌNG PREFERS-REDUCED-MOTION
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-orbital-aurora,
+  .admin-sidebar::after,
+  .admin-brand-logo svg,
+  .admin-brand-gyro,
+  .admin-nav-link[aria-current='page'],
+  .admin-header,
+  .admin-header::after,
+  .admin-telemetry-dot,
+  .admin-wave-pulse,
+  .admin-panel,
+  .admin-panel::after,
+  .admin-action:not(.admin-action-secondary)::after,
+  .admin-attention,
+  .admin-attention::after,
+  .admin-summary.is-attention::after,
+  .admin-attention-icon,
+  .overview-chart-column,
+  .overview-standby-wave,
+  .overview-standby-wave-alt,
+  .overview-meter span,
+  .admin-meter i,
+  .admin-plot-bar {
+    animation: none !important;
+  }
+}

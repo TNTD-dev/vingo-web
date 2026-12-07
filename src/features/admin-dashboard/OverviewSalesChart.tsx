@@ -41,7 +41,38 @@ export function OverviewSalesChart({ points }: { points: Point[] }) {
       </div>
       <p className="overview-chart-total">{formatValue(total)}</p>
       {!points.length ? (
-        <p className="overview-chart-empty">Chưa có giao dịch trong kỳ.</p>
+        <div className="overview-chart-standby">
+          <div aria-hidden="true" className="overview-standby-holo">
+            <svg viewBox="0 0 640 120" fill="none" className="overview-standby-svg">
+              <defs>
+                <linearGradient id="vg-standby-beam" x1="0" y1="0" x2="640" y2="0" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stopColor="#22d3ee" stopOpacity="0" />
+                  <stop offset="35%" stopColor="#22d3ee" stopOpacity="0.65" />
+                  <stop offset="50%" stopColor="#c6f24e" stopOpacity="0.9" />
+                  <stop offset="65%" stopColor="#818cf8" stopOpacity="0.65" />
+                  <stop offset="100%" stopColor="#818cf8" stopOpacity="0" />
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="30" x2="640" y2="30" stroke="rgb(56 189 248 / 0.1)" strokeDasharray="4 6" />
+              <line x1="0" y1="60" x2="640" y2="60" stroke="rgb(56 189 248 / 0.16)" />
+              <line x1="0" y1="90" x2="640" y2="90" stroke="rgb(56 189 248 / 0.1)" strokeDasharray="4 6" />
+              <path
+                className="overview-standby-wave"
+                d="M0 60 Q 40 24, 80 60 T 160 60 T 240 60 T 320 60 T 400 60 T 480 60 T 560 60 T 640 60"
+                stroke="url(#vg-standby-beam)"
+                strokeWidth="2"
+              />
+              <path
+                className="overview-standby-wave-alt"
+                d="M0 60 Q 55 88, 110 60 T 220 60 T 330 60 T 440 60 T 550 60 T 640 60"
+                stroke="rgb(129 140 248 / 0.38)"
+                strokeWidth="1.2"
+              />
+            </svg>
+            <span className="overview-standby-tag">QUANTUM TELEMETRY STANDBY // AWAITING SIGNAL</span>
+          </div>
+          <p className="overview-chart-empty">Chưa có giao dịch trong kỳ.</p>
+        </div>
       ) : (
         <>
           <div className="overview-sales-plot">
@@ -50,6 +81,18 @@ export function OverviewSalesChart({ points }: { points: Point[] }) {
               role="img"
               aria-label={`${metric === 'revenue' ? 'Doanh thu' : 'Số vé bán'} theo thời gian`}
             >
+              <defs>
+                <linearGradient id="vg-bar-quantum" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#67e8f9" />
+                  <stop offset="48%" stopColor="#22d3ee" />
+                  <stop offset="100%" stopColor="#6366f1" stopOpacity="0.65" />
+                </linearGradient>
+                <linearGradient id="vg-bar-active" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#ecfccb" />
+                  <stop offset="38%" stopColor="#c6f24e" />
+                  <stop offset="100%" stopColor="#22d3ee" stopOpacity="0.85" />
+                </linearGradient>
+              </defs>
               <title>{metric === 'revenue' ? 'Doanh thu' : 'Số vé bán'} trong khoảng đã chọn</title>
               {[0, 1, 2, 3, 4].map((tick) => {
                 const value = (ceiling * tick) / 4

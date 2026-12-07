@@ -3,6 +3,12 @@ import { Link, useParams } from 'react-router'
 
 import { useListMyTickets } from '@/api/generated/endpoints/tickets/tickets'
 import { ArrowButton } from '@/design/ArrowButton'
+import {
+  QuantumClamps,
+  QuantumGyroCompass,
+  QuantumTelemetryStrip,
+  trackQuantumSpotlight,
+} from '@/design/QuantumAssembly'
 import { TicketCard } from '@/design/ticket/TicketCard'
 import { useResendTicket } from '@/design/ticket/useResendTicket'
 import { Skeleton } from '@/design/ui/skeleton'
@@ -57,14 +63,22 @@ export default function OrderSuccessPage() {
 
   return (
     <div className="flex flex-col gap-7">
-      <section className="cosmic-card relative flex flex-col items-center gap-5 overflow-hidden rounded-[30px] px-6 py-12 text-center sm:px-12 sm:py-16">
+      <section
+        onPointerMove={trackQuantumSpotlight}
+        className="cosmic-card qm-assemble qm-spotlight qm-laser-bay relative flex flex-col items-center gap-5 overflow-hidden rounded-[30px] px-6 py-12 text-center sm:px-12 sm:py-16"
+      >
+        <QuantumClamps variant="lime" />
         <div
           aria-hidden
-          className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-agent/20 blur-3xl"
+          className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-agent/22 blur-3xl"
         />
-        <span className="relative flex size-[72px] items-center justify-center rounded-pill bg-agent shadow-agent-glow">
-          <Check className="size-9 stroke-[3] text-[#04060c]" aria-hidden />
-        </span>
+        <QuantumTelemetryStrip sector="SECTOR 05 // PHOTON TICKET FORGE" status="ISSUED // VERIFIED" />
+        <div className="relative my-2 flex items-center justify-center">
+          <QuantumGyroCompass className="pointer-events-none absolute size-52 opacity-75" />
+          <span className="relative flex size-[76px] items-center justify-center rounded-pill bg-agent shadow-agent-glow">
+            <Check className="size-9 stroke-[3] text-[#04060c]" aria-hidden />
+          </span>
+        </div>
         <h1 className="cosmic-display cosmic-text-platinum relative type-display-l font-bold max-sm:!text-[40px] max-sm:!leading-[1.1] max-sm:!tracking-[-1.6px]">
           Thanh toán thành công
         </h1>

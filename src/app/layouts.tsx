@@ -33,11 +33,11 @@ export function BuyerLayout() {
   const ownScroll = onEvents !== null || onTickets !== null || onOrders !== null
   const page = (
     <div className="cosmic-theme relative isolate flex min-h-dvh flex-col overflow-x-clip bg-canvas pb-16 text-foreground">
-      {/* Trường sao 3D & Lưới Thiên Văn cố định phía sau toàn bộ các trang Buyer */}
+      {/* Trường sao 3D, Radar Quỹ Đạo 2126 & Lưới Thiên Văn cố định phía sau toàn bộ các trang Buyer */}
       <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
-        <CosmicCanvas variant="ambient" density={1.05} />
+        <CosmicCanvas variant="command" density={1.15} className="opacity-80" />
         <div className="cosmic-grid-bg absolute inset-0 opacity-75" />
-        <div className="absolute -top-52 left-1/2 h-[540px] w-[1080px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(34_211_238/0.12),rgb(99_102_241/0.08),transparent)] blur-3xl" />
+        <div className="qm-aurora-drift absolute -top-52 left-1/2 h-[560px] w-[1140px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(34_211_238/0.14),rgb(99_102_241/0.1),transparent)] blur-3xl" />
       </div>
 
       <TelemetryBar />
@@ -54,13 +54,21 @@ export function BuyerLayout() {
 }
 
 export function CopilotLayout() {
+  useCosmicDocumentTheme(true)
   useCopilotShortcut('/admin')
   return (
-    <div className="relative isolate flex h-dvh min-h-[560px] flex-col gap-3 bg-canvas sm:gap-4">
-      <AdminNav mode="copilot" />
-      <main className="flex min-h-0 flex-1 flex-col">
-        <Outlet />
-      </main>
+    <div className="cosmic-theme relative isolate flex h-dvh min-h-[560px] flex-col overflow-hidden bg-canvas text-foreground">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <CosmicCanvas variant="singularity" density={1.1} />
+        <div className="cosmic-grid-bg absolute inset-0 opacity-65" />
+      </div>
+      <TelemetryBar />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1 sm:gap-3.5">
+        <AdminNav mode="copilot" />
+        <main className="relative z-10 flex min-h-0 flex-1 flex-col">
+          <Outlet />
+        </main>
+      </div>
     </div>
   )
 }
@@ -162,10 +170,9 @@ export function AuthLayout() {
 }
 
 export function PlainLayout() {
-  const onCheckin = useMatch('/checkin') !== null
-  useCosmicDocumentTheme(!onCheckin)
+  useCosmicDocumentTheme(true)
   return (
-    <main className={cn('flex min-h-dvh flex-col', !onCheckin && 'cosmic-theme bg-canvas text-foreground')}>
+    <main className="cosmic-theme flex min-h-dvh flex-col bg-canvas text-foreground">
       <Outlet />
     </main>
   )
