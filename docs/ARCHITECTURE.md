@@ -70,25 +70,25 @@ Giá trị `VITE_*` nằm trong bundle nếu code dùng chúng. Caddy runtime đ
 
 ## Components & Responsibilities
 
-| Component           | Responsibility                                                                      |
-| ------------------- | ----------------------------------------------------------------------------------- |
-| App and Auth        | Route, layout, React Query provider, bootstrap phiên, guard Buyer/Admin.            |
-| Booking and Account | Event discovery, chọn chỗ, checkout, điều hướng VNPay, đọc đơn/vé và chỉnh hồ sơ.   |
-| Admin               | Dashboard, venue layout, event setup, đơn, vé, audit, check-in và Copilot.          |
-| Chat and Blocks     | Transport chat, reducer, conversation history, block registry, form và UI xác nhận. |
-| API and Realtime    | Orval REST client với mutator dùng chung, SSE nghiệp vụ và cập nhật cache.          |
-| Seat Map and Design | SVG tương tác dùng lại cho Buyer, chat và Admin, cùng UI primitives.                |
+| Component           | Responsibility                                                                                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| App and Auth        | Route, layout, React Query provider, bootstrap phiên, guard Buyer/Admin.                                                                                   |
+| Booking and Account | Event discovery, chọn chỗ, checkout, điều hướng VNPay, đọc đơn/vé và chỉnh hồ sơ.                                                                          |
+| Admin               | Dashboard, venue layout, event setup, đơn, vé, audit, check-in và Copilot.                                                                                 |
+| Chat and Blocks     | Transport chat, reducer, conversation history (`HistorySidebar` và `?c=` query sync), block registry (gồm 3 `payload.view` override), form và UI xác nhận. |
+| API and Realtime    | Orval REST client với mutator dùng chung, SSE nghiệp vụ và cập nhật cache.                                                                                 |
+| Seat Map and Design | SVG tương tác dùng lại cho Buyer, chat và Admin, cùng UI primitives.                                                                                       |
 
 ### Route and Ownership Map
 
-| Surface                    | Route and behavior                                                                                                                           |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Entry and identity         | `/`, `/login`, `/register`, `/verify-otp`, `/forgot-password`, `/reset-password` và `/auth/google`. `/admin/login` redirect tới login chung. |
-| Discovery and seats        | `/events`, chi tiết event và `/events/:eventId/showtimes/:showtimeId/seats` có thể đọc trước login. Tạo hold cần phiên hợp lệ.               |
-| Buyer account and checkout | Routes đơn, payment return, vé, `/me` và `/me/security` qua auth guard. Backend kiểm ownership cho mỗi lần đọc/ghi.                          |
-| Buyer chat                 | `/vingo` có public welcome; gửi tin và thao tác hội thoại thật cần phiên.                                                                    |
-| Admin tools                | `/admin` và `/admin/copilot` kiểm role ADMIN; catalog, venue, giá, audit, report, order và ticket ops nằm trong admin shell.                 |
-| Gate operations            | `/checkin` và `/admin/checkin` dùng UI soát vé cho ADMIN. API kiểm quyền trước khi đổi trạng thái vé.                                        |
+| Surface                    | Route and behavior                                                                                                                                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Entry and identity         | `/` và `/login` (qua `EntryRedirect` tự chuyển `ADMIN` vào portal), `/register`, `/verify-otp`, `/forgot-password`, `/reset-password` (redirect sang `/forgot-password`) và `/auth/google`. `/admin/login` redirect tới login chung. |
+| Discovery and seats        | `/events`, chi tiết event và `/events/:eventId/showtimes/:showtimeId/seats` có thể đọc trước login. Tạo hold cần phiên hợp lệ.                                                                                                       |
+| Buyer account and checkout | Routes đơn, payment return, vé, `/me` và `/me/security` qua auth guard. Backend kiểm ownership cho mỗi lần đọc/ghi.                                                                                                                  |
+| Buyer chat                 | `/vingo` có public welcome; gửi tin và thao tác hội thoại thật cần phiên.                                                                                                                                                            |
+| Admin tools                | `/admin` và `/admin/copilot` kiểm role ADMIN; catalog, venue, giá, audit, report, order và ticket ops nằm trong admin shell.                                                                                                         |
+| Gate operations            | `/checkin` và `/admin/checkin` dùng UI soát vé cho ADMIN. API kiểm quyền trước khi đổi trạng thái vé.                                                                                                                                |
 
 Route components lazy load qua React Router. App shell giữ layout và providers; điều hướng nội bộ thay màn hình. Static Caddy fallback giúp refresh deep link chạy qua cùng router.
 
@@ -162,14 +162,14 @@ sequenceDiagram
 
 Xem cách xác định state khi UI bị cũ sau reconnect, mất confirm response hoặc VNPay return ở [Event Delivery and UI Recovery](https://github.com/TNTD-dev/vingo-backend/blob/develop/docs/system/appendix/CRITICAL_FLOWS.md#event-delivery-and-ui-recovery).
 
-| Boundary           | Current behavior                                                                                                                                                                                    |
-| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Chat request       | `useChat` tạo/lấy một conversation, gửi `command_id`, text, tùy trường hợp `selection`, `visible_action`, `upload_ids` và draft. Chặn mở mutation stream thứ hai khi stream hiện tại còn hoạt động. |
-| Chat response      | `fetch-event-source` mở POST với `Accept: text/event-stream`. Parser kiểm `turn_id`, `seq`, `type`, `payload`. Reducer nhận text, reset, progress, block và terminal state.                         |
-| Confirmation       | UI gửi `version`, command ID mới và tùy yêu cầu thông tin buyer hoặc cụm xác nhận. Reject dùng JSON. Attachments Admin dùng multipart cho một SVG tối đa 10 MiB mỗi upload.                         |
-| Disconnect         | POST chat coi đóng trước `turn.completed` là lỗi và không auto-repeat mutation. Browser tải lại history qua conversation API. Agent/Backend có API đọc turn đã lưu.                                 |
-| Real vs mock       | Mock dùng nhánh chat cũ `202` và `chat.*` trên `/me/stream`. Image thật dùng chat SSE trong response của POST.                                                                                      |
-| Business reconnect | `Last-Event-ID`, dedupe, backoff từ 1 đến 30 giây cho lỗi tạm thời, invalidate query khi reconnect. Giữ stream khi tab ẩn. `401` làm hết phiên hiện tại; 4xx cố định trừ 429 dừng kết nối.          |
+| Boundary           | Current behavior                                                                                                                                                                                                       |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Chat request       | `useChat` tạo/lấy một conversation, gửi `command_id`, text, tùy trường hợp `selection`, `selection_lines`, `visible_action`, `upload_ids` và draft. Chặn mở mutation stream thứ hai khi stream hiện tại còn hoạt động. |
+| Chat response      | `fetch-event-source` mở POST với `Accept: text/event-stream`. Parser kiểm `turn_id`, `seq`, `type`, `payload`. Reducer nhận text, reset, progress, block và terminal state.                                            |
+| Confirmation       | UI gửi `version`, command ID mới và tùy yêu cầu thông tin buyer hoặc cụm xác nhận. Reject dùng JSON. Attachments Admin dùng multipart cho tối đa 4 SVG mỗi message (giới hạn 10 MiB mỗi file, upload tuần tự).         |
+| Disconnect         | POST chat coi đóng trước `turn.completed` là lỗi và không auto-repeat mutation. Browser tải lại history qua conversation API. Agent/Backend có API đọc turn đã lưu.                                                    |
+| Real vs mock       | Mock dùng nhánh chat cũ `202` và `chat.*` trên `/me/stream`. Image thật dùng chat SSE trong response của POST.                                                                                                         |
+| Business reconnect | `Last-Event-ID`, dedupe, backoff từ 1 đến 30 giây cho lỗi tạm thời, invalidate query khi reconnect. Giữ stream khi tab ẩn. `401` làm hết phiên hiện tại; 4xx cố định trừ 429 dừng kết nối.                             |
 
 `useMeStream` invalidate đơn khi có `order.*`/`payment.failed` và vé khi có `ticket.issued`/`order.paid`. Hook còn chuyển event cho component. Chat có fallback polling REST 5 giây khi còn payment block cần theo dõi, theo điều kiện trong `useChat`; đây là nhánh khác với `useOrderPolling` 20 giây của màn order/payment return.
 
@@ -183,13 +183,13 @@ Xem cách xác định state khi UI bị cũ sau reconnect, mất confirm respon
 
 ### Data Storage and Request Semantics
 
-| Store/transport  | Content and lifecycle                                                                                                                           |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| React Query      | Cache trong tab. Default tắt refetch theo focus; retry giới hạn hai lần cho lỗi mạng/5xx. Các màn polling hoặc return có override riêng.        |
-| Auth store       | `user` và session revision trong bộ nhớ. Đổi user ID dọn query cache. Response cũ ở tuyến protected có thể bị loại nếu revision đổi.            |
-| `localStorage`   | Tín hiệu đổi phiên giữa tab và chỉ mục chat (tối đa 100 mục theo key). Index có ID, tiêu đề, excerpt và state; nội dung đầy đủ lấy lại qua API. |
-| `sessionStorage` | ID và code đơn dùng ở VNPay return. Nếu storage không dùng được, UI có nhánh tra danh sách đơn.                                                 |
-| HttpOnly cookie  | Backend cấp và thu hồi. Web dùng `credentials: same-origin` cho REST/SSE và đọc trạng thái bằng `/me`.                                          |
+| Store/transport  | Content and lifecycle                                                                                                                                                                                                           |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| React Query      | Cache trong tab. Default tắt refetch theo focus; retry giới hạn hai lần cho lỗi mạng/5xx. Các màn polling hoặc return có override riêng.                                                                                        |
+| Auth store       | `user` và session revision trong bộ nhớ. Đổi user ID dọn query cache. Response cũ ở tuyến protected có thể bị loại nếu revision đổi.                                                                                            |
+| `localStorage`   | Tín hiệu đổi phiên giữa tab, chỉ mục chat (tối đa 100 mục theo key, lưu 90 ngày), trạng thái đã đọc thông báo/admin notifications, cấu hình check-in console, trạng thái sidebar/Copilot launcher và draft giá theo khu layout. |
+| `sessionStorage` | ID/code đơn dùng ở VNPay return (fallback tra danh sách đơn nếu storage bị tắt), `vingo.otp_session`, `vingo.google_next`, gán hạng vé tạm theo khu và cờ launcher.                                                             |
+| HttpOnly cookie  | Backend cấp và thu hồi. Web dùng `credentials: same-origin` cho REST/SSE và đọc trạng thái bằng `/me`.                                                                                                                          |
 
 Orval tạo hooks theo tags và MSW mocks từ snapshot OpenAPI đã commit. `http` nối base path, bổ sung content type cho body JSON, giữ multipart headers để browser tự chọn boundary, trả Blob cho image/PDF và ánh xạ `ProblemDetail` thành `ApiError` kèm `Retry-After` theo giây. Chat SSE dùng transport thủ công để stream frame. Các callback được kiểm thử bằng Vitest/Testing Library; kiểm end-to-end môi trường thật theo [System Deployment](https://github.com/TNTD-dev/vingo-backend/blob/develop/docs/system/SYSTEM_DEPLOYMENT.md#end-to-end-verification).
 
