@@ -6,3 +6,6 @@ src/api/generated
 !.env.example
 .git
 .github
+.claude
+references
+scripts

@@ -5,7 +5,7 @@ import { formatDateTime, formatEventDateTime } from '@/lib/time'
 /**
  * Contract chỉ khai `payload: object` cho mọi block, nên phía web tự định nghĩa dạng payload mong đợi ở đây
  * và đọc rất lỏng (thiếu trường → bỏ qua, không văng lỗi). Khi backend chốt schema thì sửa file này.
- * Danh sách chỗ thiếu: xem docs/agent-mode-notes.md.
+ * Chi tiết contract/payload: xem docs/appendix/API_CONSUMPTION.md.
  */
 
 export const isRecord = (v: unknown): v is Record<string, unknown> =>

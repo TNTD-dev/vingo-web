@@ -3,7 +3,7 @@ import { cn } from '@/lib/cn'
 
 /**
  * Hiển thị mã QR. Backend cấp ảnh (`image`: URL hoặc data URI) thì vẽ ảnh đó.
- * Chưa có ảnh thì vẽ mẫu minh hoạ (KHÔNG quét được) — web chưa có thư viện sinh QR; xem docs/agent-mode-notes.md.
+ * Chưa có ảnh thì vẽ mẫu minh hoạ (KHÔNG quét được) — web chưa có thư viện sinh QR.
  */
 export function QrCode({ image, label, className }: { image?: string; label: string; className?: string }) {
   const safe = image && /^(https:\/\/|data:image\/)/.test(image) ? image : undefined

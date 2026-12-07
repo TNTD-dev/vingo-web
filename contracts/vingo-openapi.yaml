@@ -3237,7 +3237,7 @@ components:
               uniqueItems: true
               items: { type: string, format: uuid }
         selection_lines:
-          type: array
+          type: [array, 'null']
           minItems: 1
           maxItems: 10
           description: |
@@ -3255,7 +3255,7 @@ components:
             properties:
               zone_id: { type: string, format: uuid }
               seat_ids:
-                type: array
+                type: [array, 'null']
                 minItems: 1
                 maxItems: 20
                 uniqueItems: true
@@ -4338,7 +4338,7 @@ components:
         id: { type: string, format: uuid }
         actor_name: { type: string }
         actor_id: { type: string, format: uuid }
-        action: { type: string, enum: [VOID_TICKET, REISSUE_QR, RESEND_TICKET, RESOLVE_REVIEW, BLOCK_SEATS, UNBLOCK_SEATS, CANCEL_EVENT, CANCEL_SHOWTIME, UPDATE_ACCOUNT, ADMIN_ACTIVITY] }
+        action: { type: string, enum: [VOID_TICKET, REISSUE_QR, RESEND_TICKET, RESOLVE_REVIEW, BLOCK_SEATS, UNBLOCK_SEATS, CANCEL_EVENT, CANCEL_SHOWTIME, UPDATE_EVENT_VISIBILITY, UPDATE_ACCOUNT, ADMIN_ACTIVITY] }
         entity: { type: string }
         entity_id: { type: string, format: uuid }
         reason: { type: string }
