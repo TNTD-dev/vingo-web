@@ -179,7 +179,7 @@
    2. KHUNG TRẠM CHỈ HUY & SIDEBAR QUỸ ĐẠO 2126
    ========================================================================== */
 
-.admin {
+.admin:not(.admin-dialog):not([data-slot='dialog-content']):not(.admin-notifications):not(.admin-picker) {
   position: relative;
   isolation: isolate;
   background: transparent;

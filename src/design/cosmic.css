@@ -211,6 +211,11 @@ html[data-cosmic='true'] body {
     0 0 48px rgb(34 211 238 / 12%);
 }
 
+/* Bảo toàn định vị fixed căn giữa viewport cho mọi Modal Dialog */
+[data-slot='dialog-content'] {
+  position: fixed !important;
+}
+
 /* ---- Ngàm chữ thập góc HUD (Corner Crosshairs) ---- */
 .cosmic-reticle {
   position: relative;

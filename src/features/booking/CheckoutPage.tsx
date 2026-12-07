@@ -500,7 +500,7 @@ function WaitingDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="cosmic-terminal relative max-w-[480px] gap-5 overflow-hidden rounded-[24px] p-6">
+      <DialogContent className="cosmic-terminal max-w-[480px] gap-5 overflow-hidden rounded-[24px] p-6">
         <QuantumClamps />
         <QuantumGyroCompass className="pointer-events-none absolute -top-12 -right-12 size-48 opacity-45" />
         <DialogTitle className="cosmic-display relative z-10 type-h3 text-foreground">Thanh toán qua VNPay</DialogTitle>
@@ -582,10 +582,11 @@ function HoldExpiredDialog({ open, order, seatNames }: { open: boolean; order: O
     <Dialog open={open}>
       <DialogContent
         showCloseButton={false}
-        className="max-w-[420px] gap-0 rounded-[28px] p-8 text-center"
+        className="cosmic-terminal max-w-[420px] gap-0 overflow-hidden rounded-[28px] p-8 text-center"
         onEscapeKeyDown={(e) => e.preventDefault()}
         onInteractOutside={(e) => e.preventDefault()}
       >
+        <QuantumClamps variant="plasma" />
         <Mascot state="sorry" className="mx-auto h-[88px] w-auto" />
         <DialogTitle className="mt-5 type-h2 text-foreground">Hết 10 phút giữ ghế rồi</DialogTitle>
         <DialogDescription className="mt-3 type-body-m text-ink-secondary">
