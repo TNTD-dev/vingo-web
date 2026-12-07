@@ -201,8 +201,8 @@ function Checkout({ order }: { order: Order }) {
 
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[16px] px-5 py-3.5 text-on-ink',
-          expired ? 'bg-danger' : 'bg-ink',
+          'flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-[20px] px-5 py-3.5',
+          expired ? 'bg-danger text-on-ink' : 'cosmic-card border-agent/35 text-foreground',
         )}
       >
         <div className="flex items-center gap-3">
@@ -213,14 +213,16 @@ function Checkout({ order }: { order: Order }) {
         </div>
         <div className="flex items-center gap-2.5">
           {order.expires_at && (
-            <span className="type-caption text-on-ink-secondary">
+            <span className={cn('type-caption', expired ? 'text-on-ink-secondary' : 'text-ink-secondary')}>
               {expired ? 'Đã trả ghế lúc' : 'Hết hạn lúc'} {formatTimeRange(order.expires_at)}
             </span>
           )}
           <span
             className={cn(
-              'rounded-sm bg-ink-raised px-3 py-1.5 text-[21px] leading-[1.2] tracking-[-0.01em] tabular-nums',
-              expired ? 'text-on-ink' : 'text-agent',
+              'rounded-md px-3 py-1.5 font-mono text-[21px] leading-[1.2] tracking-[-0.01em] tabular-nums',
+              expired
+                ? 'bg-black/25 text-on-ink'
+                : 'border border-agent/35 bg-black/55 text-agent shadow-[0_0_20px_rgb(198_242_78/0.2)]',
             )}
             role="timer"
             aria-label="Thời gian giữ ghế còn lại"

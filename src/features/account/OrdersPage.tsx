@@ -16,7 +16,6 @@ import { SearchChip } from './SearchChip'
 
 const COLS = 'md:grid md:grid-cols-[110px_minmax(0,1fr)_130px_130px_170px_120px] md:items-center md:gap-4'
 
-// B7 · Đơn hàng của tôi (Figma 03 · Buyer).
 export default function OrdersPage() {
   const apiParams = { limit: 50 }
   const query = useInfiniteQuery({
@@ -25,7 +24,6 @@ export default function OrdersPage() {
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   })
-  // Ô tìm kiếm ở thanh nav lọc ngay trong trang này (?q=).
   const q = useSearchParams()[0].get('q') ?? ''
   const orders = (query.data?.pages.flatMap((p) => p.data ?? []) ?? []).filter((o) =>
     matchesQuery(q, o.code, o.event?.title),
@@ -33,13 +31,13 @@ export default function OrdersPage() {
 
   return (
     <section className="flex flex-col gap-8 pt-1">
-      <header className="flex flex-col gap-3 pt-6">
-        <p className="type-mono-label text-ink-secondary uppercase">{'// Lịch sử đơn hàng'}</p>
-        <h1 className="type-display-l text-foreground">Đơn hàng</h1>
+      <header className="flex flex-col gap-3 border-b border-white/10 pt-6 pb-6">
+        <p className="type-mono-label tracking-[0.12em] text-agent uppercase">{'// Lịch sử đơn hàng'}</p>
+        <h1 className="cosmic-display cosmic-text-platinum type-display-l font-bold">Đơn hàng</h1>
         <SearchChip />
       </header>
 
-      <div className="rounded-[20px] bg-surface p-4 sm:p-8">
+      <div className="cosmic-card rounded-[24px] p-4 sm:p-8">
         {query.isPending ? (
           <div className="flex flex-col gap-3">
             {[0, 1, 2, 3].map((i) => (
@@ -53,7 +51,7 @@ export default function OrdersPage() {
             <button
               type="button"
               onClick={() => void query.refetch()}
-              className="rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink"
+              className="cosmic-pill-light rounded-pill px-5 py-2.5 type-body-m-strong"
             >
               Thử lại
             </button>
@@ -64,7 +62,7 @@ export default function OrdersPage() {
           <div className="flex flex-col items-center gap-3 py-10 text-center">
             <Mascot state="asking" className="size-20" />
             <p className="type-h3">Bạn chưa có đơn hàng nào</p>
-            <Link to="/events" className="rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink">
+            <Link to="/events" className="cosmic-pill-light rounded-pill px-5 py-2.5 type-body-m-strong">
               Khám phá sự kiện
             </Link>
           </div>
@@ -94,15 +92,15 @@ export default function OrdersPage() {
             type="button"
             disabled={query.isFetchingNextPage}
             onClick={() => void query.fetchNextPage()}
-            className="mx-auto mt-4 block rounded-pill border border-line px-5 py-2.5 type-body-m-strong disabled:opacity-50"
+            className="cosmic-pill-dark mx-auto mt-4 block rounded-pill px-5 py-2.5 type-body-m-strong text-foreground disabled:opacity-50"
           >
             Tải thêm
           </button>
         )}
       </div>
 
-      <p className="flex items-center gap-3 rounded-[20px] bg-surface px-6 py-4 type-caption text-ink-secondary">
-        <ShieldCheck className="size-4 shrink-0 text-foreground" aria-hidden />
+      <p className="cosmic-card flex items-center gap-3 rounded-[20px] px-6 py-4 type-caption text-ink-secondary">
+        <ShieldCheck className="size-4 shrink-0 text-agent" aria-hidden />
         <span>
           Đơn “Đang xem xét”: tiền đã về nhưng đơn hết hạn hoặc lệch số tiền — đội vận hành sẽ xử lý trong 24h, bạn
           không cần thao tác thêm.
@@ -117,8 +115,8 @@ function OrderRow({ order }: { order: Order }) {
   const pending = order.status === 'PENDING'
   const count = ticketCount(order)
   return (
-    <tr className={COLS + ' border-b border-line py-4 last:border-b-0 max-md:block md:min-h-[46px] md:py-[11px]'}>
-      <td className="type-mono-small font-normal text-foreground max-md:block">#{order.code}</td>
+    <tr className={COLS + ' border-b border-line py-4 last:border-b-0 max-md:block md:min-h-[48px] md:py-3'}>
+      <td className="type-mono-small font-normal text-agent max-md:block">#{order.code}</td>
       <td className="type-body-m text-foreground max-md:mt-1 max-md:block">
         {order.event?.title}
         {count > 0 && ` · ${count} vé`}
@@ -126,7 +124,7 @@ function OrderRow({ order }: { order: Order }) {
       <td className="type-body-m text-ink-secondary max-md:hidden">
         {order.created_at ? formatDayMonthHm(order.created_at) : '—'}
       </td>
-      <td className="type-body-m text-foreground max-md:mt-1 max-md:block">
+      <td className="type-body-m-strong text-foreground max-md:mt-1 max-md:block">
         {order.total_amount != null ? formatVnd(order.total_amount) : '—'}
       </td>
       <td className="max-md:mt-2 max-md:block">
@@ -136,12 +134,15 @@ function OrderRow({ order }: { order: Order }) {
         {pending ? (
           <Link
             to={`/orders/${order.id}/checkout`}
-            className="rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink"
+            className="rounded-pill bg-agent px-5 py-2 type-body-m-strong text-on-ink shadow-[0_0_16px_rgb(198_242_78/0.35)]"
           >
             Thanh toán
           </Link>
         ) : (
-          <Link to={`/orders/${order.id}`} className="flex items-center gap-1 type-body-m-strong text-foreground">
+          <Link
+            to={`/orders/${order.id}`}
+            className="flex items-center gap-1 type-body-m-strong text-ink-secondary transition-colors hover:text-foreground"
+          >
             Chi tiết <ChevronRight className="size-4" aria-hidden />
           </Link>
         )}

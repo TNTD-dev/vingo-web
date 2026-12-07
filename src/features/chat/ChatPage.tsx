@@ -354,7 +354,7 @@ function ChatPageContent({
   const chatFrame = (
     <div
       className={cn(
-        'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface',
+        'relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-surface data-[agent=buyer]:bg-[#050a18]/65 data-[agent=buyer]:backdrop-blur-2xl',
         companion && 'min-w-0',
         companionOpen && 'hidden lg:mr-3 lg:flex',
       )}
@@ -494,7 +494,10 @@ function ChatPageContent({
   )
 
   return (
-    <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface [--vg-border-subtle:color-mix(in_srgb,var(--vg-text-primary)_20%,transparent)] sm:mx-4 sm:mb-4">
+    <div
+      data-agent={agent}
+      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-line bg-surface [--vg-border-subtle:color-mix(in_srgb,var(--vg-text-primary)_20%,transparent)] data-[agent=buyer]:rounded-[24px] data-[agent=buyer]:border-cyan-400/22 data-[agent=buyer]:bg-[#040814]/70 data-[agent=buyer]:shadow-[0_24px_72px_rgb(0_0_0/0.75)] sm:mx-4 sm:mb-4"
+    >
       {!sidebarOpen && !historyOpen && (
         <nav
           aria-label="Thanh lịch sử thu gọn"

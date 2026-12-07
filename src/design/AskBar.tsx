@@ -1,16 +1,14 @@
 import { ArrowUp, Mic } from 'lucide-react'
-import { IconSweep } from '@/design/IconSweep'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
+import { IconSweep } from '@/design/IconSweep'
+import { QuantumAtomMark } from '@/design/Logo'
 import { cn } from '@/lib/cn'
+import { useCoarsePointer, usePrefersReducedMotion } from '@/lib/hooks'
+import { TYPE_MS, typewriterStart, typewriterStep, typewriterText } from '@/lib/typewriter'
 
 import './vingo-motion.css'
 
-import { useCoarsePointer, usePrefersReducedMotion } from '@/lib/hooks'
-import { MascotLive } from './MascotLive'
-import { TYPE_MS, typewriterStart, typewriterStep, typewriterText } from '@/lib/typewriter'
-
-/** Placeholder tự gõ lần lượt 4 câu ví dụ (Figma motion spec #2). */
 function useTypewriter(sentences: readonly string[], active: boolean) {
   const [text, setText] = useState('')
   useEffect(() => {
@@ -31,25 +29,18 @@ function useTypewriter(sentences: readonly string[], active: boolean) {
 
 type Props = {
   size?: 'hero' | 'cta'
-  /** Câu ví dụ để gõ. */
   sentences: readonly string[]
-  /** Placeholder tĩnh khi chưa gõ hoặc khi bật giảm chuyển động. */
   idleText: string
-  /** Cho phép placeholder bắt đầu gõ (CTA: chỉ khi khối vào giữa màn hình). */
   typing?: boolean
-  /** Tự focus ô chat khi `typing` chuyển sang true (bỏ qua trên màn cảm ứng). */
   focusOnTyping?: boolean
   onSubmit: (question: string) => void
-  /** Báo khi người dùng đang gõ, để Vingo chuyển sang "Lắng nghe". */
   onListeningChange?: (listening: boolean) => void
   className?: string
-  /** Nút đính kèm nằm trong ô, cạnh nút micro. */
   attachButton?: ReactNode
-  /** Tệp đã đính kèm, hiện thành hàng chip phía trên dòng nhập. */
   attachments?: ReactNode
 }
 
-/** Ô chat Landing (Figma AskBar 24:24): gõ hoặc bấm Enter → vào Agent mode kèm câu đó. */
+/** Trạm Nhập Lệnh Lượng Tử (Spacecraft Command Console AskBar). */
 export function AskBar({
   size = 'hero',
   sentences,
@@ -90,48 +81,61 @@ export function AskBar({
     <form
       onSubmit={submit}
       className={cn(
-        'vg-glow-ring relative isolate flex w-full flex-wrap items-center gap-2.5 rounded-[22px] border border-line bg-surface p-2.5 pl-3 shadow-float sm:gap-3.5',
-        cta ? 'max-w-[828px] rounded-[25px] sm:gap-4' : 'max-w-[720px]',
+        'vg-glow-ring relative isolate flex w-full flex-wrap items-center gap-3 rounded-[22px] border border-cyan-400/28 bg-[#050a18]/90 p-2.5 pl-3.5 shadow-[inset_0_1px_0_rgb(186_230_253/0.22),0_28px_72px_rgb(0_0_0/0.8),0_0_48px_rgb(34_211_238/0.14)] backdrop-blur-2xl sm:gap-3.5',
+        cta ? 'max-w-[840px] rounded-[24px] sm:gap-4' : 'max-w-[800px]',
         className,
       )}
     >
       {attachments && <div className="w-full pl-1">{attachments}</div>}
+
+      {/* Lõi Phản Ứng AI Xoay Chậm */}
       <span
         aria-hidden
         className={cn(
-          'relative shrink-0 overflow-hidden rounded-full bg-agent/35',
-          cta ? 'size-12 sm:size-[55px]' : 'size-10 sm:size-12',
+          'relative flex shrink-0 items-center justify-center rounded-[15px] border border-cyan-400/30 bg-cyan-400/10 shadow-[0_0_24px_rgb(34_211_238/0.22)]',
+          cta ? 'size-12 sm:size-[54px]' : 'size-11 sm:size-12',
         )}
       >
-        <MascotLive className="absolute top-[-26px] left-[-24px] w-[96px] max-w-none sm:top-[-30px] sm:left-[-28px] sm:w-[112px]" />
+        <QuantumAtomMark className="cosmic-spin-slow size-7" />
       </span>
+
       <div className="relative min-w-0 flex-1">
-        <input
-          ref={inputRef}
-          value={value}
-          onChange={(e) => change(e.target.value)}
-          maxLength={500}
-          aria-label="Hỏi Vingo"
-          autoComplete="off"
-          enterKeyHint="send"
-          className={cn(
-            'w-full bg-transparent font-light tracking-[0.02em] text-ink outline-none',
-            cta ? 'text-base sm:text-[18.4px]' : 'text-base',
-          )}
-        />
-        {empty && (
-          <span
-            aria-hidden
+        <div className="mb-0.5 hidden items-center gap-2 font-mono text-[9px] tracking-[0.16em] text-cyan-300/75 uppercase sm:flex">
+          <span>CMD // NEURAL_INPUT</span>
+          <span className="text-indigo-400/60">·</span>
+          <span className="text-emerald-300/80">READY</span>
+        </div>
+        <div className="relative">
+          <input
+            ref={inputRef}
+            value={value}
+            onChange={(e) => change(e.target.value)}
+            maxLength={500}
+            aria-label="Hỏi Vingo"
+            autoComplete="off"
+            enterKeyHint="send"
             className={cn(
-              'pointer-events-none absolute inset-0 flex items-center overflow-hidden font-light tracking-[0.02em] whitespace-nowrap text-ink-tertiary',
-              cta ? 'text-base sm:text-[18.4px]' : 'text-base',
+              'w-full bg-transparent font-normal tracking-[0.01em] text-foreground outline-none',
+              cta ? 'text-base sm:text-[17.5px]' : 'text-base',
             )}
-          >
-            <span className="truncate">{placeholder}</span>
-            {animate && typed && <span className="vg-caret ml-px inline-block h-[1.1em] w-px bg-ink-tertiary" />}
-          </span>
-        )}
+          />
+          {empty && (
+            <span
+              aria-hidden
+              className={cn(
+                'pointer-events-none absolute inset-0 flex items-center overflow-hidden font-light tracking-[0.01em] whitespace-nowrap text-ink-secondary/75',
+                cta ? 'text-base sm:text-[17.5px]' : 'text-base',
+              )}
+            >
+              <span className="truncate">{placeholder}</span>
+              {animate && typed && (
+                <span className="vg-caret ml-0.5 inline-block h-[1.15em] w-[2px] bg-cyan-300 shadow-[0_0_10px_#22d3ee]" />
+              )}
+            </span>
+          )}
+        </div>
       </div>
+
       <div className="flex shrink-0 items-center gap-2">
         {attachButton}
         <button
@@ -140,8 +144,8 @@ export function AskBar({
           title="Nhập bằng giọng nói: sắp có"
           aria-label="Nhập bằng giọng nói (sắp có)"
           className={cn(
-            'hidden items-center justify-center rounded-[14px] bg-canvas text-ink disabled:opacity-100 sm:flex',
-            cta ? 'size-[55px]' : 'size-12',
+            'hidden items-center justify-center rounded-[14px] border border-cyan-400/18 bg-cyan-400/[0.05] text-ink-secondary disabled:opacity-70 sm:flex',
+            cta ? 'size-[54px]' : 'size-12',
           )}
         >
           <Mic className="size-[18px]" />
@@ -150,12 +154,12 @@ export function AskBar({
           type="submit"
           aria-label="Gửi cho Vingo"
           className={cn(
-            'group flex items-center justify-center rounded-[14px] bg-ink text-agent transition-transform duration-150 hover:scale-105',
-            cta ? 'size-11 sm:size-[55px]' : 'size-11 sm:size-12',
+            'group flex items-center justify-center rounded-[14px] bg-linear-to-br from-cyan-300 via-cyan-400 to-indigo-400 text-[#020617] shadow-[0_0_28px_rgb(34_211_238/0.55)] transition-all duration-200 hover:scale-105 hover:shadow-[0_0_42px_rgb(34_211_238/0.85)]',
+            cta ? 'size-11 sm:size-[54px]' : 'size-11 sm:size-12',
           )}
         >
           <IconSweep direction="up" className="size-full rounded-[14px]">
-            <ArrowUp className="size-5" />
+            <ArrowUp className="size-5 stroke-[2.5]" />
           </IconSweep>
         </button>
       </div>

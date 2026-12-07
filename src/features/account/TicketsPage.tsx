@@ -1,10 +1,9 @@
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { QrCode } from 'lucide-react'
+import { Calendar, MapPin, QrCode } from 'lucide-react'
 import { Link, useSearchParams } from 'react-router'
 
 import { getListMyTicketsQueryKey, listMyTickets } from '@/api/generated/endpoints/tickets/tickets'
 import { Mascot } from '@/design/Mascot'
-import { icons } from '@/design/icons'
 import { StatusBadge } from '@/design/StatusBadge'
 import { Skeleton } from '@/design/ui/skeleton'
 import { cn } from '@/lib/cn'
@@ -16,7 +15,6 @@ import { groupTickets, seatSummary, type TicketGroup } from './ticketGroups'
 
 type When = 'upcoming' | 'past'
 
-// B6 · Vé của tôi (Figma 03 · Buyer).
 export default function TicketsPage() {
   const [params, setParams] = useSearchParams()
   const when: When = params.get('when') === 'past' ? 'past' : 'upcoming'
@@ -29,7 +27,6 @@ export default function TicketsPage() {
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   })
   const tickets = query.data?.pages.flatMap((p) => p.data ?? []) ?? []
-  // Ô tìm kiếm ở thanh nav lọc ngay trong trang này (?q=).
   const q = params.get('q') ?? ''
   const groups = groupTickets(tickets).filter((g) =>
     matchesQuery(q, g.tickets[0]?.event?.title, g.tickets[0]?.venue?.name, seatSummary(g.tickets)),
@@ -38,16 +35,16 @@ export default function TicketsPage() {
 
   return (
     <section className="flex flex-col gap-8 pt-1">
-      <header className="flex flex-wrap items-end justify-between gap-4 pt-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pt-6 pb-6">
         <div className="flex min-w-0 flex-col gap-3">
-          <p className="type-mono-label text-ink-secondary uppercase">
+          <p className="type-mono-label tracking-[0.12em] text-agent uppercase">
             {'// '}
             {when === 'upcoming' ? `${count} vé sắp diễn ra` : 'vé đã qua'}
           </p>
-          <h1 className="type-display-l text-foreground">Vé của tôi</h1>
+          <h1 className="cosmic-display cosmic-text-platinum type-display-l font-bold">Vé của tôi</h1>
           <SearchChip />
         </div>
-        <fieldset className="flex gap-1 rounded-pill bg-surface p-1.5">
+        <fieldset className="cosmic-nav-pill flex gap-1 rounded-pill p-1.5">
           <legend className="sr-only">Lọc vé</legend>
           {(['upcoming', 'past'] as const).map((w) => (
             <button
@@ -56,8 +53,10 @@ export default function TicketsPage() {
               aria-pressed={when === w}
               onClick={() => setParams(w === 'upcoming' ? {} : { when: w }, { replace: true })}
               className={cn(
-                'rounded-pill px-4 py-2 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                when === w ? 'bg-ink text-on-ink' : 'text-foreground',
+                'rounded-pill px-4 py-2 type-body-m-strong transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                when === w
+                  ? 'bg-agent text-on-ink shadow-[0_0_18px_rgb(198_242_78/0.35)]'
+                  : 'text-ink-secondary hover:text-foreground',
               )}
             >
               {w === 'upcoming' ? 'Sắp diễn ra' : 'Đã qua'}
@@ -69,7 +68,7 @@ export default function TicketsPage() {
       {query.isPending ? (
         <div className="flex flex-col gap-3">
           {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-[174px] rounded-[20px]" />
+            <Skeleton key={i} className="h-[174px] rounded-[24px]" />
           ))}
         </div>
       ) : query.isError ? (
@@ -83,7 +82,7 @@ export default function TicketsPage() {
           to="/events"
         />
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-4">
           {groups.map((g) => (
             <li key={g.key}>
               <TicketGroupCard group={g} />
@@ -96,7 +95,7 @@ export default function TicketsPage() {
           type="button"
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
-          className="mx-auto rounded-pill border border-line bg-surface px-5 py-2.5 type-body-m-strong disabled:opacity-50"
+          className="cosmic-pill-dark mx-auto rounded-pill px-5 py-2.5 type-body-m-strong text-foreground disabled:opacity-50"
         >
           Tải thêm
         </button>
@@ -114,33 +113,37 @@ function TicketGroupCard({ group }: { group: TicketGroup }) {
     <Link
       to={`/tickets/${first.id}`}
       className={cn(
-        'group flex flex-col gap-3 rounded-[20px] bg-surface p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-stretch sm:gap-6',
+        'cosmic-card cosmic-card-interactive group flex flex-col gap-4 rounded-[24px] p-4 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-stretch sm:gap-6',
         used && 'opacity-60',
       )}
     >
-      <div className="h-[150px] shrink-0 overflow-hidden rounded-[14px] bg-muted sm:w-[220px]">
+      <div className="h-[150px] shrink-0 overflow-hidden rounded-[16px] bg-muted sm:w-[220px]">
         {first.event?.poster_url ? (
-          <img src={first.event.poster_url} alt="" className="size-full object-cover" />
+          <img
+            src={first.event.poster_url}
+            alt=""
+            className="size-full object-cover transition-transform duration-300 group-hover:scale-105"
+          />
         ) : null}
       </div>
       <div className="flex min-w-0 flex-1 flex-col justify-center gap-2 py-1">
         <div className="flex items-center gap-2">
-          <StatusBadge tone={used ? 'neutral' : 'dark'} className={used ? undefined : '!bg-agent !text-foreground'}>
+          <StatusBadge tone={used ? 'neutral' : 'dark'} className={used ? undefined : '!bg-agent !text-[#04060c]'}>
             {status}
           </StatusBadge>
           <span className="type-mono-small text-ink-tertiary uppercase">{group.tickets.length} vé</span>
         </div>
-        <h2 className="truncate type-h2 text-foreground">{first.event?.title}</h2>
+        <h2 className="cosmic-display truncate type-h2 font-semibold text-foreground">{first.event?.title}</h2>
         <p className="flex flex-wrap items-center gap-x-5 gap-y-1 type-caption text-ink-secondary">
           {start && (
             <span className="flex items-center gap-1.5">
-              <img src={icons.calendarSm} alt="" className="size-3.5" />
+              <Calendar className="size-3.5 text-agent" aria-hidden />
               {formatWeekdayDayMonth(start)} · {formatHm(start)}
             </span>
           )}
           {first.venue?.name && (
             <span className="flex items-center gap-1.5">
-              <img src={icons.pin} alt="" className="size-3.5" />
+              <MapPin className="size-3.5 text-agent" aria-hidden />
               {first.venue.name}
             </span>
           )}
@@ -151,12 +154,14 @@ function TicketGroupCard({ group }: { group: TicketGroup }) {
         <span aria-hidden className="hidden border-l border-dashed border-line sm:block" />
         <span
           className={cn(
-            'flex h-[60px] flex-1 items-center justify-center gap-3 rounded-[14px] text-on-ink sm:h-auto sm:w-[150px] sm:flex-none sm:flex-col',
-            used ? 'bg-ink-secondary' : 'bg-ink',
+            'flex h-[60px] flex-1 items-center justify-center gap-3 rounded-[16px] transition-all sm:h-auto sm:w-[154px] sm:flex-none sm:flex-col',
+            used
+              ? 'border border-white/10 bg-white/[0.04] text-ink-secondary'
+              : 'bg-agent text-on-ink shadow-[0_0_24px_rgb(198_242_78/0.3)] group-hover:shadow-[0_0_36px_rgb(198_242_78/0.55)]',
           )}
         >
-          <QrCode className="size-8" strokeWidth={1.25} aria-hidden />
-          <span className="type-mono-small uppercase">Mở mã QR</span>
+          <QrCode className="size-8" strokeWidth={1.5} aria-hidden />
+          <span className="type-mono-small font-medium uppercase">Mở mã QR</span>
         </span>
       </div>
     </Link>
@@ -165,12 +170,12 @@ function TicketGroupCard({ group }: { group: TicketGroup }) {
 
 function Empty({ title, hint, to, action }: { title: string; hint: string; to?: string; action?: () => void }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-[20px] bg-surface px-6 py-16 text-center">
+    <div className="cosmic-card flex flex-col items-center gap-3 rounded-[24px] px-6 py-16 text-center">
       <Mascot state="asking" className="size-24" />
       <p className="type-h3 text-foreground">{title}</p>
       <p className="type-body-m text-ink-secondary">{hint}</p>
       {to && (
-        <Link to={to} className="mt-2 rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink">
+        <Link to={to} className="cosmic-pill-light mt-2 rounded-pill px-5 py-2.5 type-body-m-strong">
           Khám phá sự kiện
         </Link>
       )}
@@ -178,7 +183,7 @@ function Empty({ title, hint, to, action }: { title: string; hint: string; to?: 
         <button
           type="button"
           onClick={action}
-          className="mt-2 rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink"
+          className="cosmic-pill-light mt-2 rounded-pill px-5 py-2.5 type-body-m-strong"
         >
           Thử lại
         </button>

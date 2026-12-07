@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './design/cosmic.css';
 /* Tài sản sơ đồ được sinh tự động, không chứa class giao diện. */
 @source not '../public/seatmaps';
 

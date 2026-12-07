@@ -54,7 +54,7 @@ export function ChatInput({
     <div className={cn('w-full max-w-[760px]', className)}>
       <form
         onSubmit={submit}
-        className="relative isolate flex flex-wrap items-center gap-2 rounded-[22px] border border-line bg-surface p-2 shadow-sm transition-shadow focus-within:shadow-float sm:p-2.5"
+        className="vg-glow-ring relative isolate flex flex-wrap items-center gap-2 rounded-[22px] border border-line bg-surface/90 p-2 shadow-sm backdrop-blur-xl transition-shadow focus-within:shadow-float sm:p-2.5"
       >
         {attachments && <div className="order-first w-full pl-1">{attachments}</div>}
         <textarea
@@ -77,17 +77,17 @@ export function ChatInput({
           autoComplete="off"
           enterKeyHint="send"
           placeholder={canSend ? placeholder : 'Đăng nhập để chat với Vingo'}
-          className="order-1 max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-relaxed text-ink outline-none placeholder:text-ink-tertiary disabled:cursor-not-allowed"
+          className="order-1 max-h-36 min-h-10 min-w-0 flex-1 resize-none bg-transparent px-2 py-2 text-base leading-relaxed text-foreground outline-none placeholder:text-ink-tertiary disabled:cursor-not-allowed"
         />
         {attachButton}
         <button
           type="submit"
           disabled={!canSend || busy || !value.trim()}
           aria-label="Gửi cho Vingo"
-          className="order-2 flex size-10 shrink-0 items-center justify-center rounded-full bg-ink text-on-ink transition-transform duration-150 enabled:hover:scale-105 disabled:opacity-40"
+          className="order-2 flex size-10 shrink-0 items-center justify-center rounded-full bg-agent text-on-ink shadow-[0_0_20px_rgb(198_242_78/0.35)] transition-all duration-150 enabled:hover:scale-105 enabled:hover:shadow-[0_0_28px_rgb(198_242_78/0.6)] disabled:opacity-40 disabled:shadow-none"
         >
           <IconSweep direction="up" className="size-full rounded-full">
-            <ArrowUp className="size-5" />
+            <ArrowUp className="size-5 stroke-[2.3]" />
           </IconSweep>
         </button>
       </form>

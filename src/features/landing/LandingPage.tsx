@@ -1,3 +1,5 @@
+import { TelemetryBar } from '@/design/TelemetryBar'
+
 import { Bento } from './Bento'
 import { CtaSection } from './CtaSection'
 import { DemoPinned } from './DemoPinned'
@@ -9,14 +11,19 @@ import { Statement } from './Statement'
 
 import './landing.css'
 
-// Landing (route `/`, Figma page 02 · Landing): Hero → Statement → Bento → Sự kiện nổi bật →
-// Demo ghim → FAQ → CTA → Footer. Ô chat dẫn sang Agent mode `/vingo?q=…` (xem agentLink.ts).
 export default function LandingPage() {
   return (
-    <div className="lp w-full bg-canvas text-ink">
+    <div className="lp cosmic-theme relative w-full overflow-x-clip bg-canvas text-foreground">
+      <TelemetryBar />
       <Hero />
+      <div className="mx-auto max-w-[1360px] px-6">
+        <div className="cosmic-horizon-beam" />
+      </div>
       <Statement />
       <Bento />
+      <div className="mx-auto max-w-[1360px] px-6">
+        <div className="cosmic-horizon-beam" />
+      </div>
       <FeaturedEvents />
       <DemoPinned />
       <div id="faq">
@@ -24,10 +31,10 @@ export default function LandingPage() {
       </div>
       <CtaSection />
       <LandingFooter />
-      <p className="flex flex-col gap-1 px-5 py-6 type-caption text-ink-tertiary sm:flex-row sm:justify-between sm:px-12 lg:px-[calc(var(--lp-gutter)+3rem)]">
-        <span>© 2026 Vingo. Đặt vé sự kiện qua chat.</span>
-        <span>Thanh toán được bảo đảm bởi VNPay</span>
-      </p>
+      <div className="mx-auto flex max-w-[1440px] flex-col gap-2 border-t border-cyan-400/12 px-5 py-6 font-mono text-[10px] tracking-[0.14em] text-ink-tertiary uppercase sm:flex-row sm:items-center sm:justify-between sm:px-12">
+        <span>© 2026 VINGO QUANTUM SYSTEMS // ORBITAL TICKETING ARCHITECTURE</span>
+        <span className="text-cyan-300/80">ENCRYPTED VNPAY CONDUIT · PHOTON QR VERIFICATION</span>
+      </div>
     </div>
   )
 }

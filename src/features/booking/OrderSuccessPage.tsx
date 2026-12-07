@@ -1,9 +1,8 @@
-import { Download, Mail } from 'lucide-react'
+import { Check, Download, Mail } from 'lucide-react'
 import { Link, useParams } from 'react-router'
 
 import { useListMyTickets } from '@/api/generated/endpoints/tickets/tickets'
 import { ArrowButton } from '@/design/ArrowButton'
-import { icons } from '@/design/icons'
 import { TicketCard } from '@/design/ticket/TicketCard'
 import { useResendTicket } from '@/design/ticket/useResendTicket'
 import { Skeleton } from '@/design/ui/skeleton'
@@ -13,12 +12,10 @@ import { formatHm } from '@/lib/time'
 
 import { useOrderPolling } from './useOrderPolling'
 
-// B5 · Thanh toán thành công (Figma 03 · Buyer). Chỉ hiển thị kết quả đơn đã PAID và các vé đã phát hành.
 export default function OrderSuccessPage() {
   const { orderId = '' } = useParams()
   const order = useOrderPolling(orderId)
   const code = order.data?.code
-  // Vé phát hành bất đồng bộ sau IPN: chưa có thì hỏi lại đến khi đủ.
   const tickets = useListMyTickets(undefined, {
     query: {
       enabled: !!code,
@@ -32,9 +29,9 @@ export default function OrderSuccessPage() {
   const o = order.data
   if (!o) {
     return (
-      <div className="rounded-[30px] bg-ink px-6 py-16 text-center text-on-ink">
+      <div className="cosmic-card rounded-[30px] px-6 py-16 text-center text-foreground">
         <p className="type-h2">Không tìm thấy đơn hàng</p>
-        <Link to="/orders" className="mt-4 inline-block type-body-m underline">
+        <Link to="/orders" className="mt-4 inline-block type-body-m text-agent underline">
           Về danh sách đơn hàng
         </Link>
       </div>
@@ -60,44 +57,50 @@ export default function OrderSuccessPage() {
 
   return (
     <div className="flex flex-col gap-7">
-      <section className="flex flex-col items-center gap-5 rounded-[30px] bg-ink px-6 py-12 text-center sm:px-12 sm:py-16">
-        <span className="flex size-[72px] items-center justify-center rounded-pill bg-agent shadow-agent-glow">
-          <img src={icons.check} alt="" className="size-[34px]" />
+      <section className="cosmic-card relative flex flex-col items-center gap-5 overflow-hidden rounded-[30px] px-6 py-12 text-center sm:px-12 sm:py-16">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-24 left-1/2 h-56 w-96 -translate-x-1/2 rounded-full bg-agent/20 blur-3xl"
+        />
+        <span className="relative flex size-[72px] items-center justify-center rounded-pill bg-agent shadow-agent-glow">
+          <Check className="size-9 stroke-[3] text-[#04060c]" aria-hidden />
         </span>
-        <h1 className="type-display-l text-on-ink max-sm:!text-[40px] max-sm:!leading-[1.1] max-sm:!tracking-[-1.6px]">
+        <h1 className="cosmic-display cosmic-text-platinum relative type-display-l font-bold max-sm:!text-[40px] max-sm:!leading-[1.1] max-sm:!tracking-[-1.6px]">
           Thanh toán thành công
         </h1>
-        <p className="max-w-[560px] type-body-l text-on-ink-secondary">
+        <p className="relative max-w-[560px] type-body-l text-ink-secondary">
           Đơn #{o.code} đã thanh toán{o.paid_at ? ` lúc ${formatHm(o.paid_at)}` : ''}.{' '}
           {list.length > 0 ? `${list.length} vé QR đã được phát hành` : 'Vé QR đang được phát hành'}
           {email ? ` và gửi tới ${email}` : ''}.
         </p>
-        <div className="flex flex-wrap justify-center gap-3">
-          <ArrowButton to="/tickets">Xem vé của tôi</ArrowButton>
+        <div className="relative flex flex-wrap justify-center gap-3">
+          <ArrowButton variant="primary" to="/tickets">
+            Xem vé của tôi
+          </ArrowButton>
           <ArrowButton onClick={addToCalendar}>Thêm vào lịch</ArrowButton>
         </div>
       </section>
 
       <section aria-label="Vé đã phát hành" className="flex flex-wrap justify-center gap-4">
         {list.length === 0 && tickets.isPending
-          ? [0, 1].map((i) => <Skeleton key={i} className="h-[210px] w-full max-w-[420px] rounded-[20px]" />)
+          ? [0, 1].map((i) => <Skeleton key={i} className="h-[210px] w-full max-w-[420px] rounded-[22px]" />)
           : list.map((t) => <TicketCard key={t.id} ticket={t} className="max-w-[420px]" sentTo={maskEmail(email)} />)}
       </section>
 
       <div className="flex flex-wrap justify-center gap-4">
         <Link
           to={list[0] ? `/tickets/${list[0].id}` : '/tickets'}
-          className="flex items-center gap-2 rounded-pill border border-line bg-surface px-4 py-2.5 type-body-m-strong"
+          className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground"
         >
-          <Download className="size-4" aria-hidden /> Mở mã QR
+          <Download className="size-4 text-agent" aria-hidden /> Mở mã QR
         </Link>
         <button
           type="button"
           disabled={list.length === 0 || resend.isPending}
           onClick={() => resend.mutate(list.flatMap((t) => (t.id ? [t.id] : [])))}
-          className="flex items-center gap-2 rounded-pill border border-line bg-surface px-4 py-2.5 type-body-m-strong disabled:opacity-50"
+          className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground disabled:opacity-50"
         >
-          <Mail className="size-4" aria-hidden /> Gửi lại email
+          <Mail className="size-4 text-agent" aria-hidden /> Gửi lại email
         </button>
       </div>
     </div>

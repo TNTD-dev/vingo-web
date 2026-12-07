@@ -1,8 +1,8 @@
+import { Bell, Search, Sparkles } from 'lucide-react'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router'
 
 import { useAuth } from '@/auth/auth-context'
-import { icons } from '@/design/icons'
 import { Logo } from '@/design/Logo'
 import {
   DropdownMenu,
@@ -17,13 +17,12 @@ import { initials } from '@/lib/initials'
 import { NotificationsMenu } from './NotificationsMenu'
 
 /*
- * Thanh điều hướng buyer — Figma: Design System › AppNav (Mode=Tự đặt / Vingo).
- * Desktop (≥1280px) đúng một hàng như Figma; hẹp hơn thì tab xuống hàng thứ hai và cuộn ngang.
+ * Thanh điều hướng buyer chuẩn GRAINZ × AtomAI:
+ * Floating Frosted Glass Pill (blur 44px, viền ánh bạc 1px, chỉ báo tab phát sáng).
  */
 
 type Tab = { label: string; to: string; isActive: (path: string) => boolean }
 
-// Chỉ giữ đích thật; lọc thể loại nằm ở sidebar trang Khám phá.
 const TABS: Tab[] = [
   { label: 'Khám phá', to: '/events', isActive: (p) => p.startsWith('/events') },
   {
@@ -34,18 +33,17 @@ const TABS: Tab[] = [
   { label: 'Đơn hàng', to: '/orders', isActive: (p) => p.startsWith('/orders') && !/\/success$/.test(p) },
 ]
 
-const pill = 'rounded-pill bg-surface'
+const pill = 'rounded-pill cosmic-nav-pill'
 const focusRing = 'outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 function Tabs() {
   const { pathname } = useLocation()
   const activeRef = useRef<HTMLAnchorElement>(null)
-  // Màn hẹp: hàng tab cuộn ngang, kéo tab đang chọn vào khung nhìn.
   useEffect(() => {
     activeRef.current?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
   }, [pathname])
   return (
-    <nav aria-label="Điều hướng chính" className="flex items-center gap-8">
+    <nav aria-label="Điều hướng chính" className="flex items-center gap-1.5">
       {TABS.map((t) => {
         const active = t.isActive(pathname)
         return (
@@ -55,11 +53,14 @@ function Tabs() {
             to={t.to}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'shrink-0 rounded-sm whitespace-nowrap',
+              'relative flex shrink-0 items-center gap-2 rounded-pill px-4 py-2 text-[13px] tracking-[0.04em] whitespace-nowrap uppercase transition-all duration-200',
               focusRing,
-              active ? 'type-body-m-strong text-foreground' : 'type-body-m text-ink-secondary hover:text-foreground',
+              active
+                ? 'border border-cyan-400/35 bg-cyan-400/14 font-semibold text-cyan-100 shadow-[inset_0_1px_0_rgb(186_230_253/0.25),0_0_20px_rgb(34_211_238/0.18)]'
+                : 'font-medium text-ink-secondary hover:bg-white/[0.05] hover:text-foreground',
             )}
           >
+            {active && <span aria-hidden className="size-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_#22d3ee]" />}
             {t.label}
           </Link>
         )
@@ -77,11 +78,9 @@ function SearchBox({ wide, focusOnMount, onDone }: { wide?: boolean; focusOnMoun
   const navigate = useNavigate()
   const { pathname } = useLocation()
   const [params] = useSearchParams()
-  // Ở Vé của tôi / Đơn hàng thì tìm ngay trong trang đó; còn lại tìm sự kiện ở Khám phá.
   const scope = SEARCH_SCOPES.find((s) => pathname === s.path)
   const [q, setQ] = useState(scope ? (params.get('q') ?? '') : '')
   const inputRef = useRef<HTMLInputElement>(null)
-  // Người dùng vừa bấm biểu tượng tìm kiếm nên đưa con trỏ vào ô.
   useEffect(() => {
     if (focusOnMount) inputRef.current?.focus()
   }, [focusOnMount])
@@ -104,11 +103,11 @@ function SearchBox({ wide, focusOnMount, onDone }: { wide?: boolean; focusOnMoun
         onSubmit={submit}
         className={cn(
           pill,
-          'flex h-12 items-center gap-2.5 px-[18px] focus-within:ring-2 focus-within:ring-ring',
+          'flex h-12 items-center gap-2.5 px-[18px] transition-colors focus-within:border-agent/50 focus-within:ring-2 focus-within:ring-ring',
           wide ? 'w-full' : 'shrink-0',
         )}
       >
-        <img src={icons.search} alt="" className="size-[18px]" />
+        <Search className="size-[17px] shrink-0 text-ink-secondary" aria-hidden />
         <input
           type="search"
           value={q}
@@ -118,7 +117,7 @@ function SearchBox({ wide, focusOnMount, onDone }: { wide?: boolean; focusOnMoun
           ref={inputRef}
           className={cn(
             'appearance-none bg-transparent type-body-m text-foreground outline-none placeholder:text-ink-tertiary [&::-webkit-search-cancel-button]:hidden',
-            wide ? 'min-w-0 flex-1' : 'w-20 [transition:width_150ms] focus:w-44',
+            wide ? 'min-w-0 flex-1' : 'w-24 [transition:width_200ms_ease] focus:w-48',
           )}
         />
       </form>
@@ -128,38 +127,48 @@ function SearchBox({ wide, focusOnMount, onDone }: { wide?: boolean; focusOnMoun
 
 function IconButton({
   label,
-  icon,
+  children,
   to,
   onClick,
   pressed,
 }: {
   label: string
-  icon: string
+  children: ReactNode
   to?: string
   onClick?: () => void
   pressed?: boolean
 }) {
-  const cls = cn(pill, focusRing, 'flex size-12 shrink-0 items-center justify-center')
-  const img = <img src={icon} alt="" className="size-[18px]" />
+  const cls = cn(
+    pill,
+    focusRing,
+    'flex size-12 shrink-0 items-center justify-center text-ink-secondary transition-colors hover:border-white/25 hover:text-foreground',
+  )
   return to ? (
     <Link to={to} aria-label={label} className={cls}>
-      {img}
+      {children}
     </Link>
   ) : (
     <button type="button" aria-label={label} aria-expanded={pressed} onClick={onClick} className={cls}>
-      {img}
+      {children}
     </button>
   )
 }
 
-/** Pill tài khoản; landing dùng chung để giống các trang khác. */
+/** Pill tài khoản; landing dùng chung để đồng nhất khắp ứng dụng. */
 export function UserPill() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
 
   if (!user) {
     return (
-      <Link to="/login" className={cn(pill, focusRing, 'flex h-12 shrink-0 items-center px-5 type-body-m-strong')}>
+      <Link
+        to="/login"
+        className={cn(
+          'cosmic-pill-light rounded-pill',
+          focusRing,
+          'flex h-12 shrink-0 items-center px-5 text-[13px] font-medium tracking-[0.04em] uppercase',
+        )}
+      >
         Đăng nhập
       </Link>
     )
@@ -172,15 +181,23 @@ export function UserPill() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className={cn(pill, focusRing, 'flex h-12 shrink-0 items-center gap-2.5 p-1.5 lg:pr-4')}
+        className={cn(
+          pill,
+          focusRing,
+          'flex h-12 shrink-0 items-center gap-2.5 p-1.5 transition-colors hover:border-white/25 lg:pr-4',
+        )}
         aria-label="Tài khoản"
       >
-        <span className="flex size-9 items-center justify-center rounded-pill bg-ink type-mono-small text-on-ink">
+        <span className="flex size-9 items-center justify-center rounded-pill bg-agent type-mono-small font-medium text-on-ink shadow-[0_0_16px_rgb(198_242_78/0.35)]">
           {initials(name)}
         </span>
-        <span className="hidden max-w-40 truncate type-body-m-strong lg:inline">{name}</span>
+        <span className="hidden max-w-40 truncate type-body-m-strong text-foreground lg:inline">{name}</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={8} className="min-w-48 rounded-md">
+      <DropdownMenuContent
+        align="end"
+        sideOffset={8}
+        className="min-w-52 rounded-md border-white/12 bg-surface/95 backdrop-blur-2xl"
+      >
         {user.role === 'ADMIN' && item('/admin', 'Quản trị')}
         {item('/me', 'Hồ sơ')}
         {item('/me/security', 'Tài khoản & bảo mật')}
@@ -195,15 +212,14 @@ export function AppNav() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const agent = pathname.startsWith('/vingo')
-  // Nhớ trang đã mở ô tìm kiếm: đổi trang thì tự coi như đóng (không cần effect).
   const [openAt, setOpenAt] = useState<string>()
   const searchOpen = openAt === pathname
 
   return (
-    <header className="mx-auto w-full max-w-[1376px]">
+    <header className="relative z-30 mx-auto w-full max-w-[1376px]">
       <div className="flex items-center justify-between gap-2.5">
-        <div className={cn(pill, 'flex shrink-0 items-center gap-8 py-2 pr-6 pl-4 xl:pr-7')}>
-          <Link to="/" aria-label="Vingo — trang chủ" className={cn('rounded-sm', focusRing)}>
+        <div className={cn(pill, 'flex shrink-0 items-center gap-6 py-1.5 pr-3 pl-4 xl:pr-4')}>
+          <Link to="/" aria-label="Vingo — trang chủ" className={cn('rounded-sm py-0.5', focusRing)}>
             <Logo />
           </Link>
           <div className="hidden xl:block">
@@ -213,6 +229,18 @@ export function AppNav() {
 
         <div className="flex items-center gap-2.5">
           {!agent && (
+            <Link
+              to="/vingo"
+              className={cn(
+                'cosmic-pill-dark hidden h-12 items-center gap-2 rounded-pill px-4 font-mono text-[11px] tracking-[0.1em] text-cyan-300 uppercase sm:inline-flex',
+                focusRing,
+              )}
+            >
+              <Sparkles className="size-3.5 text-cyan-300" aria-hidden />
+              <span>NEURAL AI</span>
+            </Link>
+          )}
+          {!agent && (
             <>
               <div className="hidden md:block">
                 <SearchBox />
@@ -220,28 +248,33 @@ export function AppNav() {
               <div className="md:hidden">
                 <IconButton
                   label={SEARCH_SCOPES.find((x) => x.path === pathname)?.placeholder ?? 'Tìm sự kiện'}
-                  icon={icons.search}
                   pressed={searchOpen}
                   onClick={() => setOpenAt(searchOpen ? undefined : pathname)}
-                />
+                >
+                  <Search className="size-[18px]" aria-hidden />
+                </IconButton>
               </div>
             </>
           )}
-          {user ? <NotificationsMenu /> : <IconButton label="Thông báo" icon={icons.bell} to="/login" />}
+          {user ? (
+            <NotificationsMenu />
+          ) : (
+            <IconButton label="Thông báo" to="/login">
+              <Bell className="size-[18px]" aria-hidden />
+            </IconButton>
+          )}
           <UserPill />
         </div>
       </div>
 
-      {/* Mobile: ô tìm kiếm mở ngay tại trang hiện tại, chỉ chuyển sang Khám phá khi gửi. */}
       {!agent && searchOpen && (
         <div className="mt-2.5 md:hidden">
           <SearchBox wide focusOnMount onDone={() => setOpenAt(undefined)} />
         </div>
       )}
 
-      {/* Màn hẹp: tab ở hàng thứ hai, cuộn ngang. */}
       <div className="mt-2.5 flex [scrollbar-width:none] items-center gap-2.5 overflow-x-auto xl:hidden">
-        <div className={cn(pill, 'flex h-12 shrink-0 items-center px-6')}>
+        <div className={cn(pill, 'flex h-12 shrink-0 items-center px-2')}>
           <Tabs />
         </div>
       </div>

@@ -3,8 +3,8 @@ import { StatusBadge, type BadgeTone } from '@/design/StatusBadge'
 import { cn } from '@/lib/cn'
 import { formatHm, formatWeekdayDayMonth } from '@/lib/time'
 
-import { seatLabel } from './seat'
 import { QrImage } from './QrImage'
+import { seatLabel } from './seat'
 
 const STATUS: Record<NonNullable<Ticket['status']>, { label: string; tone: BadgeTone }> = {
   ISSUED: { label: 'Hợp lệ', tone: 'dark' },
@@ -15,13 +15,13 @@ const STATUS: Record<NonNullable<Ticket['status']>, { label: string; tone: Badge
 function Field({ label, value }: { label: string; value: string }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="type-mono-small text-on-ink-secondary uppercase">{label}</span>
-      <span className="type-body-m-strong text-on-ink">{value}</span>
+      <span className="type-mono-small text-ink-tertiary uppercase">{label}</span>
+      <span className="type-body-m-strong text-foreground">{value}</span>
     </div>
   )
 }
 
-/** Block/Ticket (Figma): nửa trên nền đen thông tin vé, nửa dưới nền trắng có mã QR. */
+/** Thẻ vé điện tử Hologram (Cosmic VIP Pass): thân tối ánh kim + khoang QR trắng chuẩn quét cổng. */
 export function TicketCard({
   ticket,
   gateNote = 'Đưa mã này cho nhân viên soát vé tại cổng.',
@@ -39,37 +39,40 @@ export function TicketCard({
   const start = ticket.showtime?.starts_at
   const body = (
     <>
-      <div className="flex flex-col gap-3 p-5">
+      <div className="flex flex-col gap-3.5 p-5">
         <div className="flex items-center justify-between gap-2">
-          <span className="type-mono-small text-on-ink-secondary uppercase">VÉ ĐIỆN TỬ · #{ticket.code}</span>
+          <span className="type-mono-small text-agent uppercase">VÉ ĐIỆN TỬ · #{ticket.code}</span>
           <StatusBadge
             tone={status.tone}
-            className={ticket.status === 'ISSUED' ? '!bg-agent !text-foreground' : undefined}
+            className={ticket.status === 'ISSUED' ? '!bg-agent !text-[#04060c]' : undefined}
           >
             {status.label}
           </StatusBadge>
         </div>
-        <p className="type-h3 text-on-ink">{ticket.event?.title ?? 'Vé sự kiện'}</p>
-        <div className="flex gap-7">
+        <p className="cosmic-display type-h3 font-semibold text-foreground">{ticket.event?.title ?? 'Vé sự kiện'}</p>
+        <div className="flex flex-wrap gap-6">
           <Field label="Ngày" value={start ? formatWeekdayDayMonth(start) : '—'} />
           <Field label="Giờ" value={start ? formatHm(start) : '—'} />
           <Field label="Khu" value={ticket.zone ?? '—'} />
           <Field label="Ghế" value={seatLabel(ticket)} />
         </div>
       </div>
-      <div className="mx-5 border-t border-dashed border-line-inverse" />
-      <div className="flex items-center gap-4 bg-surface p-5">
-        <div className="flex size-[90px] shrink-0 items-center justify-center overflow-hidden rounded-[7px] border border-line bg-surface">
+      <div className="mx-5 border-t border-dashed border-line" />
+      <div className="flex items-center gap-4 bg-muted/45 p-5">
+        <div className="flex size-[90px] shrink-0 items-center justify-center overflow-hidden rounded-[10px] border border-line bg-white p-1">
           <QrImage ticket={ticket} compact className="size-full" />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5">
-          <p className="type-caption text-muted-foreground">{gateNote}</p>
-          {sentTo ? <p className="type-caption text-ink-tertiary">Đã gửi tới {sentTo}</p> : null}
+          <p className="type-caption text-ink-secondary">{gateNote}</p>
+          {sentTo ? <p className="type-caption text-agent">✓ Đã gửi tới {sentTo}</p> : null}
         </div>
       </div>
     </>
   )
-  const cls = cn('flex w-full flex-col overflow-hidden rounded-[20px] bg-ink text-left', className)
+  const cls = cn(
+    'cosmic-card flex w-full flex-col overflow-hidden rounded-[22px] text-left transition-colors hover:border-agent/40',
+    className,
+  )
   return onClick ? (
     <button type="button" onClick={onClick} className={cls}>
       {body}

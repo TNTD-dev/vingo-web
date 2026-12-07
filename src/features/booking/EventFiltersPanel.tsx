@@ -1,13 +1,12 @@
+import { Calendar, Check, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useState, type ReactNode } from 'react'
 
 import { EventCategory } from '@/api/generated/model'
-import { icons } from '@/design/icons'
 import { cn } from '@/lib/cn'
-import { formatDateRange, vnDate } from '@/lib/time'
 import { formatVnd } from '@/lib/money'
+import { formatDateRange, vnDate } from '@/lib/time'
 
 import { labelYmd, toYmd, type DateRange } from './dateRange'
-import { RangeCalendar } from './RangeCalendar'
 import {
   CATEGORY_LABEL,
   CITY_LABEL,
@@ -19,11 +18,7 @@ import {
   whenRange,
   type EventFilters,
 } from './eventFilters'
-
-/*
- * Khối "Bộ lọc" bên trái màn Khám phá (Figma B1 › filters).
- * Khác Figma vì API: thể loại chỉ chọn được một (API nhận một `category`), không có số đếm cạnh thể loại.
- */
+import { RangeCalendar } from './RangeCalendar'
 
 type Props = {
   filters: EventFilters
@@ -40,23 +35,22 @@ export function EventFiltersPanel({ filters: f, onChange, now, className }: Prop
     return toYmd(d.year, d.month, d.day)
   })()
   const [calendarOpen, setCalendarOpen] = useState(false)
-  // Khoảng đang chọn dở (mới có ngày đầu) chưa áp vào bộ lọc.
   const [draft, setDraft] = useState<DateRange>({})
   const picked: DateRange = draft.from ? draft : { from: f.from, to: f.to }
   const year = vnDate(now).year
 
   return (
-    <div className={cn('flex flex-col gap-7 rounded-lg bg-surface p-6', className)}>
-      <div className="flex items-center justify-between">
+    <div className={cn('cosmic-card flex flex-col gap-7 rounded-[24px] p-6', className)}>
+      <div className="flex items-center justify-between border-b border-white/10 pb-4">
         <div className="flex items-center gap-2">
-          <img src={icons.filter} alt="" className="size-4" />
+          <SlidersHorizontal className="size-4 text-agent" aria-hidden />
           <h2 className="type-h4 text-foreground">Bộ lọc</h2>
         </div>
         <button
           type="button"
           disabled={!hasActiveFilters(f)}
           onClick={() => onChange({ q: f.q, sort: f.sort, available: false })}
-          className="type-caption text-ink-tertiary hover:text-foreground disabled:pointer-events-none"
+          className="type-caption text-agent hover:underline disabled:pointer-events-none disabled:text-ink-tertiary"
         >
           Xoá lọc
         </button>
@@ -103,9 +97,9 @@ export function EventFiltersPanel({ filters: f, onChange, now, className }: Prop
           type="button"
           aria-expanded={calendarOpen}
           onClick={() => setCalendarOpen((v) => !v)}
-          className="flex items-center gap-2 rounded-[12px] bg-canvas px-3.5 py-3 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="flex items-center gap-2.5 rounded-[12px] border border-white/10 bg-white/[0.04] px-3.5 py-3 text-left transition-colors outline-none hover:border-white/20 focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <img src={icons.calendar} alt="" className="size-4" />
+          <Calendar className="size-4 text-agent" aria-hidden />
           <span className={cn('type-body-m', range || (f.from && f.to) ? 'text-foreground' : 'text-ink-tertiary')}>
             {range
               ? formatDateRange(range.from, range.to)
@@ -134,7 +128,7 @@ export function EventFiltersPanel({ filters: f, onChange, now, className }: Prop
 
       <PriceSlider key={f.priceMax ?? 'all'} value={f.priceMax} onCommit={(priceMax) => set({ priceMax })} />
 
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-4 border-t border-white/10 pt-4">
         <div className="flex flex-col gap-0.5">
           <span className="type-body-m-strong text-foreground">Chỉ hiện còn vé</span>
           <span className="type-caption text-ink-tertiary">Ẩn suất đã đóng bán</span>
@@ -147,10 +141,10 @@ export function EventFiltersPanel({ filters: f, onChange, now, className }: Prop
           onClick={() => set({ available: !f.available })}
           className={cn(
             'flex h-[26px] w-[46px] shrink-0 items-center rounded-pill p-[3px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring',
-            f.available ? 'justify-end bg-ink' : 'justify-start bg-muted',
+            f.available ? 'justify-end bg-agent shadow-[0_0_16px_rgb(198_242_78/0.4)]' : 'justify-start bg-muted',
           )}
         >
-          <span className="size-5 rounded-pill bg-surface" />
+          <span className={cn('size-5 rounded-pill', f.available ? 'bg-[#04060c]' : 'bg-ink-secondary')} />
         </button>
       </div>
     </div>
@@ -160,7 +154,7 @@ export function EventFiltersPanel({ filters: f, onChange, now, className }: Prop
 function Section({ title, className, children }: { title: string; className?: string; children: ReactNode }) {
   return (
     <div className={cn('flex flex-col', className)}>
-      <h3 className="type-mono-label text-ink-secondary">{title}</h3>
+      <h3 className="type-mono-label text-ink-tertiary">{`// ${title}`}</h3>
       {children}
     </div>
   )
@@ -173,8 +167,10 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'rounded-pill border px-3.5 py-2 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring',
-        active ? 'border-ink bg-ink text-on-ink' : 'border-line bg-surface text-foreground hover:bg-canvas',
+        'rounded-pill border px-3.5 py-2 type-body-m-strong transition-all outline-none focus-visible:ring-2 focus-visible:ring-ring',
+        active
+          ? 'border-agent bg-agent text-on-ink shadow-[0_0_18px_rgb(198_242_78/0.35)]'
+          : 'border-white/12 bg-white/[0.04] text-foreground hover:border-white/25 hover:bg-white/[0.08]',
       )}
     >
       {children}
@@ -184,24 +180,24 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 function Checkbox({ checked, onChange, children }: { checked: boolean; onChange: () => void; children: ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2.5">
+    <label className="group flex cursor-pointer items-center gap-2.5">
       <input type="checkbox" checked={checked} onChange={onChange} className="peer sr-only" />
       <span
         className={cn(
-          'flex size-5 items-center justify-center rounded-[6px] peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
-          checked ? 'bg-ink' : 'border border-line bg-surface',
+          'flex size-5 items-center justify-center rounded-[6px] transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-ring',
+          checked
+            ? 'bg-agent text-on-ink shadow-[0_0_12px_rgb(198_242_78/0.4)]'
+            : 'border border-white/16 bg-white/[0.04] group-hover:border-white/30',
         )}
       >
-        {checked && <img src={icons.check} alt="" className="size-[13px]" />}
+        {checked && <Check className="size-3.5 stroke-[3]" aria-hidden />}
       </span>
       <span className="type-body-m text-foreground">{children}</span>
     </label>
   )
 }
 
-/** Thanh giá: kéo thì cập nhật nhãn ngay, thả tay 300ms mới đổi bộ lọc để không gọi API liên tục. */
 function PriceSlider({ value, onCommit }: { value?: number; onCommit: (v: number | undefined) => void }) {
-  // Nơi gọi đặt key theo value nên khi bộ lọc đổi từ ngoài (Xoá lọc), state khởi tạo lại.
   const [draft, setDraft] = useState(value ?? PRICE_LIMIT)
   useEffect(() => {
     const current = value ?? PRICE_LIMIT
@@ -213,13 +209,16 @@ function PriceSlider({ value, onCommit }: { value?: number; onCommit: (v: number
   return (
     <div className="flex flex-col gap-3.5">
       <div className="flex items-start justify-between">
-        <h3 className="type-mono-label text-ink-secondary">Giá vé</h3>
-        <span className="type-body-m-strong text-foreground">
+        <h3 className="type-mono-label text-ink-tertiary">{'// Giá vé'}</h3>
+        <span className="type-body-m-strong text-agent">
           {draft >= PRICE_LIMIT ? 'Mọi mức giá' : `≤ ${formatVnd(draft)}`}
         </span>
       </div>
-      <div className="relative h-1 rounded-[4px] bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring">
-        <div className="h-1 rounded-[4px] bg-ink" style={{ width: `${(draft / PRICE_LIMIT) * 100}%` }} />
+      <div className="relative h-1.5 rounded-[4px] bg-muted has-focus-visible:ring-2 has-focus-visible:ring-ring">
+        <div
+          className="h-1.5 rounded-[4px] bg-linear-to-r from-agent to-sky-400 shadow-[0_0_12px_rgb(198_242_78/0.5)]"
+          style={{ width: `${(draft / PRICE_LIMIT) * 100}%` }}
+        />
         <input
           type="range"
           min={0}

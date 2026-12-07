@@ -1,11 +1,11 @@
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
+import { ChevronDown, ChevronsRight, SlidersHorizontal } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 
 import { getSearchEventsQueryKey, searchEvents } from '@/api/generated/endpoints/search/search'
 import type { SearchEventsSort } from '@/api/generated/model'
 import { Mascot } from '@/design/Mascot'
-import { icons } from '@/design/icons'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -30,7 +30,6 @@ import {
 import type { EventFilters } from './eventFilters'
 import { EventFiltersPanel } from './EventFiltersPanel'
 
-// B1 · Khám phá sự kiện (Figma 03 · Buyer). Bộ lọc nằm trên URL; danh sách tải thêm theo cursor.
 export default function EventsPage() {
   const [params, setParams] = useSearchParams()
   const filters = readFilters(params)
@@ -58,25 +57,27 @@ export default function EventsPage() {
 
   return (
     <section className="flex flex-col gap-8 pt-1">
-      <header className="flex flex-wrap items-end justify-between gap-4 pt-6">
+      <header className="flex flex-wrap items-end justify-between gap-4 border-b border-white/10 pt-6 pb-6">
         <div className="flex min-w-0 flex-col gap-3">
-          <p className="type-mono-label text-ink-secondary">
+          <p className="type-mono-label tracking-[0.12em] text-agent">
             {'// '}
             {count}
             {filters.q && `“${filters.q}” · `}
             {where}
           </p>
-          <h1 className="type-display-l text-foreground">Khám phá sự kiện</h1>
+          <h1 className="cosmic-display cosmic-text-platinum type-display-l font-bold">Khám phá sự kiện</h1>
         </div>
 
         <div className="flex items-center gap-2.5">
           <Sheet>
-            <SheetTrigger className="flex items-center gap-2 rounded-pill border border-line bg-surface px-4 py-2.5 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
-              <img src={icons.filter} alt="" className="size-4" />
+            <SheetTrigger className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden">
+              <SlidersHorizontal className="size-4 text-agent" aria-hidden />
               Bộ lọc
-              {hasActiveFilters(filters) && <span className="size-1.5 rounded-pill bg-ink" />}
+              {hasActiveFilters(filters) && (
+                <span className="size-1.5 rounded-pill bg-agent shadow-[0_0_8px_#c6f24e]" />
+              )}
             </SheetTrigger>
-            <SheetContent side="left" className="w-full overflow-y-auto bg-canvas p-4 sm:max-w-[340px]">
+            <SheetContent side="left" className="w-full overflow-y-auto border-white/10 bg-canvas p-4 sm:max-w-[340px]">
               <SheetTitle className="sr-only">Bộ lọc</SheetTitle>
               {panel('mt-8')}
             </SheetContent>
@@ -84,11 +85,15 @@ export default function EventsPage() {
 
           <span className="hidden type-body-m text-ink-secondary sm:inline">Sắp xếp</span>
           <DropdownMenu>
-            <DropdownMenuTrigger className="flex items-center gap-2 rounded-pill border border-line bg-surface px-4 py-2.5 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <DropdownMenuTrigger className="cosmic-pill-dark flex items-center gap-2 rounded-pill px-4 py-2.5 type-body-m-strong text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
               {SORT_LABEL[effectiveSort(filters)]}
-              <img src={icons.chevronDown} alt="" className="size-4" />
+              <ChevronDown className="size-4 text-ink-secondary" aria-hidden />
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" sideOffset={8} className="min-w-44 rounded-md">
+            <DropdownMenuContent
+              align="end"
+              sideOffset={8}
+              className="min-w-44 rounded-md border-white/12 bg-surface/95 backdrop-blur-2xl"
+            >
               <DropdownMenuRadioGroup
                 value={effectiveSort(filters)}
                 onValueChange={(v) => setFilters({ ...filters, sort: v as SearchEventsSort })}
@@ -144,10 +149,10 @@ export default function EventsPage() {
                 type="button"
                 onClick={() => void query.fetchNextPage()}
                 disabled={query.isFetchingNextPage}
-                className="flex items-center gap-5 rounded-md border border-line bg-surface py-[5px] pr-6 pl-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                className="cosmic-pill-dark flex items-center gap-4 rounded-[16px] py-[5px] pr-6 pl-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
               >
-                <span className="flex h-11 w-12 items-center justify-center rounded-sm bg-ink">
-                  <img src={icons.chevronsRight} alt="" className="size-5" />
+                <span className="flex h-11 w-12 items-center justify-center rounded-[11px] bg-agent text-on-ink">
+                  <ChevronsRight className="size-5" aria-hidden />
                 </span>
                 <span className="type-body-m-strong text-foreground">
                   {query.isFetchingNextPage ? 'Đang tải…' : 'Xem thêm sự kiện'}
@@ -161,12 +166,10 @@ export default function EventsPage() {
   )
 }
 
-/** Lưới thẻ: 3 cột 332px như Figma khi đủ chỗ, hẹp hơn thì co giãn 2 → 1 cột. */
 function Grid({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <div
       className={cn(
-        // Toàn bộ dùng min-[…] để Tailwind sắp theo giá trị; trộn với sm:/xl: thì breakpoint có tên đè lên.
         'grid grid-cols-1 gap-4 min-[640px]:grid-cols-2 min-[1280px]:grid-cols-3 min-[1416px]:grid-cols-[repeat(3,332px)]',
         className,
       )}
@@ -186,7 +189,7 @@ function Empty({
   action?: { label: string; onClick: () => void }
 }) {
   return (
-    <div className="flex flex-col items-center gap-3 rounded-lg bg-surface px-6 py-14 text-center">
+    <div className="cosmic-card flex flex-col items-center gap-3 rounded-[24px] px-6 py-14 text-center">
       <Mascot state="sorry" className="h-28 w-auto" />
       <h2 className="type-h4 text-foreground">{title}</h2>
       <p className="type-body-m text-ink-secondary">{hint}</p>
@@ -194,7 +197,7 @@ function Empty({
         <button
           type="button"
           onClick={action.onClick}
-          className="mt-2 rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="cosmic-pill-light mt-2 rounded-pill px-5 py-2.5 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           {action.label}
         </button>

@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query'
-import { Clock, CreditCard, ShieldCheck, Ticket, X } from 'lucide-react'
+import { Bell, Clock, CreditCard, ShieldCheck, Ticket, X } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { toast } from 'sonner'
 
 import { getListMyOrdersQueryKey, listMyOrders } from '@/api/generated/endpoints/booking/booking'
-import { icons } from '@/design/icons'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/design/ui/dropdown-menu'
 import { cn } from '@/lib/cn'
 import { useMeStream, type MeStreamEvent } from '@/realtime/useMeStream'
@@ -78,15 +77,20 @@ export function NotificationsMenu() {
     <DropdownMenu>
       <DropdownMenuTrigger
         aria-label={unread.length ? `Thông báo, ${unread.length} chưa đọc` : 'Thông báo'}
-        className="relative flex size-12 shrink-0 items-center justify-center rounded-pill bg-surface outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="cosmic-nav-pill relative flex size-12 shrink-0 items-center justify-center rounded-pill text-ink-secondary transition-colors outline-none hover:border-white/25 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
-        <img src={icons.bell} alt="" className="size-[18px]" />
-        {unread.length > 0 && <span aria-hidden className="absolute top-3 right-3.5 size-1.5 rounded-pill bg-danger" />}
+        <Bell className="size-[18px]" aria-hidden />
+        {unread.length > 0 && (
+          <span
+            aria-hidden
+            className="absolute top-3 right-3.5 size-2 rounded-pill bg-agent shadow-[0_0_8px_#c6f24e]"
+          />
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
         sideOffset={8}
-        className="w-[min(360px,calc(100vw-32px))] rounded-[24px] border-0 bg-surface p-0 shadow-float"
+        className="w-[min(372px,calc(100vw-32px))] rounded-[24px] border border-white/12 bg-surface/95 p-0 shadow-float backdrop-blur-2xl"
       >
         <div className="flex items-center justify-between px-5 pt-4">
           <h2 className="type-h4 text-foreground">Thông báo</h2>

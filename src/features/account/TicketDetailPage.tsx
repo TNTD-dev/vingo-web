@@ -6,8 +6,8 @@ import { isApiError } from '@/api/problem'
 import { ArrowButton } from '@/design/ArrowButton'
 import { Mascot } from '@/design/Mascot'
 import { StatusBadge } from '@/design/StatusBadge'
-import { seatLabel } from '@/design/ticket/seat'
 import { QrImage } from '@/design/ticket/QrImage'
+import { seatLabel } from '@/design/ticket/seat'
 import { useResendTicket } from '@/design/ticket/useResendTicket'
 import { Skeleton } from '@/design/ui/skeleton'
 import { buildIcs, downloadIcs } from '@/lib/ics'
@@ -15,11 +15,9 @@ import { formatHm, formatWeekdayDayMonth } from '@/lib/time'
 
 const TICKET_STATUS = { ISSUED: 'Hợp lệ', USED: 'Đã sử dụng', VOID: 'Vô hiệu' } as const
 
-/** Vé của người khác trả 404, id sai định dạng trả 400: với người dùng đều là "không tìm thấy". */
 const notFound = (e: unknown) =>
   isApiError(e) && (e.code === 'NOT_FOUND' || e.code === 'FORBIDDEN' || e.status === 404 || e.status === 400)
 
-// B11 · Vé & mã QR toàn màn (Figma 03 · Buyer). Nền tối do BuyerLayout đổi theo route.
 export default function TicketDetailPage() {
   const { ticketId = '' } = useParams()
   const navigate = useNavigate()
@@ -31,14 +29,13 @@ export default function TicketDetailPage() {
   })
   const resend = useResendTicket()
 
-  if (ticket.isPending)
-    return <Skeleton className="mx-auto mt-6 h-[547px] w-full max-w-[440px] rounded-[28px] bg-ink-raised" />
+  if (ticket.isPending) return <Skeleton className="mx-auto mt-6 h-[547px] w-full max-w-[440px] rounded-[28px]" />
   if (ticket.isError || !t) {
     return (
-      <div className="mx-auto mt-10 flex max-w-[440px] flex-col items-center gap-3 rounded-[28px] bg-surface px-6 py-12 text-center">
+      <div className="cosmic-card mx-auto mt-10 flex max-w-[440px] flex-col items-center gap-3 rounded-[28px] px-6 py-12 text-center">
         <Mascot state="sorry" className="h-24 w-auto" />
         <h1 className="type-h3">{notFound(ticket.error) ? 'Không tìm thấy vé' : 'Không tải được vé'}</h1>
-        <Link to="/tickets" className="rounded-pill bg-ink px-5 py-2.5 type-body-m-strong text-on-ink">
+        <Link to="/tickets" className="cosmic-pill-light rounded-pill px-5 py-2.5 type-body-m-strong">
           Vé của tôi
         </Link>
       </div>
@@ -74,19 +71,19 @@ export default function TicketDetailPage() {
   return (
     <div className="flex flex-col items-center gap-8 pt-2 lg:flex-row lg:items-center lg:justify-center lg:gap-[56px]">
       <div className="flex w-full max-w-[440px] flex-col items-center gap-5">
-        <article className="flex w-full flex-col gap-5 rounded-[28px] bg-surface p-6 text-foreground">
+        <article className="cosmic-card flex w-full flex-col gap-5 rounded-[28px] p-6 text-foreground">
           <div className="flex items-center justify-between gap-2">
-            <span className="type-mono-small text-ink-secondary uppercase">
+            <span className="type-mono-small text-agent uppercase">
               Vé {index + 1} / {list.length} · #{t.code}
             </span>
             <StatusBadge
               tone={issued ? 'dark' : t.status === 'VOID' ? 'danger' : 'neutral'}
-              className={issued ? '!bg-agent !text-foreground' : undefined}
+              className={issued ? '!bg-agent !text-[#04060c]' : undefined}
             >
               {t.status ? TICKET_STATUS[t.status] : ''}
             </StatusBadge>
           </div>
-          <h1 className="text-center type-h2">{t.event?.title}</h1>
+          <h1 className="cosmic-display text-center type-h2 font-bold">{t.event?.title}</h1>
           <dl className="flex justify-center gap-7 text-center">
             {[
               ['Ngày', start ? formatWeekdayDayMonth(start) : '—'],
@@ -100,22 +97,22 @@ export default function TicketDetailPage() {
               </div>
             ))}
           </dl>
-          <div className="mx-auto flex aspect-square w-full max-w-[280px] items-center justify-center">
+          <div className="mx-auto flex aspect-square w-full max-w-[280px] items-center justify-center rounded-[18px] bg-white p-3 shadow-[0_0_36px_rgb(198_242_78/0.16)]">
             <QrImage ticket={t} className="size-full" />
           </div>
-          <p className="flex items-center justify-center gap-2 type-caption text-ink-tertiary">
-            <Sun className="size-3.5" aria-hidden /> Tăng độ sáng màn hình khi đưa nhân viên quét
+          <p className="flex items-center justify-center gap-2 type-caption text-ink-secondary">
+            <Sun className="size-3.5 text-agent" aria-hidden /> Tăng độ sáng màn hình khi đưa nhân viên quét
           </p>
         </article>
 
         {list.length > 1 && (
-          <nav aria-label="Chuyển vé" className="flex items-center gap-4 text-on-ink">
+          <nav aria-label="Chuyển vé" className="flex items-center gap-4 text-foreground">
             <button
               type="button"
               aria-label="Vé trước"
               disabled={index === 0}
               onClick={() => go(index - 1)}
-              className="flex size-10 items-center justify-center rounded-pill bg-ink-raised disabled:opacity-40"
+              className="cosmic-pill-dark flex size-10 items-center justify-center rounded-pill disabled:opacity-40"
             >
               <ChevronLeft className="size-4" aria-hidden />
             </button>
@@ -127,7 +124,7 @@ export default function TicketDetailPage() {
               aria-label="Vé sau"
               disabled={index === list.length - 1}
               onClick={() => go(index + 1)}
-              className="flex size-10 items-center justify-center rounded-pill bg-ink-raised disabled:opacity-40"
+              className="cosmic-pill-dark flex size-10 items-center justify-center rounded-pill disabled:opacity-40"
             >
               <ChevronRight className="size-4" aria-hidden />
             </button>
@@ -135,7 +132,7 @@ export default function TicketDetailPage() {
         )}
       </div>
 
-      <div className="flex w-full max-w-[440px] flex-col gap-4 lg:max-w-[380px]">
+      <div className="flex w-full max-w-[440px] flex-col gap-4 lg:max-w-[390px]">
         <Info
           icon={<MapPin className="size-5" aria-hidden />}
           title={`Khu ${t.zone ?? ''}${t.venue?.name ? ` · ${t.venue.name}` : ''}`}
@@ -158,9 +155,9 @@ export default function TicketDetailPage() {
           <button
             type="button"
             onClick={addToCalendar}
-            className="flex items-center gap-2 rounded-[14px] bg-ink-raised px-5 py-3 type-body-m-strong text-on-ink"
+            className="cosmic-pill-dark flex items-center gap-2 rounded-[16px] px-5 py-3 type-body-m-strong text-foreground"
           >
-            <CalendarPlus className="size-4" aria-hidden /> Thêm vào lịch
+            <CalendarPlus className="size-4 text-agent" aria-hidden /> Thêm vào lịch
           </button>
         </div>
       </div>
@@ -170,13 +167,13 @@ export default function TicketDetailPage() {
 
 function Info({ icon, title, hint }: { icon: React.ReactNode; title: string; hint?: string }) {
   return (
-    <div className="flex items-center gap-4 rounded-[20px] bg-ink-raised p-4 text-on-ink">
+    <div className="cosmic-card flex items-center gap-4 rounded-[20px] p-4 text-foreground">
       <span className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-agent text-foreground">
         {icon}
       </span>
       <div className="flex min-w-0 flex-col gap-0.5">
         <p className="type-body-m-strong">{title}</p>
-        {hint && <p className="type-caption text-on-ink-secondary">{hint}</p>}
+        {hint && <p className="type-caption text-ink-secondary">{hint}</p>}
       </div>
     </div>
   )

@@ -27,7 +27,13 @@ export function QrImage({
   const issued = ticket.status === 'ISSUED'
   const qr = useTicketQr(ticket.id, issued)
   if (issued && qr.url) {
-    return <img src={qr.url} alt={`Mã QR vé ${ticket.code}`} className={cn('object-contain', className)} />
+    return (
+      <img
+        src={qr.url}
+        alt={`Mã QR vé ${ticket.code}`}
+        className={cn('rounded-[10px] bg-white object-contain p-1.5', className)}
+      />
+    )
   }
   if (issued && qr.isPending) return <Skeleton className={className} />
   return (

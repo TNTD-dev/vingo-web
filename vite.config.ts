@@ -32,6 +32,7 @@ export default defineConfig(({ mode }) => {
     },
     resolve: {
       alias: { '@': path.resolve(import.meta.dirname, 'src') },
+      dedupe: ['react', 'react-dom', 'react-router'],
     },
     server: {
       // Khớp AUTH_FRONTEND_RETURN_URL mặc định của backend: http://localhost:3000/auth/google

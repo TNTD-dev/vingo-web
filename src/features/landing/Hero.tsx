@@ -1,49 +1,85 @@
-import { ArrowUpRight, Sparkle } from 'lucide-react'
-import { useRef, useState, type PointerEvent } from 'react'
+import { Activity, ArrowUpRight, Compass, Cpu, Radio, ShieldCheck, Sparkles, Terminal } from 'lucide-react'
+import { useRef, type PointerEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 
 import { UserPill } from '@/app/AppNav'
+import { AskBar } from '@/design/AskBar'
+import { CosmicCanvas } from '@/design/CosmicCanvas'
 import { Logo } from '@/design/Logo'
-import { cn } from '@/lib/cn'
+import { usePrefersReducedMotion } from '@/lib/hooks'
 
 import { agentPath } from './agentLink'
-import { AskBar } from '@/design/AskBar'
-import heroImage from '@/design/brand/stadium.jpg'
-import { usePrefersReducedMotion } from '@/lib/hooks'
-import { MascotLive } from '@/design/MascotLive'
 import { EXAMPLE_PROMPTS, HERO_CHIPS } from './prompts'
 
-// Cùng 3 tab với AppNav buyer (src/app/AppNav.tsx).
 const NAV = [
   { to: '/events', label: 'Khám phá' },
   { to: '/tickets', label: 'Vé của tôi' },
   { to: '/orders', label: 'Đơn hàng' },
 ]
 
+const ORBITAL_SECTORS = [
+  'SECTOR // V.LEAGUE 1',
+  'ARENA // MỸ ĐÌNH NATIONAL STADIUM',
+  'SIGNAL // LIVE SYMPHONY & CONCERT',
+  'STAGE // NHÀ HÁT LỚN',
+  'TOURNAMENT // CÚP QUỐC GIA',
+  'NEXUS // E-SPORTS CHAMPIONSHIP',
+  'PROTOCOL // VNPAY TLS-1.3',
+  'MATRIX // PHOTON QR E-PASS',
+]
+
 function Navbar() {
   return (
-    <nav aria-label="Điều hướng chính" className="relative z-20 flex items-center justify-between gap-3">
-      {/* Cùng kích thước và khoảng cách với pill của AppNav (src/app/AppNav.tsx). */}
-      <div className="flex items-center gap-8 rounded-pill bg-surface py-2 pr-4 pl-4 lg:pr-7">
+    <nav
+      aria-label="Điều hướng chính"
+      className="relative z-30 mx-auto flex w-full max-w-[1376px] items-center justify-between gap-3"
+    >
+      <div className="cosmic-nav-pill flex items-center gap-6 rounded-pill py-1.5 pr-4 pl-4 lg:pr-6">
         <Link
           to="/"
           aria-label="Vingo, trang chủ"
-          className="rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          className="rounded-sm py-0.5 outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Logo />
         </Link>
-        {NAV.map((n) => (
-          <Link key={n.label} to={n.to} className="hidden type-body-m text-ink-secondary hover:text-ink lg:block">
-            {n.label}
-          </Link>
-        ))}
+        <div className="hidden h-4 w-px bg-cyan-400/20 lg:block" />
+        <div className="hidden items-center gap-1 lg:flex">
+          {NAV.map((n) => (
+            <Link
+              key={n.label}
+              to={n.to}
+              className="rounded-pill px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.1em] text-ink-secondary uppercase transition-colors hover:bg-cyan-400/10 hover:text-cyan-200"
+            >
+              {n.label}
+            </Link>
+          ))}
+          <a
+            href="#faq"
+            className="rounded-pill px-3.5 py-1.5 font-mono text-[11px] font-medium tracking-[0.1em] text-ink-secondary uppercase transition-colors hover:bg-cyan-400/10 hover:text-cyan-200"
+          >
+            Thông số
+          </a>
+        </div>
       </div>
-      <UserPill />
-      {/* Dưới lg không đủ chỗ trên thanh chính: đưa 3 tab xuống hàng riêng */}
-      <ul className="absolute top-full left-0 mt-3 flex items-center gap-1 rounded-pill bg-surface p-1 lg:hidden">
+
+      <div className="flex items-center gap-2.5">
+        <Link
+          to="/vingo"
+          className="cosmic-pill-dark hidden h-12 items-center gap-2 rounded-pill px-4 font-mono text-[11px] tracking-[0.12em] text-cyan-300 uppercase sm:inline-flex"
+        >
+          <Cpu className="size-3.5 text-cyan-300" aria-hidden />
+          <span>NEURAL CONSOLE</span>
+        </Link>
+        <UserPill />
+      </div>
+
+      <ul className="cosmic-nav-pill absolute top-full left-0 mt-3 flex items-center gap-1 rounded-pill p-1 lg:hidden">
         {NAV.map((n) => (
           <li key={n.label}>
-            <Link to={n.to} className="block rounded-pill px-3.5 py-1.5 type-caption text-ink hover:bg-canvas">
+            <Link
+              to={n.to}
+              className="block rounded-pill px-3.5 py-1.5 font-mono text-[10px] tracking-[0.08em] text-ink-secondary uppercase transition-colors hover:bg-cyan-400/10 hover:text-foreground"
+            >
               {n.label}
             </Link>
           </li>
@@ -53,31 +89,65 @@ function Navbar() {
   )
 }
 
-function FlyingTicket({
-  className,
-  tone,
-  code,
-  text,
-}: {
-  className?: string
-  tone: 'lime' | 'dark'
-  code: string
-  text: string
-}) {
-  const lime = tone === 'lime'
+/** Module Radar Quét Ghế Sân Vận Động 360° Thời Gian Thực */
+function OrbitalRadarModule() {
   return (
-    <div
-      aria-hidden
-      className={cn(
-        'relative h-24 w-[170px] rounded-[16px] border-2 border-ink shadow-[0_18px_15px_rgb(0_0_0/0.18)]',
-        lime ? 'bg-agent text-ink' : 'h-20 w-[140px] bg-ink text-agent',
-        className,
-      )}
-    >
-      <span className="absolute top-1/2 -left-3 size-5 -translate-y-1/2 rounded-full border-2 border-ink bg-canvas" />
-      <span className="absolute top-1/2 -right-3 size-5 -translate-y-1/2 rounded-full border-2 border-ink bg-canvas" />
-      <p className="absolute top-4 left-4 font-mono text-xs">{code}</p>
-      <p className={cn('absolute left-4 text-[22px] font-semibold', lime ? 'top-[52px]' : 'top-9')}>{text}</p>
+    <div className="cosmic-terminal cosmic-reticle relative overflow-hidden rounded-[22px] p-4">
+      <div className="flex items-center justify-between border-b border-cyan-400/15 pb-2.5 font-mono text-[10px] tracking-[0.12em]">
+        <span className="flex items-center gap-2 text-cyan-300">
+          <Radio className="size-3.5" aria-hidden />
+          SECTOR_RADAR // 2D VECTOR SCAN
+        </span>
+        <span className="text-ink-tertiary">AZIMUTH 248.4°</span>
+      </div>
+
+      <div className="mt-3 flex items-center gap-4">
+        {/* Đĩa Radar SVG Quét Tia Xoay */}
+        <div className="relative size-[116px] shrink-0 overflow-hidden rounded-full border border-cyan-400/30 bg-[#020614]">
+          <svg viewBox="0 0 120 120" className="size-full" aria-hidden>
+            <circle cx="60" cy="60" r="52" stroke="rgb(56 189 248 / 0.18)" strokeWidth="1" fill="none" />
+            <circle
+              cx="60"
+              cy="60"
+              r="36"
+              stroke="rgb(56 189 248 / 0.2)"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+              fill="none"
+            />
+            <circle cx="60" cy="60" r="18" stroke="rgb(129 140 248 / 0.28)" strokeWidth="1" fill="none" />
+            <line x1="60" y1="4" x2="60" y2="116" stroke="rgb(56 189 248 / 0.14)" strokeWidth="0.8" />
+            <line x1="4" y1="60" x2="116" y2="60" stroke="rgb(56 189 248 / 0.14)" strokeWidth="0.8" />
+            {/* Điểm ghế mục tiêu được khóa */}
+            <circle cx="82" cy="40" r="3" fill="#22d3ee" />
+            <circle cx="88" cy="43" r="3" fill="#c6f24e" />
+            <circle cx="85" cy="41.5" r="9" stroke="#22d3ee" strokeOpacity="0.6" strokeWidth="1" fill="none" />
+            <circle cx="38" cy="76" r="2" fill="#818cf8" opacity="0.7" />
+          </svg>
+          {/* Tia quét conic xoay 360 */}
+          <div
+            aria-hidden
+            className="cosmic-radar-sweep pointer-events-none absolute inset-0 rounded-full bg-[conic-gradient(from_0deg,transparent_0deg,transparent_285deg,rgb(34_211_238/0.38)_360deg)]"
+          />
+        </div>
+
+        <div className="flex min-w-0 flex-1 flex-col gap-2 font-mono text-[10.5px]">
+          <div className="flex items-center justify-between rounded-lg border border-cyan-400/20 bg-cyan-400/[0.06] px-2.5 py-1.5">
+            <span className="text-ink-secondary">TARGET CLUSTER</span>
+            <span className="font-semibold text-cyan-300">KHU A1 · [07, 08]</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <div className="rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-1.5">
+              <p className="text-[9px] text-ink-tertiary">NODES SCANNED</p>
+              <p className="mt-0.5 text-foreground">24,820 GHẾ</p>
+            </div>
+            <div className="rounded-lg border border-white/8 bg-white/[0.03] px-2.5 py-1.5">
+              <p className="text-[9px] text-ink-tertiary">VIEW SCORE</p>
+              <p className="mt-0.5 text-[#c6f24e]">99.4% OPTIMAL</p>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -86,11 +156,9 @@ export function Hero() {
   const navigate = useNavigate()
   const reduced = usePrefersReducedMotion()
   const rootRef = useRef<HTMLElement>(null)
-  const [listening, setListening] = useState(false)
 
   const go = (q?: string) => void navigate(agentPath(q))
 
-  // Parallax ngược hướng chuột, tối đa 20px (tắt khi giảm chuyển động).
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
     const el = rootRef.current
     if (reduced || !el || e.pointerType === 'touch') return
@@ -103,114 +171,203 @@ export function Hero() {
     <header
       ref={rootRef}
       onPointerMove={onPointerMove}
-      className="relative flex min-h-[760px] flex-col overflow-hidden rounded-xl px-4 pt-4 pb-6 sm:px-8 sm:pb-8 lg:min-h-[900px] lg:px-[calc(var(--lp-gutter)+2rem)]"
+      className="relative isolate flex min-h-[880px] flex-col justify-between overflow-hidden px-4 pt-4 pb-8 sm:px-8 lg:min-h-[940px] lg:px-[calc(var(--lp-gutter)+2.5rem)]"
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0">
-        <img src={heroImage} alt="" className="size-full object-cover" fetchPriority="high" />
-        <div className="absolute inset-0 bg-linear-to-r from-canvas/95 via-canvas/55 via-42% to-canvas/0 to-62% max-lg:from-canvas/90 max-lg:via-canvas/75 max-lg:to-canvas/50" />
+      {/* Không Gian Vũ Trụ Đa Tầng: Lưới Thiên Văn + Đĩa Tinh Đồ SVG + Động Cơ Hạt Lượng Tử 3D */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        <div className="absolute inset-0 bg-[radial-gradient(90%_70%_at_65%_38%,rgb(34_211_238/0.14)_0%,rgb(99_102_241/0.11)_36%,#020309_76%)]" />
+        <div className="cosmic-grid-bg absolute inset-0 opacity-85" />
+
+        {/* Vòng Tinh Đồ Thiên Văn (Astrolabe Degree Dial) xoay quanh tâm Lõi 3D */}
+        <svg
+          viewBox="0 0 800 800"
+          className="cosmic-spin-slow absolute top-[6%] right-[-140px] hidden size-[780px] opacity-35 lg:block xl:right-[2%]"
+        >
+          <circle
+            cx="400"
+            cy="400"
+            r="370"
+            stroke="rgb(56 189 248 / 0.25)"
+            strokeWidth="1"
+            strokeDasharray="2 8"
+            fill="none"
+          />
+          <circle cx="400" cy="400" r="310" stroke="rgb(129 140 248 / 0.2)" strokeWidth="1" fill="none" />
+          <circle
+            cx="400"
+            cy="400"
+            r="240"
+            stroke="rgb(34 211 238 / 0.16)"
+            strokeWidth="1"
+            strokeDasharray="12 6"
+            fill="none"
+          />
+          <line x1="400" y1="10" x2="400" y2="70" stroke="rgb(34 211 238 / 0.5)" strokeWidth="1.2" />
+          <line x1="400" y1="730" x2="400" y2="790" stroke="rgb(34 211 238 / 0.5)" strokeWidth="1.2" />
+          <line x1="10" y1="400" x2="70" y2="400" stroke="rgb(34 211 238 / 0.5)" strokeWidth="1.2" />
+          <line x1="730" y1="400" x2="790" y2="400" stroke="rgb(34 211 238 / 0.5)" strokeWidth="1.2" />
+        </svg>
+
+        <CosmicCanvas variant="hero" density={1.3} />
+        <div className="absolute inset-x-0 bottom-0 h-44 bg-linear-to-t from-canvas via-canvas/75 to-transparent" />
       </div>
 
       <Navbar />
 
-      <div className="relative flex flex-1 flex-col items-start justify-end gap-10 pt-24 lg:flex-row lg:items-end lg:justify-between lg:pt-24">
-        <div className="flex w-full max-w-[720px] flex-col items-start gap-6">
-          <h1 className="flex flex-col items-start type-display-l">
-            <span className="block overflow-hidden pb-[0.12em] text-ink-tertiary">
-              {'Săn vé mọi sự kiện.'.split(' ').map((w, i) => (
-                <span key={i} className="lp-word" style={{ ['--i' as string]: i }}>
+      {/* Bàn Điều Khiển Chiến Lược Trung Tâm */}
+      <div className="relative z-10 mx-auto mt-16 grid w-full max-w-[1376px] flex-1 items-center gap-12 lg:mt-10 lg:grid-cols-[1.18fr_0.82fr] lg:gap-10">
+        <div className="flex flex-col items-start gap-6">
+          {/* Dải Tọa Độ Khoa Học */}
+          <div className="cosmic-pill-dark inline-flex flex-wrap items-center gap-2.5 rounded-pill px-4 py-2 backdrop-blur-xl">
+            <span className="lp-badge-dot size-2 rounded-full bg-cyan-400 shadow-[0_0_12px_#22d3ee]" />
+            <span className="font-mono text-[10.5px] tracking-[0.15em] text-cyan-200 uppercase">
+              SYS.01 // TRÍ TUỆ NHÂN TẠO ĐẶT VÉ LƯỢNG TỬ
+            </span>
+            <span className="hidden rounded-[5px] border border-cyan-400/35 bg-cyan-400/15 px-2 py-0.5 font-mono text-[9.5px] text-cyan-200 sm:inline">
+              SINGULARITY v4.2
+            </span>
+          </div>
+
+          {/* Đại Tiêu Đề Vũ Trụ — Sắc Lạnh, Không Hộp Nền Hoạt Hình */}
+          <h1 className="cosmic-display flex flex-col items-start text-[clamp(40px,6.2vw,86px)] leading-[0.98] font-bold tracking-[-0.03em] uppercase">
+            <span className="block overflow-hidden pb-[0.06em]">
+              {'Săn vé mọi sự kiện'.split(' ').map((w, i) => (
+                <span key={i} className="lp-word cosmic-text-platinum" style={{ ['--i' as string]: i }}>
                   {w}
-                  {' '}
+                  {'\u00A0'}
                 </span>
               ))}
             </span>
-            <span className="relative -mt-1 inline-block max-w-full px-5 pb-1.5 lg:rotate-[1.5deg]">
-              <span aria-hidden className="lp-marker-bg absolute inset-0 rounded-[28px] bg-agent" />
-              <span className="lp-marker-text relative text-ink">Chỉ cần nói một câu.</span>
-            </span>
+            <span className="lp-marker-text cosmic-text-aurora mt-1 block">Chỉ bằng một tín hiệu.</span>
           </h1>
-          <p className="max-w-[520px] type-body-l text-ink-secondary">
-            Gõ như nhắn tin cho bạn bè. Vingo tìm suất, chọn ghế liền nhau, giữ chỗ và đưa QR VNPay — bạn chỉ việc gật
-            đầu. Thích tự chọn? Mọi thứ vẫn bấm được như app vé quen thuộc.
+
+          {/* Thước Đo Thông Số Kỹ Thuật Mảnh */}
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-l-2 border-cyan-400/60 pl-4 font-mono text-[11px] tracking-[0.08em] text-cyan-200/80 uppercase">
+            <span>QUÉT 24.800+ GHẾ / 12MS</span>
+            <span className="text-cyan-400/40">/</span>
+            <span>KHÓA NGUYÊN TỬ 600S</span>
+            <span className="text-cyan-400/40">/</span>
+            <span>PHOTON QR CHỐNG GIẢ MẠO</span>
+          </div>
+
+          <p className="max-w-[610px] text-[16px] leading-[1.68] font-light text-ink-secondary sm:text-[17.5px]">
+            Hệ điều hành AI phân tích toàn bộ cấu trúc khán đài trong phần nghìn giây — tự động hội tụ cặp ghế liền kề
+            tối ưu góc nhìn, thiết lập vùng khóa độc quyền 10 phút trên máy chủ và kết nối cổng thanh toán mã hóa VNPay.
           </p>
+
+          {/* Bảng Điều Khiển Lệnh Lượng Tử */}
           <AskBar
             sentences={EXAMPLE_PROMPTS}
-            idleText="Tìm sự kiện, hoặc nói “2 vé HAGL cuối tuần, khán đài B”"
+            idleText="Truyền tín hiệu yêu cầu: “2 vé HAGL cuối tuần, khán đài B ngồi cạnh nhau”"
             onSubmit={go}
-            onListeningChange={setListening}
           />
-          <div className="flex w-full max-w-[720px] flex-wrap gap-2">
+
+          {/* Các Tần Số Truy Vấn Mẫu */}
+          <div className="flex w-full max-w-[800px] flex-wrap items-center gap-2">
+            <span className="mr-1 font-mono text-[10px] tracking-[0.14em] text-cyan-300/70 uppercase">
+              [ PRESET_VECTORS ]:
+            </span>
             {HERO_CHIPS.map((c) => (
               <button
                 key={c}
                 type="button"
                 onClick={() => go(c)}
-                className="flex items-center gap-1.5 rounded-pill border border-line bg-glass px-3.5 py-2 text-left type-caption text-ink backdrop-blur transition-colors duration-150 hover:bg-surface"
+                className="cosmic-pill-dark flex items-center gap-1.5 rounded-pill px-3.5 py-2 text-left type-caption text-ink-secondary backdrop-blur-xl hover:text-cyan-100"
               >
-                <Sparkle className="size-3 shrink-0" />
+                <Sparkles className="size-3 shrink-0 text-cyan-300" aria-hidden />
                 {c}
               </button>
             ))}
           </div>
         </div>
 
-        <aside
-          aria-label="Ví dụ Vingo đang giữ ghế"
-          className="lp-slide-right w-full max-w-[340px] shrink-0 rounded-lg border border-white/10 bg-glass p-2 shadow-float backdrop-blur"
-        >
-          <div className="flex flex-col gap-2.5 rounded-md bg-surface p-4">
-            <p className="self-end rounded-[20px] rounded-tr-[6px] bg-ink px-4 py-3 type-body-m text-on-ink">
-              2 vé concert tối T7, dưới 2tr/vé
-            </p>
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1.5 rounded-pill bg-agent px-2.5 py-[5px] type-mono-small text-ink">
-                <span className="lp-badge-dot size-1.5 rounded-full bg-ink" />
-                Đang giữ ghế
+        {/* Cột Phải: Bộ Đôi Thiết Bị Đo Đạc Vũ Trụ (Radar 360° + Neural Telemetry Terminal) */}
+        <div className="lp-slide-right flex w-full max-w-[470px] flex-col gap-4 justify-self-center lg:justify-self-end">
+          <OrbitalRadarModule />
+
+          <aside
+            aria-label="Ví dụ Vingo đang giữ ghế"
+            className="cosmic-terminal cosmic-reticle relative overflow-hidden rounded-[22px] p-5"
+          >
+            <div className="flex items-center justify-between border-b border-cyan-400/15 pb-3">
+              <div className="flex items-center gap-2">
+                <Terminal className="size-3.5 text-cyan-300" aria-hidden />
+                <span className="font-mono text-[10.5px] tracking-[0.14em] text-cyan-200 uppercase">
+                  QUANTUM_CORE // EXEC_STREAM
+                </span>
+              </div>
+              <span className="inline-flex items-center gap-1.5 rounded-pill border border-emerald-400/35 bg-emerald-400/12 px-2.5 py-0.5 font-mono text-[9.5px] text-emerald-300">
+                <Activity className="size-3" aria-hidden />
+                LOCKED · 0.012s
               </span>
-              <span className="type-caption text-ink-secondary">A1-07, A1-08</span>
             </div>
-          </div>
-          <div className="flex items-center justify-between gap-3 px-3 py-2">
-            <div>
-              <p className="type-body-m-strong text-ink">Vingo đang giữ ghế cho Minh Anh</p>
-              <p className="type-mono-small text-ink-tertiary">{'// 2 phút trước · HAGL vs HN'}</p>
+
+            <div className="mt-4 flex flex-col gap-3">
+              <div className="rounded-[12px] border border-cyan-400/20 bg-cyan-400/[0.06] px-3.5 py-2.5 font-mono text-[11.5px] text-cyan-100">
+                <span className="text-cyan-400">{'INPUT > '}</span>“2 vé concert tối T7, dưới 2tr/vé, ngồi cạnh nhau”
+              </div>
+
+              <div className="space-y-1.5 rounded-[12px] border border-white/8 bg-[#01040c]/90 p-3.5 font-mono text-[10.5px] leading-relaxed">
+                <p className="text-ink-tertiary">{'[00:00.004] TOPOLOGY_INDEX: 18,420 vectors mapped'}</p>
+                <p className="text-sky-300">{'[00:00.009] ADJACENCY_MATCH: Sector A1 -> [A1-07, A1-08]'}</p>
+                <p className="text-[#c6f24e]">{'[00:00.012] CONTAINMENT_FIELD: Hold TTL=600.00s ARMED'}</p>
+              </div>
+
+              <div className="flex items-center justify-between rounded-[14px] border border-cyan-400/30 bg-linear-to-r from-cyan-400/14 via-indigo-500/10 to-transparent px-3.5 py-3">
+                <div className="flex items-center gap-3">
+                  <span className="flex items-center gap-1.5 rounded-pill bg-cyan-400 px-2.5 py-1 font-mono text-[9.5px] font-bold tracking-[0.08em] text-[#020617] uppercase">
+                    <span className="lp-badge-dot size-1.5 rounded-full bg-[#020617]" />
+                    ĐANG GIỮ GHẾ
+                  </span>
+                  <div>
+                    <p className="font-mono text-[13px] font-semibold text-foreground">A1-07 · A1-08</p>
+                    <p className="font-mono text-[10px] text-cyan-300/75">TTL 09:58.4 · VNPAY STANDBY</p>
+                  </div>
+                </div>
+                <Link
+                  to="/events"
+                  aria-label="Khám phá sự kiện"
+                  className="flex size-9 items-center justify-center rounded-full border border-cyan-400/30 bg-cyan-400/10 text-cyan-200 transition-all hover:scale-105 hover:bg-cyan-400 hover:text-[#020617]"
+                >
+                  <ArrowUpRight className="size-4" />
+                </Link>
+              </div>
             </div>
-            <ArrowUpRight className="size-5 shrink-0 text-ink" />
-          </div>
-        </aside>
+
+            <div className="mt-3.5 flex items-center justify-between border-t border-white/8 pt-3 font-mono text-[10px] text-ink-tertiary">
+              <span className="flex items-center gap-1.5">
+                <ShieldCheck className="size-3.5 text-cyan-300" aria-hidden />
+                HUMAN-IN-THE-LOOP AUTHORIZATION
+              </span>
+              <span className="flex items-center gap-1 text-indigo-300">
+                <Compass className="size-3" aria-hidden />
+                SYNCED
+              </span>
+            </div>
+          </aside>
+        </div>
       </div>
 
-      <div className="relative flex flex-col gap-3 pt-10 text-ink lg:flex-row lg:items-end lg:justify-between">
-        <p className="type-mono-label">Ghế giữ thật 10 phút · Thanh toán VNPay · Vé QR gửi qua email</p>
-        <ul className="hidden items-center gap-12 type-mono-label lg:flex">
-          {['V.League', 'Live concert', 'Nhà hát', 'Lễ hội', 'Stand-up', 'E-sports'].map((t) => (
-            <li key={t}>{t}</li>
-          ))}
-        </ul>
-      </div>
-
-      {/* Vingo + 2 cuống vé trôi (chỉ từ lg: màn nhỏ không đủ chỗ) */}
-      <div aria-hidden className="pointer-events-none absolute inset-0 hidden lg:block">
+      {/* Băng Tần Quỹ Đạo Dưới Đáy Hero */}
+      <div className="relative z-10 mx-auto mt-14 flex w-full max-w-[1376px] flex-col gap-5 border-t border-cyan-400/15 pt-5 lg:flex-row lg:items-center lg:justify-between">
+        <p className="shrink-0 font-mono text-[10px] tracking-[0.14em] text-cyan-300/80 uppercase">
+          [ TELEMETRY // VERIFIED ]: KHÓA NGUYÊN TỬ 10 PHÚT · CỔNG MÃ HÓA VNPAY · PHOTON QR
+        </p>
         <div
-          className="lp-parallax absolute top-[329px] left-[calc(var(--lp-gutter)+832px)]"
-          style={{ ['--k' as string]: 0.8 }}
+          aria-hidden
+          className="relative min-w-0 flex-1 overflow-hidden [mask-image:linear-gradient(90deg,transparent,black_15%,black_85%,transparent)] lg:max-w-[660px]"
         >
-          <div className="lp-float-a -rotate-12">
-            <FlyingTicket tone="lime" code="HAGL · B-14" text="VÉ" />
+          <div className="lp-marquee-track flex w-max items-center gap-10">
+            {[...ORBITAL_SECTORS, ...ORBITAL_SECTORS].map((t, i) => (
+              <span
+                key={`${t}-${i}`}
+                className="flex items-center gap-3 font-mono text-[10.5px] tracking-[0.15em] text-ink-tertiary uppercase"
+              >
+                <span className="size-1.5 rotate-45 bg-cyan-400/75" />
+                {t}
+              </span>
+            ))}
           </div>
-        </div>
-        <div
-          className="lp-parallax absolute top-[140px] right-[calc(var(--lp-gutter)+48px)]"
-          style={{ ['--k' as string]: 1 }}
-        >
-          <div className="lp-float-b rotate-[14deg]">
-            <FlyingTicket tone="dark" code="KỊCH · F-08" text="VÉ" />
-          </div>
-        </div>
-        <div
-          className="lp-parallax absolute top-[441px] left-[calc(var(--lp-gutter)+682px)]"
-          style={{ ['--k' as string]: 0.5 }}
-        >
-          <MascotLive mood={listening ? 'listening' : 'wave'} className="size-[168px]" />
         </div>
       </div>
     </header>

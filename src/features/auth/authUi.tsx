@@ -5,18 +5,16 @@ import { cn } from '@/lib/cn'
 
 import { rememberNext } from './googleCallback'
 
-/** Tiêu đề form: dòng mono nhỏ phía trên + tiêu đề lớn (Figma B8: "// ĐĂNG NHẬP" / "Chào mừng trở lại"). */
 export function AuthHeading({ eyebrow, title, hint }: { eyebrow: string; title: string; hint?: string }) {
   return (
-    <header className="flex flex-col gap-1.5">
-      <p className="type-mono-label text-ink-secondary uppercase">{`// ${eyebrow}`}</p>
-      <h1 className="type-h1 text-foreground">{title}</h1>
-      {hint && <p className="type-caption text-ink-tertiary">{hint}</p>}
+    <header className="flex flex-col gap-2">
+      <p className="type-mono-label tracking-[0.12em] text-agent uppercase">{`// ${eyebrow}`}</p>
+      <h1 className="cosmic-display cosmic-text-platinum type-h1 font-bold">{title}</h1>
+      {hint && <p className="type-caption text-ink-secondary">{hint}</p>}
     </header>
   )
 }
 
-/** Ô nhập kiểu Figma: nhãn mono viết hoa, ô bo tròn viền nhạt cao 46px. */
 export function AuthField({
   label,
   error,
@@ -38,8 +36,8 @@ export function AuthField({
         aria-describedby={error ? `${id}-err` : undefined}
         {...input}
         className={cn(
-          'h-[46px] w-full rounded-[14px] border px-4 type-body-m text-foreground outline-none placeholder:text-ink-tertiary focus:border-foreground',
-          tone === 'surface' ? 'border-line bg-surface' : 'border-transparent bg-surface',
+          'h-[48px] w-full rounded-[14px] border px-4 type-body-m text-foreground transition-colors outline-none placeholder:text-ink-tertiary focus:border-agent/75 focus:shadow-[0_0_20px_rgb(198_242_78/0.12)]',
+          tone === 'surface' ? 'border-white/14 bg-white/[0.04]' : 'border-white/10 bg-white/[0.04]',
           error && 'border-danger',
         )}
       />
@@ -52,15 +50,17 @@ export function AuthField({
   )
 }
 
-/** Nút Google (đăng nhập qua trình duyệt, không qua client sinh: CLAUDE.md mục 3). */
 export function GoogleButton({ children, next }: { children: ReactNode; next?: string | null }) {
   return (
     <a
       href={`${API_BASE}/auth/google`}
       onClick={() => rememberNext(next)}
-      className="flex h-[54px] items-center justify-center gap-2.5 rounded-[14px] border border-line bg-surface type-body-m-strong text-foreground"
+      className="cosmic-pill-dark flex h-[54px] items-center justify-center gap-2.5 rounded-[16px] type-body-m-strong text-foreground"
     >
-      <span aria-hidden className="flex size-[18px] items-center justify-center text-[15px] font-semibold">
+      <span
+        aria-hidden
+        className="flex size-[22px] items-center justify-center rounded-full bg-white text-[13px] font-bold text-[#05070d]"
+      >
         G
       </span>
       {children}
@@ -70,7 +70,7 @@ export function GoogleButton({ children, next }: { children: ReactNode; next?: s
 
 export function FormError({ children }: { children: ReactNode }) {
   return (
-    <p role="alert" className="rounded-[12px] bg-danger/10 px-4 py-3 type-body-m text-danger">
+    <p role="alert" className="rounded-[12px] border border-danger/30 bg-danger/10 px-4 py-3 type-body-m text-danger">
       {children}
     </p>
   )

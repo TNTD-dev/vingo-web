@@ -1,18 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router'
 
+import { QuantumAtomMark } from '@/design/Logo'
 import { AGENT_PATH } from '@/features/landing/agentLink'
-import { MascotLive } from '@/design/MascotLive'
 import { cn } from '@/lib/cn'
 
 import { isLauncherHidden } from './launcherRoutes'
 import './vingo-launcher.css'
-
-/*
- * Vingo Launcher — Figma: Design System › Vingo Launcher (Nghỉ / Nhún / Mời / Hover).
- * Mascot nổi góc phải dưới các màn buyer, thay công tắc "Tự đặt | Vingo" trên AppNav. Bấm → Agent mode.
- * Lần đầu trong phiên: hiện bong bóng mời 4s rồi thu về; rê chuột / focus thì hiện lại.
- */
 
 const INVITE_MS = 4000
 const SEEN_KEY = 'vingo-launcher-invited'
@@ -22,11 +16,12 @@ function invitedThisSession(): boolean {
     if (sessionStorage.getItem(SEEN_KEY)) return true
     sessionStorage.setItem(SEEN_KEY, '1')
   } catch {
-    // sessionStorage bị chặn: vẫn mời, chỉ là không nhớ được.
+    // sessionStorage bị chặn
   }
   return false
 }
 
+/** Quả Cầu Lõi Lượng Tử nổi góc dưới phải các trang Buyer, dẫn thẳng vào Buồng Lái AI. */
 export function VingoLauncher() {
   const { pathname } = useLocation()
   const [inviting, setInviting] = useState(() => !invitedThisSession())
@@ -49,26 +44,31 @@ export function VingoLauncher() {
       onMouseLeave={() => setHover(false)}
       onFocus={() => setHover(true)}
       onBlur={() => setHover(false)}
-      className="group fixed right-3 bottom-3 z-40 block rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-6 sm:bottom-6"
+      className="group fixed right-4 bottom-4 z-40 block rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring sm:right-7 sm:bottom-7"
     >
       <span
         aria-hidden
         data-open={open}
         className={cn(
-          'vl-bubble absolute right-[calc(100%-6px)] bottom-[68px] flex flex-col gap-0.5 rounded-[18px] rounded-br-[4px] bg-ink px-4 py-3 text-on-ink shadow-float',
+          'vl-bubble cosmic-terminal absolute right-[calc(100%+10px)] bottom-[18px] flex flex-col gap-0.5 rounded-[16px] rounded-br-[4px] px-4 py-3 text-foreground',
           !open && 'pointer-events-none',
         )}
       >
-        <span className="type-body-m-strong whitespace-nowrap">{hover ? 'Mở Vingo →' : 'Để Vingo đặt cho nè!'}</span>
-        <span className="type-caption whitespace-nowrap text-on-ink-secondary">
-          {hover ? 'Chuyển sang chế độ chat' : 'Nói một câu, Vingo lo phần còn lại'}
+        <span className="font-mono text-[9.5px] tracking-[0.14em] text-cyan-300 uppercase">NEURAL_CORE // ONLINE</span>
+        <span className="type-body-m-strong whitespace-nowrap text-foreground">
+          {hover ? 'Mở Vingo →' : 'Để Vingo đặt cho nè!'}
+        </span>
+        <span className="type-caption whitespace-nowrap text-ink-secondary">
+          {hover ? 'Kích hoạt buồng lái AI' : 'Truyền một tín hiệu, AI khóa ghế ngay'}
         </span>
       </span>
-      <span className="relative flex size-[88px] flex-col items-center sm:size-24">
-        <span className="vl-hop block size-full">
-          <MascotLive mood={open ? 'wave' : 'rest'} className="size-full" />
-        </span>
-        <span aria-hidden className="vl-shadow absolute -bottom-1 h-2 w-12 rounded-[50%] bg-ink/15" />
+
+      <span className="relative flex size-[68px] items-center justify-center rounded-full border border-cyan-400/45 bg-[#040a1a]/90 shadow-[0_0_36px_rgb(34_211_238/0.4)] backdrop-blur-xl transition-transform duration-300 group-hover:scale-110 sm:size-[76px]">
+        <span
+          aria-hidden
+          className="cosmic-spin-reverse pointer-events-none absolute inset-1 rounded-full border border-dashed border-cyan-300/35"
+        />
+        <QuantumAtomMark className="cosmic-spin-slow size-10 drop-shadow-[0_0_16px_rgb(34_211_238/0.75)] sm:size-11" />
       </span>
     </Link>
   )

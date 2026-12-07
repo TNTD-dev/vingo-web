@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Clock, X } from 'lucide-react'
+import { ArrowRight, ChevronsRight, Clock, DoorOpen, Sparkles, X } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -406,7 +406,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
           )}
         </section>
 
-        <aside className="flex w-full shrink-0 flex-col gap-5 rounded-lg bg-surface p-6 lg:w-[400px]">
+        <aside className="cosmic-card flex w-full shrink-0 flex-col gap-5 rounded-[24px] p-6 lg:w-[400px]">
           <div className="flex items-center gap-3.5">
             {event.poster_mobile_url || event.poster_desktop_url ? (
               <img
@@ -466,15 +466,13 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
               </div>
               <Link
                 to="/vingo"
-                className="flex items-center gap-2 self-start rounded-pill outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="cosmic-pill-dark inline-flex items-center gap-2 self-start rounded-pill px-3.5 py-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
-                <span className="flex size-[22px] items-center justify-center rounded-pill bg-ink">
-                  <img src={icons.sparkAgentSm} alt="" className="size-[11px]" />
-                </span>
+                <Sparkles className="size-3.5 text-agent" aria-hidden />
                 <span className="type-body-m-strong text-foreground">
                   Để Vingo chọn giúp {count} {standings.length ? 'vé' : 'ghế đẹp nhất'}
                 </span>
-                <img src={icons.arrowRight} alt="" className="size-3.5" />
+                <ArrowRight className="size-3.5 text-agent" aria-hidden />
               </Link>
             </>
           )}
@@ -487,7 +485,7 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
               <button
                 type="button"
                 onClick={() => void applySuggestion()}
-                className="self-start rounded-pill bg-ink px-4 py-2 type-body-m-strong text-on-ink outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                className="cosmic-pill-light self-start rounded-pill px-4 py-2 type-body-m-strong outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Dùng ghế gợi ý
               </button>
@@ -498,10 +496,10 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
             type="button"
             disabled={!body || hold.isPending}
             onClick={submitHold}
-            className="flex items-center gap-5 rounded-md bg-ink py-[5px] pr-6 pl-[5px] text-on-ink outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+            className="cosmic-pill-light flex items-center gap-4 rounded-[16px] py-[5px] pr-6 pl-[5px] outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-sm bg-surface">
-              <img src={icons.chevronsRightDark} alt="" className="size-5" />
+            <span className="flex h-11 w-12 shrink-0 items-center justify-center rounded-[11px] bg-[#05070d] text-agent">
+              <ChevronsRight className="size-5" aria-hidden />
             </span>
             <span className="type-body-m-strong">{hold.isPending ? 'Đang giữ ghế…' : 'Giữ ghế & thanh toán'}</span>
           </button>
@@ -554,7 +552,7 @@ function MapHead({
         </div>
         {gates?.length ? (
           <span className="flex items-center gap-1.5 type-caption text-ink-secondary">
-            <img src={icons.gate} alt="" className="size-3.5" />
+            <DoorOpen className="size-3.5 text-agent" aria-hidden />
             Vào cổng {gates[0]}
           </span>
         ) : null}
@@ -604,19 +602,19 @@ function ZoneTooltip({
   gate?: string
 }) {
   return (
-    <div className="flex w-[250px] flex-col gap-2 rounded-lg bg-ink p-4 text-on-ink shadow-float">
+    <div className="cosmic-terminal flex w-[256px] flex-col gap-2 rounded-[18px] p-4 text-foreground">
       <div className="flex items-center gap-2">
         <span className="type-h4">Khu {name.replace(/-T\d+$/, '')}</span>
         <span className="flex items-center gap-1.5 rounded-pill bg-agent px-2.5 py-[3px] type-mono-small text-foreground">
-          <span className="size-1.5 rounded-pill bg-ink" />
+          <span className="size-1.5 rounded-pill bg-[#04060c]" />
           {soldOut ? 'HẾT VÉ' : (tier ?? (standing ? 'KHU ĐỨNG' : 'Ghế ngồi'))}
         </span>
       </div>
-      <p className="type-body-m text-on-ink-secondary">
+      <p className="type-body-m text-ink-secondary">
         {price !== undefined && `${formatVnd(price)} · `}
         {soldOut ? 'đã hết chỗ' : `còn ${left} ${standing ? 'chỗ' : 'ghế'}`}
       </p>
-      <p className="type-caption text-on-ink-secondary">
+      <p className="type-caption text-ink-tertiary">
         {gate && `Cổng gần nhất: ${gate} · `}
         {soldOut ? 'Khu không còn chỗ' : standing ? 'Chạm để chọn số lượng' : 'Chạm để xem ghế'}
       </p>

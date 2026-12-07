@@ -1,45 +1,58 @@
-import { useMemo, useState } from 'react'
+import { Cpu, ShieldCheck, Zap } from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, Outlet, useMatch } from 'react-router'
 
 import { AdminNav } from '@/design/AdminNav'
 import { AppNav } from '@/design/AppNav'
-import authStadium from '@/design/brand/auth-stadium.png'
+import stadium from '@/design/brand/stadium.jpg'
+import { CosmicCanvas } from '@/design/CosmicCanvas'
 import { Logo } from '@/design/Logo'
 import { ScrollPane } from '@/design/ScrollPane'
-import stadium from '@/design/brand/stadium.jpg'
+import { TelemetryBar } from '@/design/TelemetryBar'
 import { cn } from '@/lib/cn'
 
 import { AppNav as BuyerNav } from './AppNav'
 import { useCopilotShortcut } from './copilotShortcut'
 import { VingoLauncher } from './VingoLauncher'
 
-// Khung buyer theo Figma (B1–B17): nền canvas, AppNav cách đỉnh 16px, lề ngang 32px (16px trên điện thoại),
-// nội dung rộng tối đa 1376px, cách nav 28px.
+function useCosmicDocumentTheme(enabled = true) {
+  useEffect(() => {
+    if (!enabled || typeof document === 'undefined') return
+    document.documentElement.dataset.cosmic = 'true'
+    return () => {
+      delete document.documentElement.dataset.cosmic
+    }
+  }, [enabled])
+}
+
 export function BuyerLayout() {
-  // B11 (vé & QR toàn màn) dùng nền tối.
-  const dark = useMatch('/tickets/:ticketId') !== null
-  // Khám phá: cả trang là một vùng cuộn (ScrollPane) với thanh cuộn mảnh nằm trong trang,
-  // thay cho thanh cuộn của cửa sổ.
-  // Gọi đủ cả ba hook mỗi lần render (không dùng || để tránh bỏ qua hook).
+  useCosmicDocumentTheme(true)
   const onEvents = useMatch('/events')
   const onTickets = useMatch('/tickets')
   const onOrders = useMatch('/orders')
   const ownScroll = onEvents !== null || onTickets !== null || onOrders !== null
   const page = (
-    <div className={cn('flex min-h-dvh flex-col px-4 pt-4 pb-16 sm:px-8', dark ? 'bg-ink' : 'bg-canvas')}>
-      <BuyerNav />
-      <main className="mx-auto mt-7 flex w-full max-w-[1376px] min-w-0 flex-1 flex-col">
-        <Outlet />
-      </main>
+    <div className="cosmic-theme relative isolate flex min-h-dvh flex-col overflow-x-clip bg-canvas pb-16 text-foreground">
+      {/* Trường sao 3D & Lưới Thiên Văn cố định phía sau toàn bộ các trang Buyer */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+        <CosmicCanvas variant="ambient" density={1.05} />
+        <div className="cosmic-grid-bg absolute inset-0 opacity-75" />
+        <div className="absolute -top-52 left-1/2 h-[540px] w-[1080px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(34_211_238/0.12),rgb(99_102_241/0.08),transparent)] blur-3xl" />
+      </div>
+
+      <TelemetryBar />
+      <div className="px-4 pt-4 sm:px-8">
+        <BuyerNav />
+        <main className="relative z-10 mx-auto mt-7 flex w-full max-w-[1376px] min-w-0 flex-1 flex-col">
+          <Outlet />
+        </main>
+      </div>
       <VingoLauncher />
     </div>
   )
-  return ownScroll ? <ScrollPane className="h-dvh bg-canvas">{page}</ScrollPane> : page
+  return ownScroll ? <ScrollPane className="cosmic-theme h-dvh bg-canvas">{page}</ScrollPane> : page
 }
 
-/** Agent mode (Figma page 04): nền canvas, AppNav kiểu Figma, khung chat chiếm phần còn lại của màn hình. */
-/** Trang con bật nền ảnh sân (màn chào Agent mode, Figma M1) qua `useOutletContext<AgentOutletContext>()`. */
-/** Admin Copilot (Figma C1–C6): màn riêng, không có sidebar; công tắc "Quản trị | Copilot" và ⌘J để quay lại. */
 export function CopilotLayout() {
   useCopilotShortcut('/admin')
   return (
@@ -55,47 +68,89 @@ export function CopilotLayout() {
 export type AgentOutletContext = { setBackdrop: (on: boolean) => void }
 
 export function AgentLayout() {
+  useCosmicDocumentTheme(true)
   const [backdrop, setBackdrop] = useState(false)
   const ctx = useMemo<AgentOutletContext>(() => ({ setBackdrop }), [])
   return (
-    <div className="relative isolate flex h-dvh min-h-[560px] flex-col gap-3 bg-canvas sm:gap-4">
-      {backdrop && (
-        <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
-          <img src={stadium} alt="" className="size-full object-cover" fetchPriority="high" />
-          <div className="absolute inset-0 bg-linear-to-r from-canvas/90 via-canvas/60 via-50% to-canvas/15" />
-        </div>
-      )}
-      <AppNav />
-      <main className="flex min-h-0 flex-1 flex-col">
-        <Outlet context={ctx} />
-      </main>
+    <div className="cosmic-theme relative isolate flex h-dvh min-h-[560px] flex-col overflow-hidden bg-canvas text-foreground">
+      <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        {backdrop && (
+          <>
+            <img src={stadium} alt="" className="size-full object-cover opacity-12 mix-blend-luminosity" />
+            <div className="absolute inset-0 bg-linear-to-b from-canvas/85 via-canvas/75 to-canvas" />
+          </>
+        )}
+        <CosmicCanvas variant={backdrop ? 'singularity' : 'ambient'} density={1.1} />
+        <div className="cosmic-grid-bg absolute inset-0 opacity-65" />
+      </div>
+      <TelemetryBar />
+      <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1 sm:gap-3.5">
+        <AppNav />
+        <main className="relative z-10 flex min-h-0 flex-1 flex-col">
+          <Outlet context={ctx} />
+        </main>
+      </div>
     </div>
   )
 }
 
-// Khung đăng nhập/đăng ký theo Figma B8, B14, B15: ảnh sân + khẩu hiệu bên trái, form trên nền trắng bên phải.
+/** Cổng Truy Cập Lượng Tử (AuthLayout): bên trái là Lõi Lỗ Đen 3D tương tác trực tiếp + bên phải là Trạm Sinh Trắc. */
 export function AuthLayout() {
+  useCosmicDocumentTheme(true)
   return (
-    <div className="grid min-h-dvh gap-4 bg-canvas p-4 lg:grid-cols-[772fr_620fr]">
-      <aside className="relative hidden flex-col justify-between overflow-hidden rounded-[30px] p-10 lg:flex">
-        <img src={authStadium} alt="" className="absolute inset-0 size-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-b from-canvas/0 from-35% to-canvas/95" />
-        <Link to="/" aria-label="Vingo" className="relative w-fit">
-          <Logo />
-        </Link>
-        <div className="relative flex flex-col gap-3">
-          <p className="type-display-l text-foreground">
-            Vé thật.
+    <div className="cosmic-theme relative grid min-h-dvh gap-4 overflow-hidden bg-canvas p-4 text-foreground lg:grid-cols-[1.15fr_0.85fr]">
+      <aside className="cosmic-card cosmic-reticle relative hidden flex-col justify-between overflow-hidden rounded-[28px] p-10 lg:flex">
+        <CosmicCanvas variant="singularity" density={1.25} />
+        <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-[#020309] via-transparent to-[#020309]/55" />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <Link to="/" aria-label="Vingo" className="w-fit">
+            <Logo />
+          </Link>
+          <span className="inline-flex items-center gap-2 rounded-pill border border-cyan-400/30 bg-cyan-400/10 px-3.5 py-1.5 font-mono text-[10px] tracking-[0.14em] text-cyan-300 uppercase backdrop-blur-xl">
+            <span className="size-1.5 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+            QUANTUM ENCRYPTION // ACTIVE
+          </span>
+        </div>
+
+        <div className="relative z-10 flex flex-col gap-5">
+          <div className="flex items-center gap-3 font-mono text-[11px] tracking-[0.16em] text-cyan-300 uppercase">
+            <span>[ SECTOR 00 // AUTH_GATEWAY ]</span>
+            <span className="h-px flex-1 bg-linear-to-r from-cyan-400/40 to-transparent" />
+          </div>
+          <p className="cosmic-display text-[clamp(36px,4.2vw,58px)] leading-[1.04] font-bold tracking-[-0.03em]">
+            <span className="cosmic-text-platinum">KẾT NỐI TRẠM ĐIỀU HÀNH</span>
             <br />
-            Ghế thật.
-            <br />
-            Chỉ một câu chat.
+            <span className="cosmic-text-aurora">SĂN VÉ LƯỢNG TỬ.</span>
           </p>
-          <p className="type-body-l text-ink-secondary">Đăng nhập để giữ ghế, thanh toán và nhận vé QR.</p>
+          <p className="max-w-[500px] type-body-l text-ink-secondary">
+            Xác thực phiên làm việc để kích hoạt cơ chế khóa ghế nguyên tử 600 giây, đồng bộ sơ đồ radar 2D và nhận mã
+            vé photon QR tức thì.
+          </p>
+          <div className="grid grid-cols-3 gap-2.5 pt-2">
+            {[
+              { icon: Zap, code: '600.0s', text: 'Khóa nguyên tử' },
+              { icon: ShieldCheck, code: 'TLS 1.3', text: 'Chuẩn VNPay' },
+              { icon: Cpu, code: '0.012s', text: 'Lõi AI Nơ-ron' },
+            ].map(({ icon: Icon, code, text }) => (
+              <div key={text} className="rounded-[14px] border border-cyan-400/18 bg-[#050b1a]/80 p-3 backdrop-blur-md">
+                <div className="flex items-center justify-between text-cyan-300">
+                  <Icon className="size-4" aria-hidden />
+                  <span className="font-mono text-[10px] tracking-[0.1em]">{code}</span>
+                </div>
+                <p className="mt-1.5 type-caption text-ink-secondary">{text}</p>
+              </div>
+            ))}
+          </div>
         </div>
       </aside>
-      <main className="flex items-center justify-center rounded-[30px] bg-surface px-6 py-10 sm:px-12">
-        <div className="flex w-full max-w-[476px] flex-col gap-8">
+
+      <main className="cosmic-card cosmic-reticle relative flex items-center justify-center overflow-hidden rounded-[28px] px-6 py-10 sm:px-12">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-28 left-1/2 h-64 w-96 -translate-x-1/2 rounded-full bg-cyan-400/12 blur-3xl"
+        />
+        <div className={cn('relative z-10 flex w-full max-w-[460px] flex-col gap-8')}>
           <Link to="/" aria-label="Vingo" className="w-fit lg:hidden">
             <Logo />
           </Link>
@@ -107,11 +162,10 @@ export function AuthLayout() {
 }
 
 export function PlainLayout() {
-  // Landing cuộn theo cửa sổ, KHÔNG bọc ScrollPane: phần demo ghim (GSAP ScrollTrigger) nghe cuộn
-  // của window; cuộn trong một div khiến phần ghim không bám và để lại khoảng trống.
-  // Thanh cuộn của html đã được làm mảnh trong index.css nên nhìn vẫn giống trang Khám phá.
+  const onCheckin = useMatch('/checkin') !== null
+  useCosmicDocumentTheme(!onCheckin)
   return (
-    <main className="flex min-h-dvh flex-col">
+    <main className={cn('flex min-h-dvh flex-col', !onCheckin && 'cosmic-theme bg-canvas text-foreground')}>
       <Outlet />
     </main>
   )
