@@ -7,6 +7,7 @@ import { AppNav } from '@/design/AppNav'
 import stadium from '@/design/brand/stadium.jpg'
 import { CosmicCanvas } from '@/design/CosmicCanvas'
 import { Logo } from '@/design/Logo'
+import { QuantumRouteStage } from '@/design/QuantumRouteTransition'
 import { ScrollPane } from '@/design/ScrollPane'
 import { TelemetryBar } from '@/design/TelemetryBar'
 import { cn } from '@/lib/cn'
@@ -44,7 +45,9 @@ export function BuyerLayout() {
       <div className="px-4 pt-4 sm:px-8">
         <BuyerNav />
         <main className="relative z-10 mx-auto mt-7 flex w-full max-w-[1376px] min-w-0 flex-1 flex-col">
-          <Outlet />
+          <QuantumRouteStage className="flex min-w-0 flex-1 flex-col">
+            <Outlet />
+          </QuantumRouteStage>
         </main>
       </div>
       <VingoLauncher />
@@ -66,7 +69,9 @@ export function CopilotLayout() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1 sm:gap-3.5">
         <AdminNav mode="copilot" />
         <main className="relative z-10 flex min-h-0 flex-1 flex-col">
-          <Outlet />
+          <QuantumRouteStage className="flex min-h-0 flex-1 flex-col">
+            <Outlet />
+          </QuantumRouteStage>
         </main>
       </div>
     </div>
@@ -95,7 +100,9 @@ export function AgentLayout() {
       <div className="flex min-h-0 flex-1 flex-col gap-3 pt-1 sm:gap-3.5">
         <AppNav />
         <main className="relative z-10 flex min-h-0 flex-1 flex-col">
-          <Outlet context={ctx} />
+          <QuantumRouteStage className="flex min-h-0 flex-1 flex-col">
+            <Outlet context={ctx} />
+          </QuantumRouteStage>
         </main>
       </div>
     </div>
@@ -162,7 +169,9 @@ export function AuthLayout() {
           <Link to="/" aria-label="Vingo" className="w-fit lg:hidden">
             <Logo />
           </Link>
-          <Outlet />
+          <QuantumRouteStage className="flex flex-col gap-8">
+            <Outlet />
+          </QuantumRouteStage>
         </div>
       </main>
     </div>
@@ -173,7 +182,9 @@ export function PlainLayout() {
   useCosmicDocumentTheme(true)
   return (
     <main className="cosmic-theme flex min-h-dvh flex-col bg-canvas text-foreground">
-      <Outlet />
+      <QuantumRouteStage className="flex min-h-dvh flex-1 flex-col">
+        <Outlet />
+      </QuantumRouteStage>
     </main>
   )
 }

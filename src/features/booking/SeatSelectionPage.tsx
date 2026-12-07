@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ArrowRight, ChevronsRight, Clock, DoorOpen, Sparkles, X } from 'lucide-react'
+import { ArrowRight, ChevronsRight, Clock, DoorOpen, Orbit, Sparkles, X } from 'lucide-react'
 import { useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { toast } from 'sonner'
@@ -47,6 +47,7 @@ import {
   type TierSummary,
 } from './seatSelection'
 import { Steps } from './Steps'
+import { OrbitalSatelliteDive } from './OrbitalSatelliteDive'
 import { ZoneListPicker } from './ZoneListPicker'
 
 // B3 · Chọn khu (toàn cảnh) → B3b · Chọn ghế trong khu (Figma 03 · Buyer, page 09 · Sơ đồ ghế).
@@ -79,6 +80,8 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
   const [seatDetailVisible, setSeatDetailVisible] = useState(false)
   const [focus, setFocus] = useState<string>()
   const [tierFilter, setTierFilter] = useState<number | null>(null)
+  const [diveSeq, setDiveSeq] = useState(1)
+  const [diving, setDiving] = useState(true)
   const [picks, setPicks] = useState<PickedSeat[]>([])
   const [standings, setStandings] = useState<Standing[]>([])
   const seatLimit = max - ticketCount([], standings)
@@ -379,39 +382,63 @@ function SeatSelection({ event, showtimeId }: { event: EventDetail; showtimeId: 
                 gates={focus ? index?.gates[focus] : undefined}
                 kind={focusRef?.kind}
                 onBack={() => setFocus(undefined)}
+                onReplayDive={
+                  mapReady
+                    ? () => {
+                        setFocus(undefined)
+                        setDiveSeq((n) => n + 1)
+                        setDiving(true)
+                      }
+                    : undefined
+                }
               />
-              <div className="relative h-[300px] sm:h-[480px] lg:h-[600px]">
+              <div
+                onPointerDown={() => {
+                  if (diving) setDiving(false)
+                }}
+                className="relative h-[300px] overflow-hidden rounded-[18px] sm:h-[480px] lg:h-[600px]"
+              >
                 {mapReady && svg.data && model ? (
-                  <SeatMapView
-                    svg={svg.data}
-                    zones={model.zones}
-                    revealSeatsOnZoom
-                    onSeatDetailChange={setSeatDetailVisible}
-                    focus={focus}
-                    seats={seatStates}
-                    selected={selectedIds}
-                    tierFilter={tierFilter}
-                    onZoneClick={onZoneClick}
-                    onBackgroundClick={() => setFocus(undefined)}
-                    onSeatClick={onSeatClick}
-                    tooltip={(code) => {
-                      const zone = model.zones[code]
-                      const a = model.byCode[code]
-                      if (!a || !zone) return null
-                      const gate = index?.gates[code]?.[0]
-                      return (
-                        <ZoneTooltip
-                          name={a.name ?? code}
-                          tier={a.tier?.name}
-                          standing={index?.zones.find((z) => z.code === code)?.kind === 'STANDING'}
-                          price={a.tier?.price}
-                          left={a.seats_left ?? 0}
-                          soldOut={zone.soldOut}
-                          gate={gate}
-                        />
-                      )
-                    }}
-                  />
+                  <>
+                    <OrbitalSatelliteDive
+                      key={diveSeq}
+                      active={diving}
+                      venueName={[event.venue?.name, event.venue?.address].filter(Boolean).join(' ')}
+                      onFinish={() => setDiving(false)}
+                    />
+                    <div className={cn('size-full', diving && 'qm-seatmap-arrival')}>
+                      <SeatMapView
+                        svg={svg.data}
+                        zones={model.zones}
+                        revealSeatsOnZoom
+                        onSeatDetailChange={setSeatDetailVisible}
+                        focus={focus}
+                        seats={seatStates}
+                        selected={selectedIds}
+                        tierFilter={tierFilter}
+                        onZoneClick={onZoneClick}
+                        onBackgroundClick={() => setFocus(undefined)}
+                        onSeatClick={onSeatClick}
+                        tooltip={(code) => {
+                          const zone = model.zones[code]
+                          const a = model.byCode[code]
+                          if (!a || !zone) return null
+                          const gate = index?.gates[code]?.[0]
+                          return (
+                            <ZoneTooltip
+                              name={a.name ?? code}
+                              tier={a.tier?.name}
+                              standing={index?.zones.find((z) => z.code === code)?.kind === 'STANDING'}
+                              price={a.tier?.price}
+                              left={a.seats_left ?? 0}
+                              soldOut={zone.soldOut}
+                              gate={gate}
+                            />
+                          )
+                        }}
+                      />
+                    </div>
+                  </>
                 ) : (
                   <Skeleton className="size-full rounded-md" aria-busy="true" aria-label="Đang tải sơ đồ" />
                 )}
@@ -561,6 +588,7 @@ function MapHead({
   gates,
   kind,
   onBack,
+  onReplayDive,
 }: {
   focus?: string
   tiers: TierSummary[]
@@ -571,6 +599,7 @@ function MapHead({
   gates?: string[]
   kind?: 'SEATED' | 'STANDING'
   onBack: () => void
+  onReplayDive?: () => void
 }) {
   if (focus) {
     const stand = focus.charAt(0)
@@ -623,7 +652,20 @@ function MapHead({
         {chip(null, 'Tất cả')}
         {tiers.map((t) => chip(t.key, t.label))}
       </div>
-      <span className="type-caption text-ink-tertiary">Chạm vào một khu để xem ghế</span>
+      <div className="flex items-center gap-3">
+        {onReplayDive && (
+          <button
+            type="button"
+            onClick={onReplayDive}
+            aria-label="Phát lại hoạt ảnh thu phóng từ vệ tinh"
+            className="cosmic-pill-dark inline-flex items-center gap-1.5 rounded-pill px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] text-cyan-300 uppercase outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Orbit className="size-3.5 text-lime-300" aria-hidden />
+            <span>Vệ tinh</span>
+          </button>
+        )}
+        <span className="type-caption text-ink-tertiary">Chạm vào một khu để xem ghế</span>
+      </div>
     </div>
   )
 }

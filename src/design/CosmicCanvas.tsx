@@ -65,7 +65,13 @@ export function CosmicCanvas({
     let raf = 0
     let stars: Star[] = []
     let orbitals: OrbitalNode[] = []
+    let warpBoost = 0
+    let warpSpinOffset = 0
     const pointer = { nx: 0, ny: 0, tx: 0, ty: 0 }
+
+    const onQuantumWarp = () => {
+      if (!reduced) warpBoost = 1
+    }
 
     const initScene = () => {
       const starCount = Math.min(260, Math.max(60, Math.round((variant === 'ambient' ? 85 : 185) * density)))
@@ -166,7 +172,10 @@ export function CosmicCanvas({
       if (variant === 'ambient') return
 
       const isCommand = variant === 'command'
-      const spin = reduced ? 0.5 : t * (isCommand ? 0.00048 : 0.00055)
+      if (!reduced && warpBoost > 0.005) {
+        warpSpinOffset += warpBoost * 0.045
+      }
+      const spin = (reduced ? 0.5 : t * (isCommand ? 0.00048 : 0.00055)) + warpSpinOffset
       const cx =
         variant === 'singularity'
           ? width * 0.5 + pointer.nx * 22
@@ -286,6 +295,18 @@ export function CosmicCanvas({
       ctx!.arc(cx, cy, coreR * 1.85, 0, Math.PI * 2)
       ctx!.fill()
 
+      // Vòng xung kích lượng tử (Quantum Warp Shockwave) khi chuyển trang
+      if (warpBoost > 0.03) {
+        const shockR = coreR * (0.45 + (1 - warpBoost) * 1.95)
+        ctx!.save()
+        ctx!.beginPath()
+        ctx!.arc(cx, cy, shockR, 0, Math.PI * 2)
+        ctx!.strokeStyle = `rgba(34, 211, 238, ${(warpBoost * 0.55).toFixed(3)})`
+        ctx!.lineWidth = 1.8 * warpBoost + 0.6
+        ctx!.stroke()
+        ctx!.restore()
+      }
+
       // 3 Vòng Gyroscope Lượng Tử nghiêng 3D
       drawGyroRing(
         cx,
@@ -391,13 +412,22 @@ export function CosmicCanvas({
       ctx!.clearRect(0, 0, width, height)
       pointer.nx += (pointer.tx - pointer.nx) * 0.05
       pointer.ny += (pointer.ty - pointer.ny) * 0.05
+      if (!reduced && warpBoost > 0.002) {
+        warpBoost *= 0.935
+      } else {
+        warpBoost = 0
+      }
 
-      // Trường sao sâu 3D (Warp Starfield)
+      // Trường sao sâu 3D (Warp Starfield + Vệt sáng nhảy bước không gian Hyperspace khi chuyển trang)
       const halfW = width * 0.5
       const halfH = height * 0.5
+      const baseSpeed = variant === 'ambient' ? 0.35 : 0.85
+      const zStep = baseSpeed + warpBoost * 24
+
       for (const s of stars) {
+        const prevZ = s.z
         if (!reduced) {
-          s.z -= variant === 'ambient' ? 0.35 : 0.85
+          s.z -= zStep
           if (s.z <= 20) {
             s.z = 1000
             s.x = (Math.random() - 0.5) * width * 1.6
@@ -407,11 +437,24 @@ export function CosmicCanvas({
         const k = 420 / s.z
         const sx = halfW + (s.x - pointer.nx * 36) * k
         const sy = halfH + (s.y - pointer.ny * 28) * k
-        if (sx < -10 || sx > width + 10 || sy < -10 || sy > height + 10) continue
+        if (sx < -20 || sx > width + 20 || sy < -20 || sy > height + 20) continue
 
         const twinkle = reduced ? 1 : 0.65 + 0.35 * Math.sin(t * 0.0025 + s.phase)
-        const alpha = Math.min(0.95, (1 - s.z / 1100) * twinkle)
+        const alpha = Math.min(0.98, (1 - s.z / 1100) * twinkle + warpBoost * 0.25)
         const r = Math.max(0.5, s.size * (1 - s.z / 1350) * 1.35)
+
+        if (warpBoost > 0.06 && prevZ > s.z) {
+          const tailZ = Math.min(1050, s.z + warpBoost * 140)
+          const tailK = 420 / tailZ
+          const tx = halfW + (s.x - pointer.nx * 36) * tailK
+          const ty = halfH + (s.y - pointer.ny * 28) * tailK
+          ctx!.strokeStyle = `rgba(${COLORS[s.hue]}, ${(alpha * warpBoost * 0.88).toFixed(3)})`
+          ctx!.lineWidth = Math.max(0.85, r * 1.2)
+          ctx!.beginPath()
+          ctx!.moveTo(tx, ty)
+          ctx!.lineTo(sx, sy)
+          ctx!.stroke()
+        }
 
         ctx!.fillStyle = `rgba(${COLORS[s.hue]}, ${alpha.toFixed(3)})`
         ctx!.beginPath()
@@ -433,12 +476,14 @@ export function CosmicCanvas({
     ro?.observe(canvas)
     window.addEventListener('pointermove', onPointerMove, { passive: true })
     window.addEventListener('pointerleave', onPointerLeave, { passive: true })
+    window.addEventListener('vingo:quantum-warp', onQuantumWarp)
 
     return () => {
       if (raf) window.cancelAnimationFrame(raf)
       ro?.disconnect()
       window.removeEventListener('pointermove', onPointerMove)
       window.removeEventListener('pointerleave', onPointerLeave)
+      window.removeEventListener('vingo:quantum-warp', onQuantumWarp)
     }
   }, [variant, density, reduced])
 

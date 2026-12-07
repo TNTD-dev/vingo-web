@@ -24,6 +24,7 @@ import '@/design/admin/admin.css'
 import '@/design/admin/admin-cosmic.css'
 import { CosmicCanvas } from '@/design/CosmicCanvas'
 import { Logo, QuantumAtomMark } from '@/design/Logo'
+import { QuantumRouteStage } from '@/design/QuantumRouteTransition'
 import { TelemetryBar } from '@/design/TelemetryBar'
 import { Button } from '@/design/ui/button'
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/design/ui/sheet'
@@ -246,7 +247,9 @@ export function AdminLayout() {
               </Sheet>
             </div>
             <main id="admin-content">
-              <Outlet />
+              <QuantumRouteStage>
+                <Outlet />
+              </QuantumRouteStage>
             </main>
           </div>
           <CopilotLauncher compact={compact} />

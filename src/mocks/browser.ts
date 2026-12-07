@@ -29,9 +29,12 @@ import { seatmapHandlers } from './seatmap'
 import { meStreamHandler } from './sse'
 import { ticketHandlers } from './tickets'
 
-// Handler Orval sinh khớp mọi origin + path (vd. "*" + "/events") nên cũng bắt cả điều hướng trình duyệt tới route SPA cùng tên.
-// Cho mọi request tải trang (navigate) đi thẳng tới Vite.
-const navigationPassthrough = http.all('*', ({ request }) => (request.mode === 'navigate' ? passthrough() : undefined))
+// Handler Orval sinh khớp mọi origin + path (vd. "*" + "/events", "*/tickets/:id") nên cũng bắt cả điều hướng SPA lẫn module Vite (/src/...).
+// Chỉ giữ lại các request API (/api/*); mọi request tải trang hoặc tài nguyên tĩnh/module cho đi thẳng tới Vite.
+const navigationPassthrough = http.all('*', ({ request }) => {
+  const { pathname } = new URL(request.url)
+  return request.mode === 'navigate' || !pathname.startsWith('/api/') ? passthrough() : undefined
+})
 
 /** Handler viết tay đứng trước để đè handler Orval sinh. */
 export const worker = setupWorker(

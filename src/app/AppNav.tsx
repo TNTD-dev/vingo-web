@@ -56,7 +56,7 @@ function Tabs() {
               'relative flex shrink-0 items-center gap-2 rounded-pill px-4 py-2 text-[13px] tracking-[0.04em] whitespace-nowrap uppercase transition-all duration-200',
               focusRing,
               active
-                ? 'border border-cyan-400/35 bg-cyan-400/14 font-semibold text-cyan-100 shadow-[inset_0_1px_0_rgb(186_230_253/0.25),0_0_20px_rgb(34_211_238/0.18)]'
+                ? 'qm-nav-tab-active border border-cyan-400/45 bg-cyan-400/16 font-semibold text-cyan-100 shadow-[inset_0_1px_0_rgb(186_230_253/0.28),0_0_22px_rgb(34_211_238/0.22)]'
                 : 'font-medium text-ink-secondary hover:bg-white/[0.05] hover:text-foreground',
             )}
           >

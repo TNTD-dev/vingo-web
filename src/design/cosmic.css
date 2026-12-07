@@ -408,6 +408,62 @@ html[data-cosmic='true'] body {
   stroke: #ffffff;
 }
 
+/* Minimap kính không gian tối & hiệu ứng đổ bộ phóng đại từ Vệ tinh -> Sân vận động */
+:is(html[data-cosmic='true'], .cosmic-theme) .venue-map-minimap {
+  background: rgb(5 11 26 / 90%);
+  border: 1px solid rgb(34 211 238 / 32%);
+  border-radius: 14px;
+  backdrop-filter: blur(18px);
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 18%),
+    0 16px 36px rgb(0 0 0 / 72%);
+}
+:is(html[data-cosmic='true'], .cosmic-theme) .venue-minimap-canvas {
+  background: #040918;
+  border: 1px solid rgb(56 189 248 / 20%);
+  border-radius: 9px;
+}
+:is(html[data-cosmic='true'], .cosmic-theme) .venue-minimap-viewport {
+  border-color: #c6f24e;
+  background: rgb(34 211 238 / 16%);
+  box-shadow: 0 0 10px rgb(198 242 78 / 35%);
+}
+
+@keyframes qm-seatmap-orbital-arrival {
+  0%,
+  46% {
+    opacity: 0;
+    transform: scale(0.14);
+    filter: brightness(1.8);
+  }
+  68% {
+    opacity: 0.48;
+    transform: scale(0.58);
+    filter: brightness(1.45) saturate(1.25);
+  }
+  86% {
+    opacity: 1;
+    transform: scale(1.012);
+    filter: brightness(1.14);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+.qm-seatmap-arrival {
+  transform-origin: 50% 50%;
+  animation: qm-seatmap-orbital-arrival 3050ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qm-seatmap-arrival {
+    animation: none !important;
+  }
+}
+
 /* ==========================================================================
    QUANTUM MECHANICAL ASSEMBLY & 2126 SCI-FI HOLOGRAPHIC ENGINE (v3.5)
    Cơ chế lắp ráp mô-đun cơ khí lượng tử, ngàm khóa quang học, đường dẫn Plasma & lò rèn vé QR.
@@ -959,7 +1015,422 @@ html[data-cosmic='true'] body {
   .qm-gyro-inner,
   .qm-plasma-bar,
   .qm-conduit-pipe::after,
-  .qm-sheen-btn::after {
+  .qm-sheen-btn::after,
+  .qm-route-stage,
+  .qm-route-stage > * > *,
+  .qm-warp-portal,
+  .qm-warp-portal * {
     animation: none !important;
   }
+  .qm-warp-portal {
+    display: none !important;
+  }
+}
+
+/* ==========================================================================
+   QUANTUM ROUTE WARP & MULTI-VECTOR MECHANICAL PAGE ASSEMBLY (v4.0)
+   Hiệu ứng nhảy bước lượng tử, ngàm sập cơ khí 4 hướng, tia quét chế tạo toàn màn hình
+   và lắp ghép từng phân hệ khi điều hướng giữa các trang.
+   ========================================================================== */
+
+@keyframes qm-warp-portal-life {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes qm-warp-blueprint-flash {
+  0% {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+  22% {
+    opacity: 0.46;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(0.992);
+  }
+}
+
+@keyframes qm-warp-laser-drop {
+  0% {
+    transform: translate3d(0, -18vh, 0);
+    opacity: 0;
+  }
+  12% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(0, 112vh, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-warp-wing-left {
+  0% {
+    transform: translate3d(-120%, -50%, 0);
+    opacity: 0;
+  }
+  28% {
+    transform: translate3d(0, -50%, 0);
+    opacity: 1;
+  }
+  58% {
+    transform: translate3d(-4px, -50%, 0);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(-130%, -50%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-warp-wing-right {
+  0% {
+    transform: translate3d(120%, -50%, 0);
+    opacity: 0;
+  }
+  28% {
+    transform: translate3d(0, -50%, 0);
+    opacity: 1;
+  }
+  58% {
+    transform: translate3d(4px, -50%, 0);
+    opacity: 0.92;
+  }
+  100% {
+    transform: translate3d(130%, -50%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-warp-rail-top-snap {
+  0% {
+    transform: translate3d(-50%, -140%, 0) scaleX(0.45);
+    opacity: 0;
+  }
+  26% {
+    transform: translate3d(-50%, 0, 0) scaleX(1);
+    opacity: 1;
+  }
+  65% {
+    transform: translate3d(-50%, 0, 0) scaleX(1.02);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-50%, -160%, 0) scaleX(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-warp-rail-bot-snap {
+  0% {
+    transform: translate3d(-50%, 140%, 0) scaleX(0.45);
+    opacity: 0;
+  }
+  26% {
+    transform: translate3d(-50%, 0, 0) scaleX(1);
+    opacity: 1;
+  }
+  65% {
+    transform: translate3d(-50%, 0, 0) scaleX(1.02);
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(-50%, 160%, 0) scaleX(0.7);
+    opacity: 0;
+  }
+}
+
+@keyframes qm-warp-hud-snap {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, -14px, 0) scale(1.22);
+    filter: brightness(1.6);
+  }
+  24% {
+    opacity: 1;
+    transform: translate3d(-50%, 0, 0) scale(0.98);
+    filter: brightness(1.12);
+  }
+  68% {
+    opacity: 0.95;
+    transform: translate3d(-50%, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -10px, 0) scale(0.92);
+  }
+}
+
+@keyframes qm-warp-iris-spin {
+  0% {
+    transform: rotate(-65deg) scale(1.28);
+  }
+  35% {
+    transform: rotate(8deg) scale(0.96);
+  }
+  100% {
+    transform: rotate(95deg) scale(1.04);
+  }
+}
+
+/* Lắp ghép đa hướng cho Stage và các phân hệ con (kết thúc ở transform: none để bảo toàn sticky/fixed) */
+@keyframes qm-stage-fabricate {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.988);
+    filter: brightness(1.38);
+  }
+  62% {
+    opacity: 1;
+    transform: translate3d(0, -1.5px, 0) scale(1.001);
+    filter: brightness(1.04);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes qm-part-lock-top {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) scale(0.985);
+    filter: brightness(1.45);
+  }
+  66% {
+    opacity: 1;
+    transform: translate3d(0, 1.5px, 0) scale(1.002);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes qm-part-lock-left {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, 12px, 0) scale(0.986);
+    filter: brightness(1.4);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(2px, -1px, 0) scale(1.001);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes qm-part-lock-right {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, 12px, 0) scale(0.986);
+    filter: brightness(1.4);
+  }
+  68% {
+    opacity: 1;
+    transform: translate3d(-2px, -1px, 0) scale(1.001);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+
+@keyframes qm-nav-tab-pulse {
+  0% {
+    box-shadow:
+      inset 0 1px 0 rgb(186 230 253 / 65%),
+      0 0 0 0 rgb(34 211 238 / 65%),
+      0 0 28px rgb(34 211 238 / 45%);
+  }
+  100% {
+    box-shadow:
+      inset 0 1px 0 rgb(186 230 253 / 25%),
+      0 0 0 10px rgb(34 211 238 / 0%),
+      0 0 20px rgb(34 211 238 / 18%);
+  }
+}
+
+.qm-warp-portal {
+  animation: qm-warp-portal-life 760ms ease-out forwards;
+}
+
+.qm-warp-blueprint {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(to right, rgb(34 211 238 / 14%) 1px, transparent 1px),
+    linear-gradient(to bottom, rgb(34 211 238 / 14%) 1px, transparent 1px),
+    radial-gradient(circle at 50% 38%, rgb(34 211 238 / 16%), transparent 62%);
+  background-size:
+    40px 40px,
+    40px 40px,
+    100% 100%;
+  mask-image: radial-gradient(80% 70% at 50% 45%, #000 25%, transparent 95%);
+  -webkit-mask-image: radial-gradient(80% 70% at 50% 45%, #000 25%, transparent 95%);
+  animation: qm-warp-blueprint-flash 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.qm-warp-laser-plane {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 120px;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgb(34 211 238 / 5%) 55%,
+    rgb(129 140 248 / 14%) 86%,
+    rgb(34 211 238 / 55%) 97%,
+    #ecfeff 99%,
+    #c6f24e 100%
+  );
+  box-shadow:
+    0 2px 24px rgb(34 211 238 / 75%),
+    0 0 48px rgb(198 242 78 / 35%);
+  animation: qm-warp-laser-drop 640ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.qm-warp-rail-top,
+.qm-warp-rail-bot {
+  position: absolute;
+  left: 50%;
+  width: min(760px, 84vw);
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, #22d3ee 22%, #c6f24e 50%, #818cf8 78%, transparent 100%);
+  box-shadow: 0 0 20px rgb(34 211 238 / 75%);
+}
+.qm-warp-rail-top {
+  top: 34px;
+  animation: qm-warp-rail-top-snap 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.qm-warp-rail-bot {
+  bottom: 18px;
+  animation: qm-warp-rail-bot-snap 640ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.qm-warp-wing {
+  position: absolute;
+  top: 50%;
+  width: 22px;
+  height: min(320px, 46vh);
+  border-top: 2px solid rgb(34 211 238 / 80%);
+  border-bottom: 2px solid rgb(198 242 78 / 80%);
+  filter: drop-shadow(0 0 14px rgb(34 211 238 / 60%));
+}
+.qm-warp-wing-l {
+  left: 14px;
+  border-left: 2px solid rgb(34 211 238 / 85%);
+  border-radius: 10px 0 0 10px;
+  background: linear-gradient(90deg, rgb(34 211 238 / 14%), transparent);
+  animation: qm-warp-wing-left 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.qm-warp-wing-r {
+  right: 14px;
+  border-right: 2px solid rgb(34 211 238 / 85%);
+  border-radius: 0 10px 10px 0;
+  background: linear-gradient(270deg, rgb(34 211 238 / 14%), transparent);
+  animation: qm-warp-wing-right 660ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.qm-warp-wing-pin {
+  position: absolute;
+  top: 50%;
+  width: 6px;
+  height: 36px;
+  transform: translateY(-50%);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #22d3ee, #c6f24e);
+  box-shadow: 0 0 14px #22d3ee;
+}
+.qm-warp-wing-l .qm-warp-wing-pin {
+  left: -3px;
+}
+.qm-warp-wing-r .qm-warp-wing-pin {
+  right: -3px;
+}
+
+.qm-warp-hud-lock {
+  position: absolute;
+  top: 66px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  animation: qm-warp-hud-snap 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.qm-warp-iris {
+  width: 68px;
+  height: 68px;
+  filter: drop-shadow(0 0 16px rgb(34 211 238 / 65%));
+  animation: qm-warp-iris-spin 720ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.qm-warp-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: rgb(4 10 26 / 90%);
+  border: 1px solid rgb(34 211 238 / 55%);
+  box-shadow:
+    inset 0 1px 0 rgb(186 230 253 / 28%),
+    0 0 26px rgb(34 211 238 / 35%);
+  font: 600 9.5px/1 var(--font-mono);
+  letter-spacing: 0.18em;
+  color: #ecfeff;
+  white-space: nowrap;
+}
+
+.qm-warp-badge-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #c6f24e;
+  box-shadow: 0 0 10px #c6f24e;
+}
+
+/* Sân khấu Lắp Ghép Mô-đun Đa Hướng cho mọi trang đích */
+.qm-route-stage {
+  animation: qm-stage-fabricate 480ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.qm-route-stage > :not(.lp) > :nth-child(1) {
+  animation: qm-part-lock-top 500ms cubic-bezier(0.16, 1, 0.3, 1) 35ms backwards;
+}
+.qm-route-stage > :not(.lp) > :nth-child(2) {
+  animation: qm-part-lock-left 540ms cubic-bezier(0.16, 1, 0.3, 1) 85ms backwards;
+}
+.qm-route-stage > :not(.lp) > :nth-child(3) {
+  animation: qm-part-lock-right 560ms cubic-bezier(0.16, 1, 0.3, 1) 130ms backwards;
+}
+.qm-route-stage > :not(.lp) > :nth-child(4) {
+  animation: qm-stage-fabricate 580ms cubic-bezier(0.16, 1, 0.3, 1) 175ms backwards;
+}
+
+.qm-nav-tab-active {
+  animation: qm-nav-tab-pulse 560ms cubic-bezier(0.16, 1, 0.3, 1);
 }

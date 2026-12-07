@@ -26,6 +26,10 @@ export function SeatMapMinimap({ svg, bounds, view, onNavigate, onFit }: Props) 
     root.setAttribute('width', '280')
     root.setAttribute('height', '200')
     root.setAttribute('preserveAspectRatio', 'xMidYMid meet')
+    const darkStyle = root.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'style')
+    darkStyle.textContent =
+      '[id="BACKGROUND"]{fill:#040918 !important}[id^="WALKWAY"],[id="CIRCULATION"] path{fill:#0c152b !important}[id^="AISLE"]{fill:#070d1d !important}'
+    root.insertBefore(darkStyle, root.firstChild)
     const source = new XMLSerializer().serializeToString(root)
     return { canvas, image: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(source)}` }
   }, [svg, bounds])
