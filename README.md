@@ -8,14 +8,14 @@ Giao diện **Vingo** cho người mua vé, Admin và luồng soát vé. Ngườ
 
 ## App Routes
 
-| Audience      | Routes                                                      | What You Can Do                                                                                       |
-| ------------- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| Visitor       | `/`, `/events`, `/events/:eventId`                          | Khám phá sự kiện, xem lịch diễn và sơ đồ.                                                             |
-| Buyer         | `/orders`, `/orders/:orderId/checkout`, `/tickets`          | Theo dõi đơn, thanh toán VNPay và xem vé QR.                                                          |
-| Buyer Chat    | `/vingo`                                                    | Tìm sự kiện và chọn vé qua hội thoại. Đăng nhập để gửi tin và xác nhận thao tác.                      |
-| Admin Portal  | `/admin`, `/admin/venues`, `/admin/events`, `/admin/orders` | Quản lý sân, sơ đồ SVG, event, showtime, giá, đơn và vé. Dashboard, report và audit nằm trong portal. |
-| Admin Copilot | `/admin/copilot`                                            | Tra cứu, điền draft và xác nhận đề xuất ngay trong hội thoại.                                         |
-| Gate staff    | `/checkin`, `/admin/checkin`                                | Soát mã QR bằng tài khoản có quyền `ADMIN`.                                                           |
+| Audience      | Routes                                                                                                                                                                     | What You Can Do                                                                             |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Visitor       | `/`, `/events`, `/events/:eventId`                                                                                                                                         | Khám phá sự kiện, xem lịch diễn và sơ đồ.                                                   |
+| Buyer         | `/orders`, `/orders/:orderId/checkout`, `/tickets`                                                                                                                         | Theo dõi đơn, thanh toán VNPay và xem vé QR.                                                |
+| Buyer Chat    | `/vingo`                                                                                                                                                                   | Tìm sự kiện và chọn vé qua hội thoại. Đăng nhập để gửi tin và xác nhận thao tác.            |
+| Admin Portal  | `/admin`, `/admin/venues`, `/admin/events`, `/admin/showtimes/:showtimeId/seats`, `/admin/orders`, `/admin/tickets`, `/admin/users`, `/admin/reports`, `/admin/audit-logs` | Quản lý sân, sơ đồ SVG, event, showtime, giá, đơn, vé, tài khoản, báo cáo và nhật ký audit. |
+| Admin Copilot | `/admin/copilot`                                                                                                                                                           | Tra cứu, điền draft và xác nhận đề xuất ngay trong hội thoại.                               |
+| Gate staff    | `/checkin`, `/admin/checkin`                                                                                                                                               | Soát mã QR bằng tài khoản có quyền `ADMIN`.                                                 |
 
 ## Architecture at a Glance
 
@@ -83,14 +83,15 @@ Các biến `VITE_*` có thể xuất hiện trong bundle, chỉ đặt giá tr�
 
 ## Project Structure
 
-| Path                                      | Responsibility                                       |
-| ----------------------------------------- | ---------------------------------------------------- |
-| `src/app/`, `src/auth/`                   | Router, app shell, providers, route guards và phiên. |
-| `src/features/`                           | Màn hình Buyer, Admin, Copilot và check-in.          |
-| `src/blocks/`, `src/seatmap/`             | UI block chat và sơ đồ tương tác.                    |
-| `src/design/`                             | Design tokens, brand assets và component dùng chung. |
-| `src/api/`, `src/realtime/`, `src/mocks/` | REST client, business SSE và MSW.                    |
-| `contracts/`, `orval.config.ts`           | OpenAPI snapshot và cấu hình sinh client.            |
+| Path                                      | Responsibility                                        |
+| ----------------------------------------- | ----------------------------------------------------- |
+| `src/app/`, `src/auth/`                   | Router, app shell, providers, route guards và phiên.  |
+| `src/features/`                           | Màn hình Buyer, Admin, Copilot và check-in.           |
+| `src/blocks/`, `src/seatmap/`             | UI block chat và sơ đồ tương tác.                     |
+| `src/design/`                             | Design tokens, brand assets và component dùng chung.  |
+| `src/lib/`                                | Tiện ích định dạng tiền, ngày giờ, SĐT và validation. |
+| `src/api/`, `src/realtime/`, `src/mocks/` | REST client, business SSE và MSW.                     |
+| `contracts/`, `orval.config.ts`           | OpenAPI snapshot và cấu hình sinh client.             |
 
 ## Running Tests
 

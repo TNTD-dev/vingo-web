@@ -5,7 +5,7 @@ import { isRecord, num, recList, root, str, strList } from './payloads'
 
 /**
  * Payload các block của Admin Copilot. Contract chỉ có 8 `ChatBlockType` và `payload: object`, không có
- * block bảng duyệt đơn hay form suất diễn, nên web phân biệt bằng `payload.view` (xem docs/agent-mode-notes.md):
+ * block bảng duyệt đơn hay form suất diễn, nên web phân biệt bằng `payload.view` (xem docs/appendix/API_CONSUMPTION.md):
  *   review_table (bảng duyệt hàng loạt), showtime_form (form suất mới), seat_lock (chọn ghế để khoá).
  * Đọc lỏng như `payloads.ts`: thiếu trường thì bỏ qua, không văng lỗi.
  */
